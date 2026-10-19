@@ -1,0 +1,167 @@
+# Especificação Funcional e Regras de Negócio (`SPEC.md`)
+
+**Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking  
+**Disciplina:** Laboratório de Programação — Ciência da Computação (UNIFACVEST)  
+**Metodologia:** Spec-Driven Development (SDD) com Human-in-the-Loop  
+**Status da Especificação:** Fase 0 (Documentação e Contratos)
+
+---
+
+## 1. Visão Geral do Produto
+
+Estudantes universitários e profissionais remotos frequentemente perdem tempo deslocando-se até bibliotecas, cafeterias ou espaços de coworking apenas para descobrir que o local está lotado, barulhento demais ou sem tomadas e Wi-Fi adequados.
+
+O **"Waze" de Espaços de Estudo e Coworking** é uma plataforma web colaborativa que exibe em **tempo real** o nível de lotação (via Semáforo Visual), as condições de infraestrutura de cada local parceiro, permite a **reserva rápida de assentos individuais ou posições em bancadas** por blocos de 2 a 4 horas e mantém os dados vivos através de **atualização colaborativa (crowdsourcing)** no momento do check-out ou via relatos avulsos.
+
+---
+
+## 2. Personas e Atores do Sistema
+
+1. **Estudante Universitário (ex: Aluno UNIFACVEST):**
+   - **Necessidade:** Encontrar rapidamente um lugar silencioso, com tomada disponível, Wi-Fi estável e sem exigência de consumo mínimo para estudar entre aulas ou preparar trabalhos.
+2. **Profissional Remoto / Freelancer:**
+   - **Necessidade:** Localizar cafeterias parceiras ou coworkings com Wi-Fi rápido e ruído moderado para reuniões ou foco, garantindo um assento por um bloco de 2 a 4 horas.
+3. **Gestor / Administrador do Espaço Parceiro (Escopo Administrativo/Seed):**
+   - **Necessidade:** Cadastrar o espaço (Biblioteca, Cafeteria ou Coworking) informando capacidade total de assentos, infraestrutura e regras de consumo.
+
+---
+
+## 3. Regras de Negócio (RN)
+
+### RN01 — Cálculo do Semáforo Visual de Lotação em Tempo Real
+Cada espaço possui uma `capacidadeTotal` (número inteiro maior que zero representando o total de assentos/posições de bancada disponíveis).
+A taxa de ocupação percentual (`taxaOcupacao`, de `0%` a `100%`) determina automaticamente o status do semáforo visual:
+
+| Indicador Visual | Código de Status | Faixa de Ocupação | Comportamento no Sistema |
+| :--- | :--- | :--- | :--- |
+| 🟢 **Vagas sobrando** | `VERDE` | `< 60%` | Permite novas reservas normalmente. |
+| 🟡 **Lotando** | `AMARELO` | `60%` a `89%` | Permite novas reservas, exibindo alerta visual de alta procura. |
+| 🔴 **Lotado** | `VERMELHO` | `>= 90%` | Alerta crítico de lotação. Bloqueia novas reservas caso `assentosDisponiveis == 0` (`100%`). |
+
+**Composição da Ocupação:**
+1. **Ocupação por Reservas Ativas (`assentosOcupados`):** Quantidade de reservas associadas ao espaço cujo status atual seja `ATIVA` (reservada aguardando chegada) ou `EM_ANDAMENTO` (check-in realizado).
+2. **Taxa Base de Ocupação:**
+   $$\text{TaxaBase} = \min\left(100, \text{round}\left(\frac{\text{assentosOcupados}}{\text{capacidadeTotal}} \times 100\right)\right)$$
+3. **Calibração por Crowdsourcing Recente (Últimas 2 horas):**
+   - Como nem todos os frequentadores de uma biblioteca ou cafeteria fazem reserva prévia pelo sistema, os relatos de crowdsourcing enviados nas **últimas 2 horas** calibram a percepção de lotação e o nível de ruído em tempo real:
+   - Pesos equivalentes de percepção: `VAZIO = 20%`, `MODERADO = 65%`, `LOTADO = 95%`.
+   - Se existirem avaliações nas últimas 2 horas, calcula-se a média dessas percepções (`MediaCrowd`). A taxa efetiva exibida no painel será o maior valor entre a ocupação física garantida pelas reservas (`TaxaBase`) e a média ponderada (`0.6 * TaxaBase + 0.4 * MediaCrowd`), garantindo que o local nunca mostre "vazio" se todas as bancadas reserváveis estiverem ocupadas, mas reflita picos de lotação presencial reportados pela comunidade.
+   - O **Nível de Silêncio Atual** exibido no card do espaço prioriza a moda/último relato de crowdsourcing das últimas 2 horas; na ausência de relatos recentes, exibe o `nivelSilencioPadrao` cadastrado para o espaço.
+
+---
+
+### RN02 — Filtros Inteligentes por Necessidade de Estudo/Trabalho
+A listagem de espaços deve suportar filtragem combinada (operador lógico `AND` entre os filtros ativos) pelos seguintes critérios:
+- `temTomadas` (`true` / `false`): Filtra locais que possuem tomadas acessíveis nas bancadas/mesas.
+- `wifiRapido` (`true` / `false`): Filtra locais com conexão Wi-Fi homologada para chamadas de vídeo e downloads pesados.
+- `nivelSilencio` (`SILENCIOSO` | `MODERADO` | `MOVIMENTADO`): Filtra pelo perfil acústico do ambiente.
+- `consumoMinimo` (`true` / `false`): Permite ao estudante filtrar especificamente locais gratuitos (`consumoMinimo = false`) ou locais comerciais que exigem consumação (`consumoMinimo = true`).
+- `tipo` (`BIBLIOTECA` | `CAFETERIA` | `COWORKING`): Filtro opcional por categoria de estabelecimento.
+
+---
+
+### RN03 — Reserva Rápida de Assento/Bancada (Blocos de 2 a 4 Horas)
+1. **Unidade de Reserva:** O usuário reserva **1 assento individual ou posição em bancada coletiva** (identificado por código/descrição, ex: `Bancada Central - Assento 03`), e não uma sala inteira.
+2. **Duração Permitida:** A reserva deve ter duração estrita de **2, 3 ou 4 horas** (`duracaoHoras IN [2, 3, 4]`). Qualquer valor fora desse intervalo deve ser rejeitado pela API com erro HTTP `400 Bad Request`.
+3. **Validação de Disponibilidade (Overbooking Zero):**
+   - Antes de confirmar a reserva, o backend verifica se `assentosOcupados < capacidadeTotal`.
+   - Caso o espaço já esteja com `100%` dos assentos reservados/ocupados (`assentosDisponiveis == 0`), a reserva é bloqueada com retorno HTTP `400 Bad Request` (ou `409 Conflict`) e mensagem clara ao usuário.
+   - Um mesmo `identificadorAssento` não pode ter duas reservas simultâneas (`ATIVA` ou `EM_ANDAMENTO`) no mesmo espaço.
+4. **Ciclo de Vida da Reserva (Máquina de Estados):**
+   - `ATIVA`: Estado inicial assim que o usuário clica em *"Garantir meu lugar"*. O assento já é contabilizado como ocupado.
+   - `EM_ANDAMENTO`: Estado após o usuário realizar o **Check-in** ao chegar no espaço.
+   - `CONCLUIDA`: Estado final após o usuário realizar o **Check-out**, liberando imediatamente o assento (`assentosOcupados - 1`).
+   - `CANCELADA`: Estado final caso o usuário desista da reserva antes de utilizá-la, também liberando imediatamente a vaga.
+
+---
+
+### RN04 — Atualização Colaborativa (Crowdsourcing) e Check-out
+1. **Gatilho no Check-out:** Ao realizar o check-out de uma reserva, o usuário é incentivado a informar o estado atual do espaço (nível real de barulho e percepção de lotação), podendo fazê-lo na mesma operação ou via modal imediato de feedback rápido.
+2. **Relato Rápido Avulso:** Qualquer estudante presente no local (mesmo sem reserva ativa) pode enviar um relato rápido de crowdsourcing informando:
+   - `nivelBarulhoReportado`: `SILENCIOSO`, `MODERADO` ou `MOVIMENTADO`.
+   - `percepcaoLotacao`: `VAZIO`, `MODERADO` ou `LOTADO`.
+   - `tomadasDisponiveis`: `true` ou `false` (se ainda há tomadas livres no momento).
+   - `comentario` (opcional, máx. 280 caracteres): Observação rápida (ex: *"Ar-condicionado forte, tragam casaco"* ou *"Grupo fazendo reunião na mesa 2"*).
+3. **Impacto Imediato:** Assim que um relato ou check-out é registrado, a listagem principal e os indicadores do espaço refletem os novos dados imediatamente.
+
+---
+
+## 4. Casos de Uso (UC)
+
+### UC01 — Consultar Painel de Espaços e Semáforo em Tempo Real
+- **Ator:** Estudante / Profissional.
+- **Fluxo Principal:**
+  1. O usuário acessa a página inicial da plataforma.
+  2. O frontend requisita `GET /api/espacos` exibindo estado visual de carregamento (`loading`).
+  3. O backend calcula a ocupação atual, o semáforo (`VERDE`, `AMARELO`, `VERMELHO`), o número de vagas disponíveis e o nível de ruído vigente de cada espaço.
+  4. O usuário visualiza os cards dos espaços com seus respectivos badges de semáforo, infraestrutura (ícones de Tomada, Wi-Fi, Silêncio, Consumo Mínimo) e últimos relatos da comunidade.
+
+### UC02 — Filtrar Espaços por Necessidade de Estudo
+- **Ator:** Estudante / Profissional.
+- **Fluxo Principal:**
+  1. O usuário seleciona filtros na barra de busca (ex: marca *"Com Tomadas"*, *"Wi-Fi Rápido"*, *"Silencioso"* e *"Sem Consumo Mínimo"*).
+  2. O frontend dispara `GET /api/espacos?temTomadas=true&wifiRapido=true&nivelSilencio=SILENCIOSO&consumoMinimo=false`.
+  3. A interface atualiza a grade de espaços exibindo apenas os locais compatíveis ou um estado vazio amigável (*"Nenhum espaço encontrado para esses filtros"*).
+
+### UC03 — Realizar Reserva Rápida de Assento ("Garantir meu lugar")
+- **Ator:** Estudante / Profissional.
+- **Fluxo Principal:**
+  1. Em um espaço com vagas disponíveis, o usuário clica em **"Garantir meu lugar"**.
+  2. O usuário preenche seu nome, e-mail/matrícula, escolhe a posição/bancada (ex: `Bancada A - Assento 01`) e seleciona a duração do bloco (`2h`, `3h` ou `4h`).
+  3. O sistema valida os campos e envia `POST /api/reservas`.
+  4. O assento é reservado com status `ATIVA`, o contador de ocupação do espaço sobe imediatamente e o semáforo visual é recalculado.
+
+### UC04 — Realizar Check-in e Check-out com Crowdsourcing
+- **Ator:** Estudante / Profissional.
+- **Fluxo Principal:**
+  1. Na seção **"Minhas Reservas / Reservas Ativas"**, o usuário localiza sua reserva `ATIVA` e aciona **"Fazer Check-in"** (`PATCH /api/reservas/:id/checkin`), mudando o status para `EM_ANDAMENTO`.
+  2. Ao finalizar seus estudos, o usuário aciona **"Fazer Check-out"** (`PATCH /api/reservas/:id/checkout`), podendo incluir na mesma ação sua avaliação de crowdsourcing (barulho e lotação percebida).
+  3. A reserva passa para `CONCLUIDA`, a vaga é liberada imediatamente no espaço e o relato de crowdsourcing (se preenchido) é salvo e contabilizado.
+
+### UC05 — Enviar Relato Colaborativo Avulso (Crowdsourcing)
+- **Ator:** Estudante / Profissional.
+- **Fluxo Principal:**
+  1. O usuário clica em **"Reportar Status Agora"** no card de um espaço.
+  2. Informa o nível de barulho atual (`SILENCIOSO`, `MODERADO`, `MOVIMENTADO`), a percepção de lotação (`VAZIO`, `MODERADO`, `LOTADO`), disponibilidade de tomadas e um comentário opcional.
+  3. O frontend envia `POST /api/espacos/:id/avaliacoes`.
+  4. O painel do espaço é atualizado instantaneamente com o novo relato e o semáforo recalculado.
+
+---
+
+## 5. Critérios de Aceitação (Given / When / Then)
+
+### CA01 — Semáforo Visual Preciso
+- **Dado** um espaço com `capacidadeTotal = 10` e sem relatos de lotação crítica:
+  - **Quando** houver `5` reservas ativas (`50%`), **Então** o status do semáforo retornado pela API deve ser `VERDE` (`Vagas sobrando`).
+  - **Quando** uma 6ª reserva for criada (`60%`), **Então** o status do semáforo deve mudar imediatamente para `AMARELO` (`Lotando`).
+  - **Quando** a 9ª reserva for criada (`90%`), **Então** o status do semáforo deve mudar imediatamente para `VERMELHO` (`Lotado`).
+
+### CA02 — Restrição de Bloco de Horário (2 a 4 horas)
+- **Dado** que um usuário deseja reservar uma posição em bancada,
+- **Quando** ele tentar enviar `duracaoHoras = 1` ou `duracaoHoras = 5`,
+- **Então** a API deve rejeitar a requisição com status HTTP `400 Bad Request` e mensagem explicativa informando que a reserva deve ser de 2 a 4 horas.
+
+### CA03 — Bloqueio de Lotação Máxima
+- **Dado** um espaço onde `assentosOcupados == capacidadeTotal` (`100%` ocupado),
+- **Quando** um usuário tentar criar uma nova reserva nesse espaço,
+- **Então** a API deve negar a criação com status HTTP `400 Bad Request` (ou `409 Conflict`) informando que não há assentos disponíveis no momento.
+
+### CA04 — Liberação Imediata de Vaga no Check-out
+- **Dado** um espaço com `9` de `10` assentos ocupados (`90%` - 🔴 `VERMELHO`),
+- **Quando** um usuário realizar o Check-out (`PATCH /api/reservas/:id/checkout`) de sua reserva ativa sem reportar lotação alta,
+- **Então** o número de assentos ocupados deve cair para `8` (`80%`) e o semáforo deve atualizar automaticamente para 🟡 `AMARELO`.
+
+### CA05 — Resiliência e Feedback Visual no Frontend
+- **Dado** que o usuário interage com filtros, criação de reserva ou envio de avaliação no Frontend,
+- **Quando** a requisição `fetch()` estiver em andamento ou falhar por erro de validação/rede,
+- **Então** a interface deve exibir claramente indicadores de carregamento (`loading` / botões desabilitados durante o envio) e mensagens de feedback visual (sucesso ou erro amigável) sem quebrar a página.
+
+---
+
+## 6. Requisitos Não-Funcionais (RNF)
+
+- **RNF01 — Runtime Backend:** Node.js versão LTS (entre `22.x` e `24.x`) com Express e `nodemon` para hot-reload em desenvolvimento.
+- **RNF02 — Persistência e Containerização:** Banco de dados PostgreSQL (`15` ou `16`) executando em container Docker orquestrado via `docker-compose.yml`, com volume nomeado para persistência e credenciais isoladas em arquivo `.env`.
+- **RNF03 — ORM e Integridade Referencial:** Prisma ORM gerenciando o schema e as migrações, garantindo chaves estrangeiras (`1:N`) entre `Espaco -> Reserva` e `Espaco -> AvaliacaoCrowdsourcing`.
+- **RNF04 — Arquitetura e Tratamento de Erros:** Separação estrita em camadas (`routes`, `controllers`, `services`), com blocos `try/catch` em todos os controllers e códigos HTTP semânticos (`200`, `201`, `400`, `404`, `409`, `500`).
+- **RNF05 — Usabilidade e Responsividade:** Interface web responsiva (Mobile-First e Desktop) consumindo a API via `Fetch API` nativa.
