@@ -1,0 +1,23 @@
+# Dependências Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Variáveis de Ambiente e Segredos (NUNCA versionar o .env real)
+.env
+.env.local
+.env.*.local
+
+# Sistema Operacional e IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs e Artefatos Temporários
+logs/
+*.log
+coverage/
+dist/
+build/

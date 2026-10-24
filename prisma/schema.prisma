@@ -1,0 +1,107 @@
+// ============================================================================
+// PRISMA SCHEMA - MVP Nº 20: "WAZE" DE ESPAÇOS DE ESTUDO E COWORKING
+// Disciplina: Laboratório de Programação - Ciência da Computação (UNIFACVEST)
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// ENUMS DO DOMÍNIO
+// ----------------------------------------------------------------------------
+
+enum TipoEspaco {
+  BIBLIOTECA
+  CAFETERIA
+  COWORKING
+}
+
+enum NivelSilencio {
+  SILENCIOSO
+  MODERADO
+  MOVIMENTADO
+}
+
+enum StatusReserva {
+  ATIVA
+  EM_ANDAMENTO
+  CONCLUIDA
+  CANCELADA
+}
+
+enum PercepcaoLotacao {
+  VAZIO
+  MODERADO
+  LOTADO
+}
+
+// ----------------------------------------------------------------------------
+// MODELOS RELACIONAIS (1:N)
+// ----------------------------------------------------------------------------
+
+model Espaco {
+  id                   Int                      @id @default(autoincrement())
+  nome                 String
+  tipo                 TipoEspaco
+  endereco             String
+  descricao            String?
+  capacidadeTotal      Int
+  temTomadas           Boolean                  @default(true)
+  wifiRapido           Boolean                  @default(true)
+  nivelSilencioPadrao  NivelSilencio            @default(SILENCIOSO)
+  consumoMinimo        Boolean                  @default(false)
+  valorConsumoMinimo   Float?
+  horarioFuncionamento String
+  criadoEm             DateTime                 @default(now())
+  atualizadoEm         DateTime                 @updatedAt
+
+  // Relacionamentos 1:N (Um Espaço possui várias Reservas e Avaliações Crowdsourcing)
+  reservas             Reserva[]
+  avaliacoes           AvaliacaoCrowdsourcing[]
+
+  @@map("espacos")
+}
+
+model Reserva {
+  id                   Int           @id @default(autoincrement())
+  espacoId             Int
+  nomeUsuario          String
+  emailUsuario         String
+  identificadorAssento String
+  duracaoHoras         Int
+  status               StatusReserva @default(ATIVA)
+  dataHoraInicio       DateTime      @default(now())
+  dataHoraFimPrevista  DateTime
+  dataHoraCheckIn      DateTime?
+  dataHoraCheckOut     DateTime?
+  criadoEm             DateTime      @default(now())
+
+  // Relacionamento N:1 com Espaco
+  espaco               Espaco        @relation(fields: [espacoId], references: [id], onDelete: Cascade)
+
+  @@index([espacoId, status])
+  @@map("reservas")
+}
+
+model AvaliacaoCrowdsourcing {
+  id                    Int              @id @default(autoincrement())
+  espacoId              Int
+  autor                 String           @default("Estudante Anônimo")
+  nivelBarulhoReportado NivelSilencio
+  percepcaoLotacao      PercepcaoLotacao
+  tomadasDisponiveis    Boolean          @default(true)
+  comentario            String?
+  criadoEm              DateTime         @default(now())
+
+  // Relacionamento N:1 com Espaco
+  espaco                Espaco           @relation(fields: [espacoId], references: [id], onDelete: Cascade)
+
+  @@index([espacoId, criadoEm])
+  @@map("avaliacoes_crowdsourcing")
+}

@@ -1,0 +1,99 @@
+/* ==========================================================================
+   ESTILOS CUSTOMIZADOS - WAZE DE ESPAÇOS DE ESTUDO & COWORKING (MVP Nº 20)
+   ========================================================================== */
+
+:root {
+  --cor-verde: #10b981;
+  --cor-amarelo: #f59e0b;
+  --cor-vermelho: #ef4444;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  scroll-behavior: smooth;
+}
+
+/* Pulso animado para o Semáforo em Tempo Real */
+@keyframes pulse-verde {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+}
+
+@keyframes pulse-amarelo {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+}
+
+@keyframes pulse-vermelho {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+}
+
+.dot-semaforo-verde {
+  animation: pulse-verde 2s infinite;
+}
+
+.dot-semaforo-amarelo {
+  animation: pulse-amarelo 2s infinite;
+}
+
+.dot-semaforo-vermelho {
+  animation: pulse-vermelho 1.8s infinite;
+}
+
+/* Transição suave nos cards de espaço */
+.card-espaco {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.card-espaco:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 32px -10px rgba(15, 23, 42, 0.12);
+}
+
+/* Efeito Shimmer para Skeleton Loading */
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 800px 100%;
+  animation: shimmer 1.5s infinite linear;
+}
+
+/* Animação para entrada de Modais e Toasts */
+@keyframes slideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-content-animate {
+  animation: slideUpFade 0.2s ease-out forwards;
+}
+
+/* Scrollbar limpa */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

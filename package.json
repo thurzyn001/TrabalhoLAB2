@@ -1,0 +1,44 @@
+{
+  "name": "waze-espacos-estudo-coworking",
+  "version": "1.0.0",
+  "description": "MVP Nº 20 - Waze de Espaços de Estudo e Coworking (Laboratório de Programação - UNIFACVEST)",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.0.0 <25.0.0"
+  },
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "test": "node src/tests/validacao-criterios.test.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "prisma db seed",
+    "prisma:studio": "prisma studio",
+    "db:setup": "prisma migrate dev --name init && prisma db seed"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.js"
+  },
+  "keywords": [
+    "waze-estudo",
+    "coworking",
+    "lotacao-tempo-real",
+    "crowdsourcing",
+    "nodejs",
+    "express",
+    "prisma",
+    "postgresql",
+    "unifacvest"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@prisma/client": "^6.5.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9",
+    "prisma": "^6.5.0"
+  }
+}
