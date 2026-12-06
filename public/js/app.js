@@ -281,17 +281,18 @@ function atualizarInterfaceAutenticacao() {
 
     if (nomeUsuarioEl) {
       nomeUsuarioEl.textContent = estadoGlobal.usuario.nome;
+      nomeUsuarioEl.title = estadoGlobal.usuario.nome;
     }
 
     if (badgePapel) {
       if (estadoGlobal.usuario.papel === 'ADMIN') {
         badgePapel.textContent = '🛡️ ADMIN';
         badgePapel.className =
-          'px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/40';
+          'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/40';
       } else {
         badgePapel.textContent = '🎓 USUÁRIO';
         badgePapel.className =
-          'px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
+          'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
       }
     }
 
@@ -356,6 +357,7 @@ function alternarAbaAuth(aba) {
 // ----------------------------------------------------------------------------
 
 async function verificarHealthApi() {
+  const badge = document.getElementById('badge-api-status');
   const dot = document.getElementById('dot-api-status');
   const texto = document.getElementById('texto-api-status');
   const badgeSync = document.getElementById('badge-ultima-sincronizacao');
@@ -363,16 +365,19 @@ async function verificarHealthApi() {
   try {
     const saude = await requisitarApi('/api/health');
     if (dot && texto) {
-      dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-      texto.textContent = `API & PostgreSQL Online (${saude.status})`;
+      const statusTexto = `API & PostgreSQL Online (${saude.status})`;
+      dot.className = 'w-2 h-2 shrink-0 rounded-full bg-emerald-400';
+      texto.textContent = statusTexto;
+      if (badge) badge.title = statusTexto;
     }
     if (badgeSync) {
       badgeSync.textContent = `● Atualizado às ${formatarDataHora(new Date().toISOString())}`;
     }
   } catch (_erro) {
     if (dot && texto) {
-      dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      dot.className = 'w-2 h-2 shrink-0 rounded-full bg-rose-500';
       texto.textContent = 'Servidor Offline';
+      if (badge) badge.title = 'Servidor Offline';
     }
   }
 }
@@ -388,13 +393,13 @@ function configurarAutoSync(ativo) {
   }
 
   if (ativo) {
-    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+    if (dot) dot.className = 'w-2 h-2 shrink-0 rounded-full bg-emerald-400 animate-pulse';
     if (texto) texto.textContent = 'Auto 30s';
     estadoGlobal.intervaloAutoSync = setInterval(() => {
       sincronizarTudo(true);
     }, 30000);
   } else {
-    if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+    if (dot) dot.className = 'w-2 h-2 shrink-0 rounded-full bg-slate-500';
     if (texto) texto.textContent = 'Sync Manual';
   }
 }
