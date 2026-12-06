@@ -153,14 +153,68 @@ A adoção rigorosa do **Spec-Driven Development (SDD)** com bloqueio de fase (*
 | **4. Tratamento de Erros HTTP** | Todos os métodos em `src/controllers/` possuem bloco `try/catch` e retornam status semânticos (`200`, `201`, `400`, `404`, `500`). | ✅ Aprovado |
 | **5. Regras de Negócio no Backend** | Restrição de 2 a 4 horas e limiares do semáforo (`<60%`, `60-89%`, `>=90%`) validados na camada `src/services/`. | ✅ Aprovado |
 | **6. UX e Estados da Fetch API** | Todas as chamadas `fetch()` no frontend ativam estado `loading`, desabilitam botões durante o envio e exibem erros da API ao usuário. | ✅ Aprovado |
+| **7. Governança de Agentes (`AGENTS.md`)** | Regras de SDD, camadas, paridade Prisma/Fallback, prevenção XSS (`escaparHtml`), `.env` e testes (`npm test`) formalizadas para a Parte 2. | ✅ Aprovado |
 
 ---
 
 ## 4. Histórico Consolidado das Fases
 
+### Parte 1 — Construção do MVP (Concluída)
 - **[Aprovada & Concluída] Fase 0:** Especificação Funcional (`SPEC.md`), Arquitetura (`arquitetura.md`) e Planejamento Kanban (`TASKS.md`).
 - **[Aprovada & Concluída] Fase 1:** Infraestrutura Docker, Setup Node.js e Modelagem Prisma ORM (`schema.prisma` + `seed.js`).
 - **[Aprovada & Concluída] Fase 2:** Backend Core — Espaços, Semáforo em Tempo Real, Filtros e Crowdsourcing.
 - **[Aprovada & Concluída] Fase 3:** Backend Reservas — Reserva Rápida (2 a 4h), Check-in e Check-out Colaborativo.
 - **[Aprovada & Concluída] Fase 4:** Frontend — Interface Web Responsiva e Integração via Fetch API.
 - **[Aprovada & Concluída] Fase 5:** Testes Automatizados (`npm test`), Auditoria Final de Code Review e Guia de Commits Semânticos.
+
+### Parte 2 — Evolução, Governança de Agentes e Melhorias do Sistema (Em Andamento)
+- **[Aprovada & Concluída] Etapa 2.0 (Setup & Governança):** Provisionamento do banco PostgreSQL 16 + Migration Inicial (`20261024042125_init`) e criação do contrato de regras [`AGENTS.md`](./AGENTS.md) para guiar as melhorias da Parte 2.
+
+---
+
+## 5. Registro Analítico da Parte 2 — Governança de Agentes (`AGENTS.md`) e Evolução
+
+### 📌 Interação #07 — Provisionamento Local, Migration Inicial e Auditoria de Infraestrutura
+
+#### Prompts Exatos Utilizados na Conversa
+1. **Prompt de Setup e Execução Local:**
+   > `"instale e configure o que for necessario pra rodar esse projeto aqui"`
+2. **Prompt de Revisão Humana sobre Containerização (Human-in-the-Loop):**
+   > `"nao tem q confihurar docker"`
+
+#### Contexto e Objetivo
+Preparar e validar o ambiente completo de execução local no Windows para iniciar o ciclo de evolução do projeto, garantindo persistência real em PostgreSQL 16, aplicação das migrations do Prisma ORM, execução do seed oficial e validação da suíte de testes E2E.
+
+#### Ações Executadas e Artefatos Gerados pela IA
+1. Configuração de `ExecutionPolicy` (`RemoteSigned` para `CurrentUser`) no PowerShell, criação do arquivo local `.env` (ignorado pelo Git) a partir de [`.env.example`](./.env.example), instalação das dependências (`npm install`) e geração do cliente tipado (`npx prisma generate`).
+2. Instalação automatizada do **PostgreSQL 16** via `winget` na porta padrão `5432` com banco `waze_espacos_db`, aplicação da migration versionada [`prisma/migrations/20261024042125_init/migration.sql`](./prisma/migrations/20261024042125_init/migration.sql) e população inicial com [`prisma/seed.js`](./prisma/seed.js).
+3. Execução integral da suíte automatizada (`npm test`) com **`12/12` testes aprovados** e inicialização do servidor Express/Nodemon em `http://localhost:3000`.
+
+#### Análise Crítica e Code Review Humano
+- **Questionamento sobre Docker vs. PostgreSQL Nativo:** Na revisão humana (`"nao tem q confihurar docker"`), avaliou-se o trade-off de infraestrutura local: como a máquina Windows não possuía WSL 2 instalado previamente (o que exigiria reinicialização do sistema operacional para subir o Docker Desktop), o provisionamento do PostgreSQL 16 nativo na mesma porta (`5432`) e com as mesmas variáveis do `.env` manteve **100% de transparência para o Prisma ORM**, sem alterar nenhuma linha do [`docker-compose.yml`](./docker-compose.yml) (que segue pronto para uso em containers).
+
+---
+
+### 📌 Interação #08 — Abertura da Parte 2: Criação das Regras de Engenharia em `AGENTS.md`
+
+#### Prompt Exato Utilizado na Conversa
+> `"a parte 2 do trabalho é melhorar ele, vamos começar criando o agents.md para as regras e na documentaçao ia, os prompsts q usei nesse conversa para gerar ele"`
+
+#### Contexto e Objetivo
+Iniciar formalmente a **Parte 2 do Trabalho Acadêmico** (focada em evoluir e aprimorar o MVP) aplicando **Engenharia de Contexto (*Context Engineering*)**: criar o arquivo [`AGENTS.md`](./AGENTS.md) na raiz do repositório para estabelecer regras rígidas de arquitetura, domínio, segurança, UX, testes e SDD que governarão todas as intervenções de Agentes de IA nas próximas melhorias, além de documentar os prompts reais desta sessão.
+
+#### Artefatos Gerados / Atualizados pela IA
+1. [`AGENTS.md`](./AGENTS.md) — Documento normativo para Agentes de IA contendo:
+   - **Fluxo SDD & Human-in-the-Loop:** Obrigação de consultar/atualizar [`docs/SPEC.md`](./docs/SPEC.md), [`docs/arquitetura.md`](./docs/arquitetura.md) e [`docs/TASKS.md`](./docs/TASKS.md) antes de codificar mudanças de escopo, além de manter rastreabilidade em `DOCUMENTACAO_IA.md`.
+   - **Isolamento Estrito em 4 Camadas:** `src/routes/` $\rightarrow$ `src/controllers/` (100% com `try/catch` e `tratarErroController`) $\rightarrow$ `src/services/` (`criarErroDominio` e `prisma.$transaction`) $\rightarrow$ `src/lib/prisma.js`.
+   - **Regra de Paridade Prisma ↔ Fallback em Memória:** Exigência explícita de sincronizar `prisma/schema.prisma`, migrations, `prisma/seed.js` e `src/lib/memoria-fallback.js` a cada evolução do modelo de dados.
+   - **Invariantes de Domínio (`RN01` a `RN04`):** Preservação dos limiares do semáforo (`<60%`, `60–89%`, `>=90%`), fórmula híbrida com crowdsourcing de 2h, blocos de 2 a 4 horas e prevenção *case-insensitive* de conflito de assento.
+   - **Segurança e UX no Frontend:** Uso centralizado de `requisitarApi()`, prevenção obrigatória de XSS via `escaparHtml()`, bloqueio de botões com `definirBotaoCarregando()` e feedback via `exibirToast()`.
+   - **Qualidade, Testes e Git:** Cobertura obrigatória em `npm test` (caminho feliz + erros `400`/`404`/`409`) e padrão *Conventional Commits* em português.
+2. [`DOCUMENTACAO_IA.md`](./DOCUMENTACAO_IA.md) — Inclusão desta seção consolidando o histórico da Parte 2 e todos os prompts utilizados na conversa.
+
+#### Análise Crítica e Code Review da Dupla (`AGENTS.md`)
+Durante a inspeção do [`AGENTS.md`](./AGENTS.md) gerado, validamos três pontos essenciais para evitar regressões nas próximas etapas da Parte 2:
+1. **Aderência Real ao Código Existente:** Em vez de diretrizes genéricas, o `AGENTS.md` referencia os utilitários reais já presentes no código (`tratarErroController`, `criarErroDominio`, `calcularStatusTempoReal`, `requisitarApi`, `definirBotaoCarregando` e `escaparHtml`), impedindo que a IA crie padrões duplicados ou conflitantes nas novas features.
+2. **Proteção da Resiliência Híbrida do Banco:** Como o projeto possui um motor de contingência em memória (`src/lib/memoria-fallback.js`) acoplado ao singleton `src/lib/prisma.js`, documentar a obrigatoriedade de manter ambos sincronizados evita que novas queries Prisma quebrem os testes offline.
+3. **Trava de Qualidade Automatizada:** Definir `npm test` como critério obrigatório de aceite no próprio `AGENTS.md` garante que nenhuma melhoria da Parte 2 degrade os 12 testes já homologados na Parte 1.
