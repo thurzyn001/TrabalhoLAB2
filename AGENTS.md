@@ -1,6 +1,6 @@
 # 📜 Diretrizes e Regras para Agentes de IA (`AGENTS.md`)
 
-**Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking (*SpotStudy Waze*)  
+**Projeto:** SpotStudy — Espaços de Estudo e Coworking  
 **Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Etapa Atual:** Parte 2 — Evolução, Refinamento e Novas Funcionalidades  
 **Metodologia:** Spec-Driven Development (SDD) + Human-in-the-Loop + Rigorous Code Review  

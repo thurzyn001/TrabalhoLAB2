@@ -1,6 +1,6 @@
 # Especificação Funcional e Regras de Negócio (`SPEC.md`)
 
-**Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking  
+**Projeto:** SpotStudy — Espaços de Estudo e Coworking  
 **Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Metodologia:** Spec-Driven Development (SDD) com Human-in-the-Loop  
 **Status da Especificação:** Parte 2 — Evolução Funcional, Autenticação RBAC e Experiência Inteligente
@@ -11,7 +11,7 @@
 
 Estudantes universitários e profissionais remotos frequentemente perdem tempo deslocando-se até bibliotecas, cafeterias ou espaços de coworking apenas para descobrir que o local está lotado, barulhento demais ou sem tomadas e Wi-Fi adequados.
 
-O **"Waze" de Espaços de Estudo e Coworking** é uma plataforma web colaborativa que exibe em **tempo real** o nível de lotação (via Semáforo Visual), as condições de infraestrutura de cada local parceiro, permite a **reserva rápida de assentos individuais ou posições em bancadas** por blocos de 2 a 4 horas e mantém os dados vivos através de **atualização colaborativa (crowdsourcing)** no momento do check-out ou via relatos avulsos.
+O **SpotStudy** é uma plataforma web colaborativa que exibe em **tempo real** o nível de lotação (via Semáforo Visual), as condições de infraestrutura de cada local parceiro, permite a **reserva rápida de assentos individuais ou posições em bancadas** por blocos de 2 a 4 horas e mantém os dados vivos através de **atualização colaborativa (crowdsourcing)** no momento do check-out ou via relatos avulsos.
 
 ---
 
@@ -125,7 +125,7 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 ---
 
 ### RN08 — Recomendação Inteligente ("Melhor Destino Agora"), Favoritos e Live Sync — *[Parte 2]*
-1. **Recomendação Automática Estilo Waze:**
+1. **Recomendação Automática Inteligente:**
    - Com base nos espaços filtrados na tela, o painel destaca automaticamente a melhor opção disponível no momento (priorizando `assentosDisponiveis > 0`, menor `taxaOcupacao`, presença de tomadas e Wi-Fi rápido).
 2. **Espaços Favoritos e Sincronização Automática (*Live Sync*):**
    - O usuário pode marcar/desmarcar espaços favoritos (`⭐`, persistidos localmente no navegador) e filtrar rapidamente por *"Apenas Favoritos"*.
@@ -191,7 +191,7 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 ### UC08 — Selecionar Assento Visualmente, Ordenar e Favoritar Espaços — *[Parte 2]*
 - **Ator:** Estudante / Profissional.
 - **Fluxo Principal:**
-  1. O usuário aplica ordenação (*Menor Lotação*, *Mais Vagas* ou *Nome*), consulta o banner **"Recomendação Waze Agora"** ou filtra por **"Meus Favoritos"**.
+  1. O usuário aplica ordenação (*Menor Lotação*, *Mais Vagas* ou *Nome*), consulta o banner **"Recomendação Agora"** ou filtra por **"Meus Favoritos"**.
   2. Ao abrir o modal **"Garantir meu lugar"**, visualiza o mapa de assentos do espaço com posições livres clicáveis e posições ocupadas bloqueadas, escolhendo sua bancada com um clique.
 
 ---

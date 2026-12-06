@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * FRONTEND CLIENT (FETCH API) - SPOTSTUDY WAZE (MVP Nº 20 - PARTE 2)
+ * FRONTEND CLIENT (FETCH API) - SPOTSTUDY
  * Disciplina: Laboratório de Programação - Ciência da Computação
  * ============================================================================
  */

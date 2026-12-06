@@ -1,6 +1,6 @@
 # Plano de Execução Incremental e Quadro Kanban (`TASKS.md`)
 
-**Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking  
+**Projeto:** SpotStudy — Espaços de Estudo e Coworking  
 **Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Metodologia:** Spec-Driven Development (SDD) + Human-in-the-Loop + Kanban (GitHub Projects)
 
@@ -139,14 +139,14 @@ Todos os commits realizados pela dupla devem seguir estritamente o formato `<tip
 
 ---
 
-### 🎨 FASE 9 (Parte 2): Frontend — Login/RBAC, Mapa Visual de Assentos, Recomendação Waze e Favoritos — *[CONCLUÍDA]*
-**Objetivo:** Evoluir a interface web (`public/`) com modal de Login/Cadastro, controles exclusivos para `ADMIN`, seletor visual interativo de assentos livres/ocupados, card de Recomendação Waze, Favoritos, Auto-Sync (`30s`) e tempo restante nas reservas.
+### 🎨 FASE 9 (Parte 2): Frontend — Login/RBAC, Mapa Visual de Assentos, Recomendação, Favoritos e Modo Escuro — *[CONCLUÍDA]*
+**Objetivo:** Evoluir a interface web (`public/`) com modal de Login/Cadastro, controles exclusivos para `ADMIN`, seletor visual interativo de assentos livres/ocupados, card de Recomendação Agora, Favoritos, Auto-Sync (`30s`), Modo Escuro e tempo restante nas reservas.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-29` | Integrar sessão de Login/Cadastro, atalhos Demo e visibilidade condicional `ADMIN` na UI | Verificar envio automático de `Bearer <token>` em `requisitarApi`, preenchimento automático do usuário logado e `escaparHtml()`. | Dev A | `feat(ui-auth)` | ✅ Concluído |
+| `TASK-29` | Integrar sessão de Login/Cadastro e visibilidade condicional `ADMIN` na UI | Verificar envio automático de `Bearer <token>` em `requisitarApi`, preenchimento automático do usuário logado e `escaparHtml()`. | Dev A | `feat(ui-auth)` | ✅ Concluído |
 | `TASK-30` | Implementar Mapa Visual de Assentos no modal de reserva, Edição/Exclusão de Espaços e Tempo Restante | Testar bloqueio visual de assentos ocupados, clique rápido nos assentos livres e contador regressivo nas reservas ativas. | Dev B | `feat(ui-assentos)` | ✅ Concluído |
-| `TASK-31` | Implementar Card "Recomendação Waze Agora", Ordenação, Favoritos (`⭐`) e Auto-Sync (`30s`) | Garantir persistência de favoritos no `localStorage`, ordenação combinada com filtros e *toggle* limpo de sincronização. | Dev A & B | `feat(ui-waze)` | ✅ Concluído |
+| `TASK-31` | Implementar Card "Recomendação Agora", Ordenação, Favoritos (`⭐`), Auto-Sync (`30s`) e Modo Escuro | Garantir persistência de favoritos e tema no `localStorage`, ordenação combinada com filtros e *toggle* limpo de sincronização. | Dev A & B | `feat(ui)` | ✅ Concluído |
 
 ---
 

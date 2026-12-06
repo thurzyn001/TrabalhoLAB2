@@ -1,7 +1,7 @@
 {
   "name": "waze-espacos-estudo-coworking",
   "version": "1.0.0",
-  "description": "MVP Nº 20 - Waze de Espaços de Estudo e Coworking (Laboratório de Programação - Ciência da Computação)",
+  "description": "SpotStudy - Plataforma de Espaços de Estudo e Coworking em Tempo Real (Laboratório de Programação)",
   "main": "src/server.js",
   "engines": {
     "node": ">=22.0.0 <25.0.0"

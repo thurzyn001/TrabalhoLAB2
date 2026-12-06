@@ -1,6 +1,6 @@
 # 🤖 Documentação Analítica de Uso de IA e Code Review (`DOCUMENTACAO_IA.md`)
 
-**Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking  
+**Projeto:** SpotStudy — Espaços de Estudo e Coworking  
 **Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Metodologia:** Spec-Driven Development (SDD) + Human-in-the-Loop + Rigorous Code Review  
 
@@ -172,7 +172,7 @@ A adoção rigorosa do **Spec-Driven Development (SDD)** com bloqueio de fase (*
 ### Parte 2 — Evolução, Governança de Agentes e Melhorias do Sistema (Concluída)
 - **[Aprovada & Concluída] Etapa 2.0 (Setup & Governança):** Provisionamento do banco PostgreSQL 16 + Migration Inicial (`20261024042125_init`) e criação do contrato de regras [`AGENTS.md`](./AGENTS.md) para guiar as melhorias da Parte 2.
 - **[Aprovada & Concluída] Fase 6 (Especificação SDD & Anonimização):** Atualização de [`docs/SPEC.md`](./docs/SPEC.md), [`docs/arquitetura.md`](./docs/arquitetura.md) e [`docs/TASKS.md`](./docs/TASKS.md) e higienização integral de nomes/locais reais em todo o projeto.
-- **[Aprovada & Concluída] Fases 7 a 10 (Implementação Completa & Testes E2E):** Migration `20261206180109_add_usuarios_auth_parte2`, Seed de Usuários/Admins, Autenticação RBAC nativa, Expiração Automática, CRUD de Espaços, Mapa Visual de Assentos, Recomendação Waze/Favoritos e **`22/22` testes aprovados** (PostgreSQL + Fallback em Memória).
+- **[Aprovada & Concluída] Fases 7 a 10 (Implementação Completa & Testes E2E):** Migration `20261206180109_add_usuarios_auth_parte2`, Seed de Usuários/Admins, Autenticação RBAC nativa, Expiração Automática, CRUD de Espaços, Mapa Visual de Assentos, Recomendação Inteligente, Favoritos, Modo Escuro e **`22/22` testes aprovados** (PostgreSQL + Fallback em Memória).
 
 ---
 
@@ -321,3 +321,13 @@ Correção imediata de uma brecha de autorização encontrada em teste manual pe
 1. [`src/routes/reserva.routes.js`](./src/routes/reserva.routes.js) e [`src/services/reserva.service.js`](./src/services/reserva.service.js) — Inclusão do middleware `exigirAutenticacao` em `POST /api/reservas` e trava explícita `401 Unauthorized` no service quando não houver usuário autenticado.
 2. [`public/js/app.js`](./public/js/app.js) e [`public/index.html`](./public/index.html) — Botões de reserva exibem `"🔐 Entrar para Garantir Lugar"` quando deslogado, direcionando ao modal de autenticação antes de permitir abrir o mapa de assentos, além de versionamento de cache (`?v=2`) nos assets estáticos.
 3. [`docs/SPEC.md`](./docs/SPEC.md) e [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Atualização da `RN05.3` e asserção explícita `401 Unauthorized` para `POST /api/reservas` sem token (`22/22` testes aprovados).
+
+---
+
+### 📌 Interação #14 — Padronização da Marca `SpotStudy` na Documentação e Cabeçalhos
+
+#### Prompt Exato Utilizado na Conversa
+> `"acho q so faltou atualizar os docs, olhei agora ainda esta mvp n 20 e coisas assim, da uma olhada"`
+
+#### Artefatos Atualizados
+- Padronizados os títulos, cabeçalhos e descrições para **SpotStudy** (removendo menções antigas a `MVP Nº 20` e `Waze`) em [`README.md`](./README.md), [`AGENTS.md`](./AGENTS.md), [`docs/SPEC.md`](./docs/SPEC.md), [`docs/arquitetura.md`](./docs/arquitetura.md), [`docs/TASKS.md`](./docs/TASKS.md), [`DOCUMENTACAO_IA.md`](./DOCUMENTACAO_IA.md), [`package.json`](./package.json), [`prisma/schema.prisma`](./prisma/schema.prisma), [`prisma/seed.js`](./prisma/seed.js), [`src/app.js`](./src/app.js), [`src/server.js`](./src/server.js), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js), preservando os identificadores técnicos de banco/Docker (`waze_espacos_db` / `pgdata_waze_estudo`) para manter compatibilidade com o banco já provisionado.

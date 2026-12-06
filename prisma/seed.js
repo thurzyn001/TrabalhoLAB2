@@ -12,7 +12,7 @@ function adicionarHoras(dataBase, horas) {
 }
 
 async function main() {
-  console.log('🌱 Iniciando seed do banco de dados (Waze de Espaços de Estudo e Coworking)...');
+  console.log('🌱 Iniciando seed do banco de dados (SpotStudy)...');
 
   // Limpeza idempotente respeitando a ordem de integridade referencial
   await prisma.avaliacaoCrowdsourcing.deleteMany();

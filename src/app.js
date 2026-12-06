@@ -23,7 +23,7 @@ app.get('/api/health', async (req, res) => {
     await prisma.$queryRaw`SELECT 1`;
     return res.status(200).json({
       status: 'OK',
-      servico: 'Waze de Espaços de Estudo e Coworking API (MVP Nº 20)',
+      servico: 'SpotStudy API',
       bancoDeDados: 'CONECTADO',
       timestamp: new Date().toISOString(),
     });
@@ -31,7 +31,7 @@ app.get('/api/health', async (req, res) => {
     return res.status(500).json({
       erro: true,
       status: 'DEGRADED',
-      servico: 'Waze de Espaços de Estudo e Coworking API (MVP Nº 20)',
+      servico: 'SpotStudy API',
       bancoDeDados: 'DESCONECTADO',
       mensagem: 'Não foi possível conectar ao banco PostgreSQL. Verifique se o container Docker está ativo.',
       detalhes: erro.message,

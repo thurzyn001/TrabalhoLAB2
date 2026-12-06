@@ -1,6 +1,6 @@
 # Documento de Arquitetura de Software (`arquitetura.md`)
 
-**Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking  
+**Projeto:** SpotStudy — Espaços de Estudo e Coworking  
 **Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Padrão Arquitetural:** API RESTful em Camadas (Layered Architecture) + SPA/Client-Side Rendering via Fetch API  
 
@@ -402,7 +402,7 @@ O Frontend será servido estaticamente pelo Express (`public/`) ou executado de 
 
 ### Componentes Visuais Principais
 1. **Header, Sessão Autenticada & Resumo em Tempo Real:** Exibe contadores rápidos, estado de conexão da API, chave **Auto-Sync (`30s`)** e controle de sessão (**Entrar / Criar Conta**, badge `🛡️ ADMIN` ou `🎓 ESTUDANTE` e botão **Sair**).
-2. **Banner "🎯 Recomendação Waze Agora" & Barra de Filtros Inteligentes:**
+2. **Banner "🎯 Recomendação Agora" & Barra de Filtros Inteligentes:**
    - Card dinâmico sugerindo a melhor opção disponível no momento conforme os filtros ativos.
    - Toggles interativos para `⚡ Com Tomadas`, `📶 Wi-Fi Rápido`, `🤫 Nível de Silêncio`, `☕ Sem Consumo Mínimo`, `⭐ Meus Favoritos` e seletor `Ordenar por` (*Menor Lotação*, *Mais Vagas*, *Nome*).
 3. **Grid de Cards de Espaços (Painel Semáforo + Controles Admin):**

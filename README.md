@@ -1,4 +1,4 @@
-# 📍 Waze de Espaços de Estudo e Coworking (MVP Nº 20)
+# 📍 SpotStudy — Espaços de Estudo e Coworking
 
 > **Trabalho Acadêmico — Laboratório de Programação**  
 > **Curso:** Ciência da Computação  
@@ -8,7 +8,7 @@
 
 ## 🎯 Sobre o Projeto
 
-O **"Waze" de Espaços de Estudo e Coworking** é uma plataforma web colaborativa de monitoramento de lotação em tempo real e reserva rápida de assentos/bancadas voltada para estudantes universitários e profissionais remotos.
+O **SpotStudy** é uma plataforma web colaborativa de monitoramento de lotação em tempo real e reserva rápida de assentos/bancadas voltada para estudantes universitários e profissionais remotos.
 
 Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou coworking apenas para encontrar o local lotado, barulhento ou sem tomadas disponíveis, o usuário consulta o **Semáforo Visual em Tempo Real**, aplica filtros por infraestrutura, garante seu assento por blocos de **2 a 4 horas** e contribui com a comunidade enviando relatos rápidos (**Crowdsourcing**) sobre o nível real de ruído e ocupação.
 
@@ -30,8 +30,8 @@ Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou 
    - Ao realizar check-out ou enviar um relato avulso, o estudante avalia o nível de barulho real e a percepção de lotação naquele instante, mantendo o painel vivo sem depender de sensores físicos caros.
 5. **🔐 Autenticação com Login/Senha e Controle de Acesso (`USUARIO` & `ADMIN`) — *[Parte 2]*:**
    - Hashing criptográfico nativo (`crypto.scrypt` + `timingSafeEqual`), sessão via token `HMAC-SHA256`, contas pré-populadas no Seed e gestão administrativa exclusiva (`POST`, `PATCH`, `DELETE /api/espacos`).
-6. **⏱️ Expiração Automática, Mapa Visual de Assentos e Recomendação Waze — *[Parte 2]*:**
-   - Reconciliação automática de reservas vencidas, seletor visual interativo de posições livres/ocupadas no modal de reserva, card *"Recomendação Waze Agora"*, ordenação inteligente, favoritos (`⭐`) e *Auto-Sync* (`30s`).
+6. **⏱️ Expiração Automática, Mapa Visual de Assentos, Recomendação e Modo Escuro:**
+   - Reconciliação automática de reservas vencidas, seletor visual interativo de posições livres/ocupadas no modal de reserva, card *"Recomendação Agora"*, ordenação inteligente, favoritos (`⭐`), *Auto-Sync* (`30s`) e alternância de **Modo Escuro / Claro**.
 
 ---
 
