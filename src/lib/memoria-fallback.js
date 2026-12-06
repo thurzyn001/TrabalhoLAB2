@@ -2,15 +2,12 @@
  * ============================================================================
  * MOTOR DE CONTINGÊNCIA EM MEMÓRIA (COMPATÍVEL COM PRISMA CLIENT)
  * ============================================================================
- * Utilizado automaticamente quando o container Docker PostgreSQL (:5432) não
- * está acessível na máquina local (ex: antes de reiniciar o Windows após
- * instalar o WSL 2 / Docker Desktop), garantindo que a aplicação e todos os
- * fluxos de Semáforo, Filtros, Reservas (2-4h), Check-in/Check-out e
- * Crowdsourcing funcionem sem interrupção.
- *
- * Assim que o container PostgreSQL estiver ativo, o sistema utiliza o banco
- * PostgreSQL real via @prisma/client prioritariamente.
+ * Mantido em estrita paridade com prisma/schema.prisma e prisma/seed.js
+ * (conforme regra de governança do AGENTS.md), suportando Usuários/Admins,
+ * Espaços (CRUD completo), Reservas (com expiração automática) e Crowdsourcing.
  */
+
+const { gerarHashSenha } = require('./seguranca');
 
 function adicionarHoras(dataBase, horas) {
   return new Date(dataBase.getTime() + horas * 60 * 60 * 1000);
@@ -18,15 +15,65 @@ function adicionarHoras(dataBase, horas) {
 
 function criarEstadoInicialSeed() {
   const agora = new Date();
+  const hashAdmin = gerarHashSenha('Admin@123');
+  const hashAluno = gerarHashSenha('Aluno@123');
+
+  const usuarios = [
+    {
+      id: 1,
+      nome: 'Administrador Principal',
+      email: 'admin@spotstudy.local',
+      senhaHash: hashAdmin,
+      papel: 'ADMIN',
+      criadoEm: agora,
+      atualizadoEm: agora,
+    },
+    {
+      id: 2,
+      nome: 'Gestor de Espaços',
+      email: 'gestor@spotstudy.local',
+      senhaHash: hashAdmin,
+      papel: 'ADMIN',
+      criadoEm: agora,
+      atualizadoEm: agora,
+    },
+    {
+      id: 3,
+      nome: 'Estudante Demo 01',
+      email: 'estudante01@spotstudy.local',
+      senhaHash: hashAluno,
+      papel: 'USUARIO',
+      criadoEm: agora,
+      atualizadoEm: agora,
+    },
+    {
+      id: 4,
+      nome: 'Estudante Demo 02',
+      email: 'estudante02@spotstudy.local',
+      senhaHash: hashAluno,
+      papel: 'USUARIO',
+      criadoEm: agora,
+      atualizadoEm: agora,
+    },
+    {
+      id: 5,
+      nome: 'Profissional Remoto 01',
+      email: 'remoto01@spotstudy.local',
+      senhaHash: hashAluno,
+      papel: 'USUARIO',
+      criadoEm: agora,
+      atualizadoEm: agora,
+    },
+  ];
 
   const espacos = [
     {
       id: 1,
-      nome: 'Biblioteca Central UNIFACVEST',
+      nome: 'Biblioteca Central Acadêmica',
       tipo: 'BIBLIOTECA',
-      endereco: 'Av. Marechal Floriano, 947 - Centro, Lages/SC',
+      endereco: 'Av. das Universidades, 100 - Setor Acadêmico',
       descricao:
-        'Amplo espaço acadêmico com cabines individuais e bancadas coletivas eletrificadas, ideal para estudo focado e TCC.',
+        'Amplo espaço acadêmico com cabines individuais e bancadas coletivas eletrificadas, ideal para estudo focado e pesquisa.',
       capacidadeTotal: 10,
       temTomadas: true,
       wifiRapido: true,
@@ -39,11 +86,11 @@ function criarEstadoInicialSeed() {
     },
     {
       id: 2,
-      nome: 'Café & Código Cowork',
+      nome: 'Café & Código Estação',
       tipo: 'CAFETERIA',
-      endereco: 'Rua Correia Pinto, 210 - Centro, Lages/SC',
+      endereco: 'Rua dos Ipês, 210 - Setor Central',
       descricao:
-        'Cafeteria parceira com cafés especiais, internet fibra 600Mbps e bancada ergonômica nos fundos para estudantes e devs.',
+        'Cafeteria parceira com cafés especiais, internet fibra 600Mbps e bancada ergonômica nos fundos para estudantes e profissionais.',
       capacidadeTotal: 10,
       temTomadas: true,
       wifiRapido: true,
@@ -56,9 +103,9 @@ function criarEstadoInicialSeed() {
     },
     {
       id: 3,
-      nome: 'Orion Tech Coworking',
+      nome: 'Hub Criativo Coworking',
       tipo: 'COWORKING',
-      endereco: 'Rua João de Castro, 68 - Centro, Lages/SC',
+      endereco: 'Av. da Inovação, 68 - Polo Tecnológico',
       descricao:
         'Espaço de inovação e coworking com cadeiras ergonômicas, monitores extras e internet redundante de altíssima velocidade.',
       capacidadeTotal: 10,
@@ -73,9 +120,9 @@ function criarEstadoInicialSeed() {
     },
     {
       id: 4,
-      nome: 'Bistrô & Livraria da Praça',
+      nome: 'Bistrô & Leitura do Parque',
       tipo: 'CAFETERIA',
-      endereco: 'Praça João Ribeiro, 45 - Centro, Lages/SC',
+      endereco: 'Alameda Central, 45 - Setor Sul',
       descricao:
         'Ambiente descontraído ótimo para trabalhos em grupo e discussões de projetos acadêmicos.',
       capacidadeTotal: 8,
@@ -92,7 +139,7 @@ function criarEstadoInicialSeed() {
       id: 5,
       nome: 'Sala de Estudos & Pesquisa - Bloco B',
       tipo: 'BIBLIOTECA',
-      endereco: 'Campus Universitário - Bloco B, 2º Andar',
+      endereco: 'Setor Acadêmico Norte - Bloco B, 2º Andar',
       descricao:
         'Sala climatizada exclusiva para programação, leitura técnica e preparação de artigos científicos.',
       capacidadeTotal: 12,
@@ -113,8 +160,9 @@ function criarEstadoInicialSeed() {
     {
       id: reservaIdSeq++,
       espacoId: 1,
-      nomeUsuario: 'Arthur Oliveira',
-      emailUsuario: 'arthur.oliveira@unifacvest.edu.br',
+      usuarioId: 3,
+      nomeUsuario: 'Estudante Demo 01',
+      emailUsuario: 'estudante01@spotstudy.local',
       identificadorAssento: 'Bancada A - Assento 01',
       duracaoHoras: 3,
       status: 'EM_ANDAMENTO',
@@ -127,8 +175,9 @@ function criarEstadoInicialSeed() {
     {
       id: reservaIdSeq++,
       espacoId: 1,
-      nomeUsuario: 'Beatriz Souza',
-      emailUsuario: 'beatriz.souza@unifacvest.edu.br',
+      usuarioId: 4,
+      nomeUsuario: 'Estudante Demo 02',
+      emailUsuario: 'estudante02@spotstudy.local',
       identificadorAssento: 'Bancada A - Assento 02',
       duracaoHoras: 2,
       status: 'ATIVA',
@@ -141,8 +190,9 @@ function criarEstadoInicialSeed() {
     {
       id: reservaIdSeq++,
       espacoId: 1,
-      nomeUsuario: 'Carlos Mendes',
-      emailUsuario: 'carlos.mendes@unifacvest.edu.br',
+      usuarioId: null,
+      nomeUsuario: 'Estudante Demo 03',
+      emailUsuario: 'estudante03@spotstudy.local',
       identificadorAssento: 'Cabine Individual 04',
       duracaoHoras: 4,
       status: 'EM_ANDAMENTO',
@@ -154,16 +204,17 @@ function criarEstadoInicialSeed() {
     },
     // Espaço 2 (7/10 = 70% -> AMARELO)
     ...[
-      ['Fernanda Lima', 'fernanda.lima@dev.com', 'Bancada Fundos - Posição 01', 4, 'EM_ANDAMENTO'],
-      ['Gabriel Rocha', 'gabriel.rocha@unifacvest.edu.br', 'Bancada Fundos - Posição 02', 3, 'EM_ANDAMENTO'],
-      ['Helena Martins', 'helena.m@unifacvest.edu.br', 'Bancada Fundos - Posição 03', 2, 'ATIVA'],
-      ['Igor Nascimento', 'igor.n@freelance.dev', 'Mesa Compartilhada B - Assento 01', 3, 'EM_ANDAMENTO'],
-      ['Julia Ferreira', 'julia.f@unifacvest.edu.br', 'Mesa Compartilhada B - Assento 02', 2, 'ATIVA'],
-      ['Lucas Almeida', 'lucas.almeida@unifacvest.edu.br', 'Balcão Janela - Assento 01', 4, 'EM_ANDAMENTO'],
-      ['Mariana Costa', 'mariana.costa@unifacvest.edu.br', 'Balcão Janela - Assento 02', 2, 'ATIVA'],
-    ].map(([nomeUsuario, emailUsuario, identificadorAssento, duracaoHoras, status]) => ({
+      [5, 'Profissional Remoto 01', 'remoto01@spotstudy.local', 'Bancada Fundos - Posição 01', 4, 'EM_ANDAMENTO'],
+      [null, 'Usuário Estudo 02', 'usuario02@spotstudy.local', 'Bancada Fundos - Posição 02', 3, 'EM_ANDAMENTO'],
+      [null, 'Usuário Estudo 03', 'usuario03@spotstudy.local', 'Bancada Fundos - Posição 03', 2, 'ATIVA'],
+      [null, 'Profissional Remoto 02', 'remoto02@spotstudy.local', 'Mesa Compartilhada B - Assento 01', 3, 'EM_ANDAMENTO'],
+      [null, 'Usuário Estudo 05', 'usuario05@spotstudy.local', 'Mesa Compartilhada B - Assento 02', 2, 'ATIVA'],
+      [null, 'Usuário Estudo 06', 'usuario06@spotstudy.local', 'Balcão Janela - Assento 01', 4, 'EM_ANDAMENTO'],
+      [null, 'Usuário Estudo 07', 'usuario07@spotstudy.local', 'Balcão Janela - Assento 02', 2, 'ATIVA'],
+    ].map(([usuarioId, nomeUsuario, emailUsuario, identificadorAssento, duracaoHoras, status]) => ({
       id: reservaIdSeq++,
       espacoId: 2,
+      usuarioId,
       nomeUsuario,
       emailUsuario,
       identificadorAssento,
@@ -182,8 +233,9 @@ function criarEstadoInicialSeed() {
       return {
         id: reservaIdSeq++,
         espacoId: 3,
-        nomeUsuario: `Residente Tech #${index + 1}`,
-        emailUsuario: `residente${index + 1}@orionhub.org`,
+        usuarioId: null,
+        nomeUsuario: `Membro Cowork #${index + 1}`,
+        emailUsuario: `membro${index + 1}@spotstudy.local`,
         identificadorAssento: `Estação HotDesk 0${index + 1}`,
         duracaoHoras: duracao,
         status: emAndamento ? 'EM_ANDAMENTO' : 'ATIVA',
@@ -198,8 +250,9 @@ function criarEstadoInicialSeed() {
     {
       id: reservaIdSeq++,
       espacoId: 4,
-      nomeUsuario: 'Rafael Cardoso',
-      emailUsuario: 'rafael.c@unifacvest.edu.br',
+      usuarioId: null,
+      nomeUsuario: 'Estudante Grupo 01',
+      emailUsuario: 'grupo01@spotstudy.local',
       identificadorAssento: 'Mesa Externa 01 - Assento A',
       duracaoHoras: 2,
       status: 'EM_ANDAMENTO',
@@ -212,8 +265,9 @@ function criarEstadoInicialSeed() {
     {
       id: reservaIdSeq++,
       espacoId: 4,
-      nomeUsuario: 'Sofia Ribeiro',
-      emailUsuario: 'sofia.r@unifacvest.edu.br',
+      usuarioId: null,
+      nomeUsuario: 'Estudante Grupo 02',
+      emailUsuario: 'grupo02@spotstudy.local',
       identificadorAssento: 'Mesa Externa 01 - Assento B',
       duracaoHoras: 2,
       status: 'EM_ANDAMENTO',
@@ -227,8 +281,9 @@ function criarEstadoInicialSeed() {
     {
       id: reservaIdSeq++,
       espacoId: 5,
-      nomeUsuario: 'Thiago Barros',
-      emailUsuario: 'thiago.b@unifacvest.edu.br',
+      usuarioId: null,
+      nomeUsuario: 'Pesquisador Demo 01',
+      emailUsuario: 'pesquisa01@spotstudy.local',
       identificadorAssento: 'Bancada Norte - Posição 05',
       duracaoHoras: 4,
       status: 'EM_ANDAMENTO',
@@ -241,8 +296,9 @@ function criarEstadoInicialSeed() {
     {
       id: reservaIdSeq++,
       espacoId: 5,
-      nomeUsuario: 'Vanessa Moraes',
-      emailUsuario: 'vanessa.m@unifacvest.edu.br',
+      usuarioId: null,
+      nomeUsuario: 'Pesquisador Demo 02',
+      emailUsuario: 'pesquisa02@spotstudy.local',
       identificadorAssento: 'Bancada Sul - Posição 02',
       duracaoHoras: 3,
       status: 'ATIVA',
@@ -258,7 +314,8 @@ function criarEstadoInicialSeed() {
     {
       id: 1,
       espacoId: 1,
-      autor: 'Arthur Oliveira',
+      usuarioId: 3,
+      autor: 'Estudante Demo 01',
       nivelBarulhoReportado: 'SILENCIOSO',
       percepcaoLotacao: 'VAZIO',
       tomadasDisponiveis: true,
@@ -268,7 +325,8 @@ function criarEstadoInicialSeed() {
     {
       id: 2,
       espacoId: 2,
-      autor: 'Fernanda Lima',
+      usuarioId: 5,
+      autor: 'Profissional Remoto 01',
       nivelBarulhoReportado: 'MODERADO',
       percepcaoLotacao: 'MODERADO',
       tomadasDisponiveis: true,
@@ -278,27 +336,30 @@ function criarEstadoInicialSeed() {
     {
       id: 3,
       espacoId: 3,
-      autor: 'Pedro Henrique',
+      usuarioId: null,
+      autor: 'Membro Cowork #1',
       nivelBarulhoReportado: 'SILENCIOSO',
       percepcaoLotacao: 'LOTADO',
       tomadasDisponiveis: false,
-      comentario: 'Dia de hackathon universitário, resta apenas 1 estação livre no momento!',
+      comentario: 'Dia de evento acadêmico de programação, resta apenas 1 estação livre no momento!',
       criadoEm: agora,
     },
     {
       id: 4,
       espacoId: 4,
-      autor: 'Rafael Cardoso',
+      usuarioId: null,
+      autor: 'Estudante Grupo 01',
       nivelBarulhoReportado: 'MOVIMENTADO',
       percepcaoLotacao: 'VAZIO',
       tomadasDisponiveis: false,
-      comentario: 'Muitas mesas livres para reunir a dupla, mas venham com bateria carregada.',
+      comentario: 'Muitas mesas livres para reunir a equipe, mas venham com bateria carregada.',
       criadoEm: agora,
     },
     {
       id: 5,
       espacoId: 5,
-      autor: 'Thiago Barros',
+      usuarioId: null,
+      autor: 'Pesquisador Demo 01',
       nivelBarulhoReportado: 'SILENCIOSO',
       percepcaoLotacao: 'VAZIO',
       tomadasDisponiveis: true,
@@ -308,9 +369,11 @@ function criarEstadoInicialSeed() {
   ];
 
   return {
+    usuarios,
     espacos,
     reservas,
     avaliacoes,
+    nextUsuarioId: 6,
     nextEspacoId: 6,
     nextReservaId: reservaIdSeq,
     nextAvaliacaoId: 6,
@@ -364,6 +427,24 @@ function criarBancoEmMemoria() {
     return copia;
   }
 
+  function filtrarReservaWhere(r, where = {}) {
+    if (where.espacoId !== undefined && r.espacoId !== Number(where.espacoId)) return false;
+    if (where.usuarioId !== undefined && r.usuarioId !== Number(where.usuarioId)) return false;
+    if (where.status) {
+      if (typeof where.status === 'string' && r.status !== where.status) return false;
+      if (Array.isArray(where.status.in) && !where.status.in.includes(r.status)) return false;
+    }
+    if (where.emailUsuario?.contains) {
+      const termo = String(where.emailUsuario.contains).toLowerCase();
+      if (!String(r.emailUsuario || '').toLowerCase().includes(termo)) return false;
+    }
+    if (where.dataHoraFimPrevista?.lte) {
+      const limite = new Date(where.dataHoraFimPrevista.lte);
+      if (new Date(r.dataHoraFimPrevista) > limite) return false;
+    }
+    return true;
+  }
+
   return {
     async $queryRaw() {
       return [{ '?column?': 1 }];
@@ -373,6 +454,74 @@ function criarBancoEmMemoria() {
     },
     async $transaction(operacoes) {
       return Promise.all(operacoes);
+    },
+
+    usuario: {
+      async findUnique({ where, select } = {}) {
+        let encontrado = null;
+        if (where?.id !== undefined) {
+          encontrado = store.usuarios.find((u) => u.id === Number(where.id)) || null;
+        } else if (where?.email !== undefined) {
+          const emailAlvo = String(where.email).trim().toLowerCase();
+          encontrado =
+            store.usuarios.find((u) => u.email.toLowerCase() === emailAlvo) || null;
+        }
+        if (!encontrado) return null;
+        if (select) {
+          const projetado = {};
+          Object.keys(select).forEach((chave) => {
+            if (select[chave]) projetado[chave] = encontrado[chave];
+          });
+          return projetado;
+        }
+        return { ...encontrado };
+      },
+
+      async findMany({ orderBy } = {}) {
+        const lista = store.usuarios.map((u) => ({
+          ...u,
+          _count: {
+            reservas: store.reservas.filter((r) => r.usuarioId === u.id).length,
+          },
+        }));
+        if (orderBy?.criadoEm === 'desc') {
+          lista.sort((a, b) => new Date(b.criadoEm) - new Date(a.criadoEm));
+        } else {
+          lista.sort((a, b) => a.id - b.id);
+        }
+        return lista;
+      },
+
+      async create({ data } = {}) {
+        const emailNormalizado = String(data.email).trim().toLowerCase();
+        const duplicado = store.usuarios.some(
+          (u) => u.email.toLowerCase() === emailNormalizado
+        );
+        if (duplicado) {
+          const err = new Error('Unique constraint failed on the fields: (`email`)');
+          err.code = 'P2002';
+          throw err;
+        }
+        const agora = new Date();
+        const novo = {
+          id: store.nextUsuarioId++,
+          nome: data.nome,
+          email: emailNormalizado,
+          senhaHash: data.senhaHash,
+          papel: data.papel || 'USUARIO',
+          criadoEm: agora,
+          atualizadoEm: agora,
+        };
+        store.usuarios.push(novo);
+        return { ...novo };
+      },
+
+      async deleteMany() {
+        const count = store.usuarios.length;
+        store.usuarios = [];
+        store.nextUsuarioId = 1;
+        return { count };
+      },
     },
 
     espaco: {
@@ -429,6 +578,7 @@ function criarBancoEmMemoria() {
             store.reservas.push({
               id: store.nextReservaId++,
               espacoId: novo.id,
+              usuarioId: r.usuarioId ?? null,
               nomeUsuario: r.nomeUsuario,
               emailUsuario: r.emailUsuario,
               identificadorAssento: r.identificadorAssento,
@@ -448,6 +598,7 @@ function criarBancoEmMemoria() {
             store.avaliacoes.push({
               id: store.nextAvaliacaoId++,
               espacoId: novo.id,
+              usuarioId: av.usuarioId ?? null,
               autor: av.autor || 'Estudante Anônimo',
               nivelBarulhoReportado: av.nivelBarulhoReportado,
               percepcaoLotacao: av.percepcaoLotacao,
@@ -461,27 +612,38 @@ function criarBancoEmMemoria() {
         return hidratarEspaco(novo, include);
       },
 
+      async update({ where, data, include } = {}) {
+        const idx = store.espacos.findIndex((e) => e.id === Number(where?.id));
+        if (idx === -1) throw new Error('Espaço não encontrado.');
+        store.espacos[idx] = {
+          ...store.espacos[idx],
+          ...data,
+          atualizadoEm: new Date(),
+        };
+        return hidratarEspaco(store.espacos[idx], include);
+      },
+
+      async delete({ where } = {}) {
+        const idNum = Number(where?.id);
+        const idx = store.espacos.findIndex((e) => e.id === idNum);
+        if (idx === -1) throw new Error('Espaço não encontrado.');
+        const [removido] = store.espacos.splice(idx, 1);
+        store.reservas = store.reservas.filter((r) => r.espacoId !== idNum);
+        store.avaliacoes = store.avaliacoes.filter((av) => av.espacoId !== idNum);
+        return { ...removido };
+      },
+
       async deleteMany() {
+        const count = store.espacos.length;
         store.espacos = [];
-        return { count: 0 };
+        store.nextEspacoId = 1;
+        return { count };
       },
     },
 
     reserva: {
       async findMany({ where = {}, include, take = 50 } = {}) {
-        let lista = store.reservas.filter((r) => {
-          if (where.espacoId !== undefined && r.espacoId !== Number(where.espacoId)) return false;
-          if (where.status) {
-            if (typeof where.status === 'string' && r.status !== where.status) return false;
-            if (Array.isArray(where.status.in) && !where.status.in.includes(r.status)) return false;
-          }
-          if (where.emailUsuario?.contains) {
-            const termo = String(where.emailUsuario.contains).toLowerCase();
-            if (!String(r.emailUsuario || '').toLowerCase().includes(termo)) return false;
-          }
-          return true;
-        });
-
+        const lista = store.reservas.filter((r) => filtrarReservaWhere(r, where));
         lista.sort((a, b) => new Date(b.criadoEm) - new Date(a.criadoEm));
         return lista.slice(0, take).map((r) => hidratarReserva(r, include));
       },
@@ -495,6 +657,7 @@ function criarBancoEmMemoria() {
         const nova = {
           id: store.nextReservaId++,
           espacoId: data.espacoId,
+          usuarioId: data.usuarioId ?? null,
           nomeUsuario: data.nomeUsuario,
           emailUsuario: data.emailUsuario,
           identificadorAssento: data.identificadorAssento,
@@ -520,15 +683,29 @@ function criarBancoEmMemoria() {
         return hidratarReserva(store.reservas[idx], include);
       },
 
+      async updateMany({ where = {}, data = {} } = {}) {
+        let count = 0;
+        store.reservas = store.reservas.map((r) => {
+          if (filtrarReservaWhere(r, where)) {
+            count += 1;
+            return { ...r, ...data };
+          }
+          return r;
+        });
+        return { count };
+      },
+
       async deleteMany() {
+        const count = store.reservas.length;
         store.reservas = [];
-        return { count: 0 };
+        store.nextReservaId = 1;
+        return { count };
       },
     },
 
     avaliacaoCrowdsourcing: {
       async findMany({ where = {}, take = 30 } = {}) {
-        let lista = store.avaliacoes.filter((av) => {
+        const lista = store.avaliacoes.filter((av) => {
           if (where.espacoId !== undefined && av.espacoId !== Number(where.espacoId)) return false;
           return true;
         });
@@ -540,6 +717,7 @@ function criarBancoEmMemoria() {
         const nova = {
           id: store.nextAvaliacaoId++,
           espacoId: data.espacoId,
+          usuarioId: data.usuarioId ?? null,
           autor: data.autor || 'Estudante Anônimo',
           nivelBarulhoReportado: data.nivelBarulhoReportado,
           percepcaoLotacao: data.percepcaoLotacao,
@@ -552,8 +730,10 @@ function criarBancoEmMemoria() {
       },
 
       async deleteMany() {
+        const count = store.avaliacoes.length;
         store.avaliacoes = [];
-        return { count: 0 };
+        store.nextAvaliacaoId = 1;
+        return { count };
       },
     },
   };

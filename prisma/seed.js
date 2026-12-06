@@ -1,4 +1,5 @@
 const prisma = require('../src/lib/prisma');
+const { gerarHashSenha } = require('../src/lib/seguranca');
 
 /**
  * Helper para adicionar horas a uma data base
@@ -17,19 +18,78 @@ async function main() {
   await prisma.avaliacaoCrowdsourcing.deleteMany();
   await prisma.reserva.deleteMany();
   await prisma.espaco.deleteMany();
+  await prisma.usuario.deleteMany();
+
+  // Reinicia as sequências de auto-incremento no PostgreSQL para manter IDs determinísticos
+  await prisma.$queryRaw`SELECT
+    setval(pg_get_serial_sequence('usuarios', 'id'), 1, false),
+    setval(pg_get_serial_sequence('espacos', 'id'), 1, false),
+    setval(pg_get_serial_sequence('reservas', 'id'), 1, false),
+    setval(pg_get_serial_sequence('avaliacoes_crowdsourcing', 'id'), 1, false)`;
+
+  // ==========================================================================
+  // 0. USUÁRIOS E ADMINISTRADORES PRÉ-POPULADOS (RN05 - PARTE 2)
+  // ==========================================================================
+  const hashAdmin = gerarHashSenha('Admin@123');
+  const hashAluno = gerarHashSenha('Aluno@123');
+
+  const adminPrincipal = await prisma.usuario.create({
+    data: {
+      nome: 'Administrador Principal',
+      email: 'admin@spotstudy.local',
+      senhaHash: hashAdmin,
+      papel: 'ADMIN',
+    },
+  });
+
+  const gestorEspacos = await prisma.usuario.create({
+    data: {
+      nome: 'Gestor de Espaços',
+      email: 'gestor@spotstudy.local',
+      senhaHash: hashAdmin,
+      papel: 'ADMIN',
+    },
+  });
+
+  const estudante01 = await prisma.usuario.create({
+    data: {
+      nome: 'Estudante Demo 01',
+      email: 'estudante01@spotstudy.local',
+      senhaHash: hashAluno,
+      papel: 'USUARIO',
+    },
+  });
+
+  const estudante02 = await prisma.usuario.create({
+    data: {
+      nome: 'Estudante Demo 02',
+      email: 'estudante02@spotstudy.local',
+      senhaHash: hashAluno,
+      papel: 'USUARIO',
+    },
+  });
+
+  const remoto01 = await prisma.usuario.create({
+    data: {
+      nome: 'Profissional Remoto 01',
+      email: 'remoto01@spotstudy.local',
+      senhaHash: hashAluno,
+      papel: 'USUARIO',
+    },
+  });
 
   const agora = new Date();
 
   // ==========================================================================
-  // 1. ESPAÇO VERDE (< 60% ocupação): Biblioteca Central UNIFACVEST (3/10 = 30%)
+  // 1. ESPAÇO VERDE (< 60% ocupação): Biblioteca Central Acadêmica (3/10 = 30%)
   // ==========================================================================
   const bibliotecaCentral = await prisma.espaco.create({
     data: {
-      nome: 'Biblioteca Central UNIFACVEST',
+      nome: 'Biblioteca Central Acadêmica',
       tipo: 'BIBLIOTECA',
-      endereco: 'Av. Marechal Floriano, 947 - Centro, Lages/SC',
+      endereco: 'Av. das Universidades, 100 - Setor Acadêmico',
       descricao:
-        'Amplo espaço acadêmico com cabines individuais e bancadas coletivas electrificadas, ideal para estudo focado e TCC.',
+        'Amplo espaço acadêmico com cabines individuais e bancadas coletivas eletrificadas, ideal para estudo focado e pesquisa.',
       capacidadeTotal: 10,
       temTomadas: true,
       wifiRapido: true,
@@ -40,8 +100,9 @@ async function main() {
       reservas: {
         create: [
           {
-            nomeUsuario: 'Arthur Oliveira',
-            emailUsuario: 'arthur.oliveira@unifacvest.edu.br',
+            usuarioId: estudante01.id,
+            nomeUsuario: estudante01.nome,
+            emailUsuario: estudante01.email,
             identificadorAssento: 'Bancada A - Assento 01',
             duracaoHoras: 3,
             status: 'EM_ANDAMENTO',
@@ -50,8 +111,9 @@ async function main() {
             dataHoraCheckIn: agora,
           },
           {
-            nomeUsuario: 'Beatriz Souza',
-            emailUsuario: 'beatriz.souza@unifacvest.edu.br',
+            usuarioId: estudante02.id,
+            nomeUsuario: estudante02.nome,
+            emailUsuario: estudante02.email,
             identificadorAssento: 'Bancada A - Assento 02',
             duracaoHoras: 2,
             status: 'ATIVA',
@@ -59,8 +121,8 @@ async function main() {
             dataHoraFimPrevista: adicionarHoras(agora, 2),
           },
           {
-            nomeUsuario: 'Carlos Mendes',
-            emailUsuario: 'carlos.mendes@unifacvest.edu.br',
+            nomeUsuario: 'Estudante Demo 03',
+            emailUsuario: 'estudante03@spotstudy.local',
             identificadorAssento: 'Cabine Individual 04',
             duracaoHoras: 4,
             status: 'EM_ANDAMENTO',
@@ -73,7 +135,8 @@ async function main() {
       avaliacoes: {
         create: [
           {
-            autor: 'Arthur Oliveira',
+            usuarioId: estudante01.id,
+            autor: estudante01.nome,
             nivelBarulhoReportado: 'SILENCIOSO',
             percepcaoLotacao: 'VAZIO',
             tomadasDisponiveis: true,
@@ -85,15 +148,15 @@ async function main() {
   });
 
   // ==========================================================================
-  // 2. ESPAÇO AMARELO (60% a 89%): Café & Código Cowork (7/10 = 70%)
+  // 2. ESPAÇO AMARELO (60% a 89%): Café & Código Estação (7/10 = 70%)
   // ==========================================================================
   const cafeCodigo = await prisma.espaco.create({
     data: {
-      nome: 'Café & Código Cowork',
+      nome: 'Café & Código Estação',
       tipo: 'CAFETERIA',
-      endereco: 'Rua Correia Pinto, 210 - Centro, Lages/SC',
+      endereco: 'Rua dos Ipês, 210 - Setor Central',
       descricao:
-        'Cafeteria parceira com cafés especiais, internet fibra 600Mbps e bancada ergonômica nos fundos para estudantes e devs.',
+        'Cafeteria parceira com cafés especiais, internet fibra 600Mbps e bancada ergonômica nos fundos para estudantes e profissionais.',
       capacidadeTotal: 10,
       temTomadas: true,
       wifiRapido: true,
@@ -104,8 +167,9 @@ async function main() {
       reservas: {
         create: [
           {
-            nomeUsuario: 'Fernanda Lima',
-            emailUsuario: 'fernanda.lima@dev.com',
+            usuarioId: remoto01.id,
+            nomeUsuario: remoto01.nome,
+            emailUsuario: remoto01.email,
             identificadorAssento: 'Bancada Fundos - Posição 01',
             duracaoHoras: 4,
             status: 'EM_ANDAMENTO',
@@ -114,8 +178,8 @@ async function main() {
             dataHoraCheckIn: agora,
           },
           {
-            nomeUsuario: 'Gabriel Rocha',
-            emailUsuario: 'gabriel.rocha@unifacvest.edu.br',
+            nomeUsuario: 'Usuário Estudo 02',
+            emailUsuario: 'usuario02@spotstudy.local',
             identificadorAssento: 'Bancada Fundos - Posição 02',
             duracaoHoras: 3,
             status: 'EM_ANDAMENTO',
@@ -124,8 +188,8 @@ async function main() {
             dataHoraCheckIn: agora,
           },
           {
-            nomeUsuario: 'Helena Martins',
-            emailUsuario: 'helena.m@unifacvest.edu.br',
+            nomeUsuario: 'Usuário Estudo 03',
+            emailUsuario: 'usuario03@spotstudy.local',
             identificadorAssento: 'Bancada Fundos - Posição 03',
             duracaoHoras: 2,
             status: 'ATIVA',
@@ -133,8 +197,8 @@ async function main() {
             dataHoraFimPrevista: adicionarHoras(agora, 2),
           },
           {
-            nomeUsuario: 'Igor Nascimento',
-            emailUsuario: 'igor.n@freelance.dev',
+            nomeUsuario: 'Profissional Remoto 02',
+            emailUsuario: 'remoto02@spotstudy.local',
             identificadorAssento: 'Mesa Compartilhada B - Assento 01',
             duracaoHoras: 3,
             status: 'EM_ANDAMENTO',
@@ -143,8 +207,8 @@ async function main() {
             dataHoraCheckIn: agora,
           },
           {
-            nomeUsuario: 'Julia Ferreira',
-            emailUsuario: 'julia.f@unifacvest.edu.br',
+            nomeUsuario: 'Usuário Estudo 05',
+            emailUsuario: 'usuario05@spotstudy.local',
             identificadorAssento: 'Mesa Compartilhada B - Assento 02',
             duracaoHoras: 2,
             status: 'ATIVA',
@@ -152,8 +216,8 @@ async function main() {
             dataHoraFimPrevista: adicionarHoras(agora, 2),
           },
           {
-            nomeUsuario: 'Lucas Almeida',
-            emailUsuario: 'lucas.almeida@unifacvest.edu.br',
+            nomeUsuario: 'Usuário Estudo 06',
+            emailUsuario: 'usuario06@spotstudy.local',
             identificadorAssento: 'Balcão Janela - Assento 01',
             duracaoHoras: 4,
             status: 'EM_ANDAMENTO',
@@ -162,8 +226,8 @@ async function main() {
             dataHoraCheckIn: agora,
           },
           {
-            nomeUsuario: 'Mariana Costa',
-            emailUsuario: 'mariana.costa@unifacvest.edu.br',
+            nomeUsuario: 'Usuário Estudo 07',
+            emailUsuario: 'usuario07@spotstudy.local',
             identificadorAssento: 'Balcão Janela - Assento 02',
             duracaoHoras: 2,
             status: 'ATIVA',
@@ -175,7 +239,8 @@ async function main() {
       avaliacoes: {
         create: [
           {
-            autor: 'Fernanda Lima',
+            usuarioId: remoto01.id,
+            autor: remoto01.nome,
             nivelBarulhoReportado: 'MODERADO',
             percepcaoLotacao: 'MODERADO',
             tomadasDisponiveis: true,
@@ -187,13 +252,13 @@ async function main() {
   });
 
   // ==========================================================================
-  // 3. ESPAÇO VERMELHO (>= 90%): Orion Tech Coworking (9/10 = 90%)
+  // 3. ESPAÇO VERMELHO (>= 90%): Hub Criativo Coworking (9/10 = 90%)
   // ==========================================================================
-  const orionCoworking = await prisma.espaco.create({
+  const hubCoworking = await prisma.espaco.create({
     data: {
-      nome: 'Orion Tech Coworking',
+      nome: 'Hub Criativo Coworking',
       tipo: 'COWORKING',
-      endereco: 'Rua João de Castro, 68 - Centro, Lages/SC',
+      endereco: 'Av. da Inovação, 68 - Polo Tecnológico',
       descricao:
         'Espaço de inovação e coworking com cadeiras ergonômicas, monitores extras e internet redundante de altíssima velocidade.',
       capacidadeTotal: 10,
@@ -205,8 +270,8 @@ async function main() {
       horarioFuncionamento: '08:00 às 21:00',
       reservas: {
         create: Array.from({ length: 9 }, (_, index) => ({
-          nomeUsuario: `Residente Tech #${index + 1}`,
-          emailUsuario: `residente${index + 1}@orionhub.org`,
+          nomeUsuario: `Membro Cowork #${index + 1}`,
+          emailUsuario: `membro${index + 1}@spotstudy.local`,
           identificadorAssento: `Estação HotDesk 0${index + 1}`,
           duracaoHoras: (index % 3) + 2, // 2, 3 ou 4 horas
           status: index < 7 ? 'EM_ANDAMENTO' : 'ATIVA',
@@ -218,11 +283,11 @@ async function main() {
       avaliacoes: {
         create: [
           {
-            autor: 'Pedro Henrique',
+            autor: 'Membro Cowork #1',
             nivelBarulhoReportado: 'SILENCIOSO',
             percepcaoLotacao: 'LOTADO',
             tomadasDisponiveis: false,
-            comentario: 'Dia de hackathon universitário, resta apenas 1 estação livre no momento!',
+            comentario: 'Dia de evento acadêmico de programação, resta apenas 1 estação livre no momento!',
           },
         ],
       },
@@ -230,13 +295,13 @@ async function main() {
   });
 
   // ==========================================================================
-  // 4. ESPAÇO VERDE (Movimentado / Sem Wi-Fi Rápido): Bistrô Universitário (2/8 = 25%)
+  // 4. ESPAÇO VERDE (Movimentado / Sem Wi-Fi Rápido): Bistrô & Leitura do Parque (2/8 = 25%)
   // ==========================================================================
-  const bistroUniversitario = await prisma.espaco.create({
+  const bistroParque = await prisma.espaco.create({
     data: {
-      nome: 'Bistrô & Livraria da Praça',
+      nome: 'Bistrô & Leitura do Parque',
       tipo: 'CAFETERIA',
-      endereco: 'Praça João Ribeiro, 45 - Centro, Lages/SC',
+      endereco: 'Alameda Central, 45 - Setor Sul',
       descricao:
         'Ambiente descontraído ótimo para trabalhos em grupo e discussões de projetos acadêmicos.',
       capacidadeTotal: 8,
@@ -249,8 +314,8 @@ async function main() {
       reservas: {
         create: [
           {
-            nomeUsuario: 'Rafael Cardoso',
-            emailUsuario: 'rafael.c@unifacvest.edu.br',
+            nomeUsuario: 'Estudante Grupo 01',
+            emailUsuario: 'grupo01@spotstudy.local',
             identificadorAssento: 'Mesa Externa 01 - Assento A',
             duracaoHoras: 2,
             status: 'EM_ANDAMENTO',
@@ -259,8 +324,8 @@ async function main() {
             dataHoraCheckIn: agora,
           },
           {
-            nomeUsuario: 'Sofia Ribeiro',
-            emailUsuario: 'sofia.r@unifacvest.edu.br',
+            nomeUsuario: 'Estudante Grupo 02',
+            emailUsuario: 'grupo02@spotstudy.local',
             identificadorAssento: 'Mesa Externa 01 - Assento B',
             duracaoHoras: 2,
             status: 'EM_ANDAMENTO',
@@ -273,11 +338,11 @@ async function main() {
       avaliacoes: {
         create: [
           {
-            autor: 'Rafael Cardoso',
+            autor: 'Estudante Grupo 01',
             nivelBarulhoReportado: 'MOVIMENTADO',
             percepcaoLotacao: 'VAZIO',
             tomadasDisponiveis: false,
-            comentario: 'Muitas mesas livres para reunir a dupla, mas venham com bateria carregada.',
+            comentario: 'Muitas mesas livres para reunir a equipe, mas venham com bateria carregada.',
           },
         ],
       },
@@ -285,13 +350,13 @@ async function main() {
   });
 
   // ==========================================================================
-  // 5. ESPAÇO VERDE: Laboratório Aberto de Pesquisa Bloco B (2/12 = 17%)
+  // 5. ESPAÇO VERDE: Sala de Estudos & Pesquisa - Bloco B (2/12 = 17%)
   // ==========================================================================
   const labBlocoB = await prisma.espaco.create({
     data: {
       nome: 'Sala de Estudos & Pesquisa - Bloco B',
       tipo: 'BIBLIOTECA',
-      endereco: 'Campus Universitário - Bloco B, 2º Andar',
+      endereco: 'Setor Acadêmico Norte - Bloco B, 2º Andar',
       descricao:
         'Sala climatizada exclusiva para programação, leitura técnica e preparação de artigos científicos.',
       capacidadeTotal: 12,
@@ -304,8 +369,8 @@ async function main() {
       reservas: {
         create: [
           {
-            nomeUsuario: 'Thiago Barros',
-            emailUsuario: 'thiago.b@unifacvest.edu.br',
+            nomeUsuario: 'Pesquisador Demo 01',
+            emailUsuario: 'pesquisa01@spotstudy.local',
             identificadorAssento: 'Bancada Norte - Posição 05',
             duracaoHoras: 4,
             status: 'EM_ANDAMENTO',
@@ -314,8 +379,8 @@ async function main() {
             dataHoraCheckIn: agora,
           },
           {
-            nomeUsuario: 'Vanessa Moraes',
-            emailUsuario: 'vanessa.m@unifacvest.edu.br',
+            nomeUsuario: 'Pesquisador Demo 02',
+            emailUsuario: 'pesquisa02@spotstudy.local',
             identificadorAssento: 'Bancada Sul - Posição 02',
             duracaoHoras: 3,
             status: 'ATIVA',
@@ -327,7 +392,7 @@ async function main() {
       avaliacoes: {
         create: [
           {
-            autor: 'Thiago Barros',
+            autor: 'Pesquisador Demo 01',
             nivelBarulhoReportado: 'SILENCIOSO',
             percepcaoLotacao: 'VAZIO',
             tomadasDisponiveis: true,
@@ -338,12 +403,21 @@ async function main() {
     },
   });
 
-  console.log('✅ Seed finalizado com sucesso! Espaços criados:', {
-    bibliotecaCentral: bibliotecaCentral.nome,
-    cafeCodigo: cafeCodigo.nome,
-    orionCoworking: orionCoworking.nome,
-    bistroUniversitario: bistroUniversitario.nome,
-    labBlocoB: labBlocoB.nome,
+  console.log('✅ Seed finalizado com sucesso!', {
+    usuariosCriados: [
+      `${adminPrincipal.email} (${adminPrincipal.papel})`,
+      `${gestorEspacos.email} (${gestorEspacos.papel})`,
+      `${estudante01.email} (${estudante01.papel})`,
+      `${estudante02.email} (${estudante02.papel})`,
+      `${remoto01.email} (${remoto01.papel})`,
+    ],
+    espacosCriados: [
+      bibliotecaCentral.nome,
+      cafeCodigo.nome,
+      hubCoworking.nome,
+      bistroParque.nome,
+      labBlocoB.nome,
+    ],
   });
 }
 

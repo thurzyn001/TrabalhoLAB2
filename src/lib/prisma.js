@@ -122,6 +122,7 @@ function criarProxyModel(nomeModel) {
 }
 
 const prisma = {
+  usuario: criarProxyModel('usuario'),
   espaco: criarProxyModel('espaco'),
   reserva: criarProxyModel('reserva'),
   avaliacaoCrowdsourcing: criarProxyModel('avaliacaoCrowdsourcing'),
