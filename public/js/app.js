@@ -1,19 +1,30 @@
 /**
  * ============================================================================
- * FRONTEND CLIENT (FETCH API) - SPOTSTUDY WAZE (MVP Nº 20)
- * Disciplina: Laboratório de Programação - Ciência da Computação (UNIFACVEST)
+ * FRONTEND CLIENT (FETCH API) - SPOTSTUDY WAZE (MVP Nº 20 - PARTE 2)
+ * Disciplina: Laboratório de Programação - Ciência da Computação
  * ============================================================================
  */
+
+const CHAVE_STORAGE_TOKEN = 'spotstudy_auth_token';
+const CHAVE_STORAGE_USUARIO = 'spotstudy_auth_usuario';
+const CHAVE_STORAGE_FAVORITOS = 'spotstudy_espacos_favoritos';
+const CHAVE_STORAGE_TEMA = 'spotstudy_tema';
 
 const estadoGlobal = {
   espacos: [],
   reservas: [],
   carregandoEspacos: false,
   carregandoReservas: false,
+  token: null,
+  usuario: null,
+  favoritosIds: [],
+  autoSyncAtivo: true,
+  intervaloAutoSync: null,
+  modoEscuro: false,
 };
 
 // ----------------------------------------------------------------------------
-// UTILITÁRIOS DE SEGURANÇA E FORMATAÇÃO
+// UTILITÁRIOS DE SEGURANÇA, SESSÃO E FORMATAÇÃO
 // ----------------------------------------------------------------------------
 
 function escaparHtml(valor) {
@@ -35,12 +46,118 @@ function formatarDataHora(isoString) {
   });
 }
 
+function formatarTempoRestante(minutos) {
+  const min = Number(minutos || 0);
+  if (min <= 0) return 'Expirando agora';
+  const horas = Math.floor(min / 60);
+  const restoMin = min % 60;
+  if (horas > 0 && restoMin > 0) return `Restam ${horas}h ${restoMin}min`;
+  if (horas > 0) return `Restam ${horas}h`;
+  return `Restam ${restoMin} min`;
+}
+
 function formatarMoeda(valor) {
   if (valor === null || valor === undefined) return '';
   return Number(valor).toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL',
   });
+}
+
+function carregarEstadoLocal() {
+  try {
+    const tokenSalvo = localStorage.getItem(CHAVE_STORAGE_TOKEN);
+    const usuarioSalvo = localStorage.getItem(CHAVE_STORAGE_USUARIO);
+    const favsSalvos = localStorage.getItem(CHAVE_STORAGE_FAVORITOS);
+
+    if (tokenSalvo && usuarioSalvo) {
+      estadoGlobal.token = tokenSalvo;
+      estadoGlobal.usuario = JSON.parse(usuarioSalvo);
+    }
+
+    if (favsSalvos) {
+      const parsed = JSON.parse(favsSalvos);
+      if (Array.isArray(parsed)) {
+        estadoGlobal.favoritosIds = parsed.map(Number).filter((n) => Number.isInteger(n));
+      }
+    }
+  } catch (_erro) {
+    estadoGlobal.token = null;
+    estadoGlobal.usuario = null;
+    estadoGlobal.favoritosIds = [];
+  }
+}
+
+function salvarSessaoAutenticada(token, usuario) {
+  estadoGlobal.token = token;
+  estadoGlobal.usuario = usuario;
+  localStorage.setItem(CHAVE_STORAGE_TOKEN, token);
+  localStorage.setItem(CHAVE_STORAGE_USUARIO, JSON.stringify(usuario));
+  atualizarInterfaceAutenticacao();
+}
+
+function limparSessaoAutenticada() {
+  estadoGlobal.token = null;
+  estadoGlobal.usuario = null;
+  localStorage.removeItem(CHAVE_STORAGE_TOKEN);
+  localStorage.removeItem(CHAVE_STORAGE_USUARIO);
+  const chkMinhas = document.getElementById('filtro-apenas-minhas');
+  if (chkMinhas) chkMinhas.checked = false;
+  atualizarInterfaceAutenticacao();
+}
+
+function alternarFavoritoEspaco(espacoId) {
+  const idNum = Number(espacoId);
+  const idx = estadoGlobal.favoritosIds.indexOf(idNum);
+  if (idx >= 0) {
+    estadoGlobal.favoritosIds.splice(idx, 1);
+    exibirToast('Espaço removido dos seus favoritos.', 'info');
+  } else {
+    estadoGlobal.favoritosIds.push(idNum);
+    exibirToast('⭐ Espaço salvo nos seus favoritos!', 'sucesso');
+  }
+  localStorage.setItem(CHAVE_STORAGE_FAVORITOS, JSON.stringify(estadoGlobal.favoritosIds));
+  atualizarContadorFavoritos();
+  renderizarListaEspacosNaTela();
+}
+
+function aplicarTema(escuro) {
+  estadoGlobal.modoEscuro = Boolean(escuro);
+  document.documentElement.classList.toggle('dark', estadoGlobal.modoEscuro);
+  const btnTema = document.getElementById('btn-toggle-tema');
+  if (btnTema) {
+    btnTema.textContent = estadoGlobal.modoEscuro ? '☀️' : '🌙';
+    btnTema.title = estadoGlobal.modoEscuro
+      ? 'Alternar para modo claro'
+      : 'Alternar para modo escuro';
+  }
+  try {
+    localStorage.setItem(CHAVE_STORAGE_TEMA, estadoGlobal.modoEscuro ? 'dark' : 'light');
+  } catch (_erro) {
+    // ignora restrições de storage
+  }
+}
+
+function inicializarTema() {
+  try {
+    const salvo = localStorage.getItem(CHAVE_STORAGE_TEMA);
+    if (salvo === 'dark' || salvo === 'light') {
+      aplicarTema(salvo === 'dark');
+      return;
+    }
+  } catch (_erro) {
+    // fallback para tema claro
+  }
+  const prefereEscuro =
+    window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  aplicarTema(prefereEscuro);
+}
+
+function atualizarContadorFavoritos() {
+  const contadorEl = document.getElementById('contador-favoritos');
+  if (contadorEl) {
+    contadorEl.textContent = estadoGlobal.favoritosIds.length;
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -98,16 +215,22 @@ function definirBotaoCarregando(botao, carregando, textoCarregando = 'Processand
 }
 
 // ----------------------------------------------------------------------------
-// CLIENTE HTTP CENTRALIZADO (FETCH API COM TRATAMENTO DE ERROS)
+// CLIENTE HTTP CENTRALIZADO (FETCH API COM BEARER TOKEN AUTOMÁTICO)
 // ----------------------------------------------------------------------------
 
 async function requisitarApi(endpoint, opcoes = {}) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(opcoes.headers || {}),
+  };
+
+  if (estadoGlobal.token) {
+    headers.Authorization = `Bearer ${estadoGlobal.token}`;
+  }
+
   const config = {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(opcoes.headers || {}),
-    },
     ...opcoes,
+    headers,
   };
 
   const resposta = await fetch(endpoint, config);
@@ -120,6 +243,10 @@ async function requisitarApi(endpoint, opcoes = {}) {
   }
 
   if (!resposta.ok) {
+    if (resposta.status === 401 && estadoGlobal.token && endpoint !== '/api/auth/login') {
+      limparSessaoAutenticada();
+    }
+
     const mensagemErro =
       (dados && (dados.mensagem || dados.detalhes)) ||
       `Falha na comunicação com o servidor (HTTP ${resposta.status}).`;
@@ -132,12 +259,106 @@ async function requisitarApi(endpoint, opcoes = {}) {
 }
 
 // ----------------------------------------------------------------------------
-// VERIFICAÇÃO DE HEALTHCHECK DA API
+// AUTENTICAÇÃO E CONTROLE DE INTERFACE POR PAPEL (USUARIO / ADMIN)
+// ----------------------------------------------------------------------------
+
+function ehAdminLogado() {
+  return Boolean(estadoGlobal.usuario && estadoGlobal.usuario.papel === 'ADMIN');
+}
+
+function atualizarInterfaceAutenticacao() {
+  const btnAbrirAuth = document.getElementById('btn-abrir-auth');
+  const areaLogado = document.getElementById('area-usuario-logado');
+  const badgePapel = document.getElementById('badge-papel-usuario');
+  const nomeUsuarioEl = document.getElementById('nome-usuario-logado');
+  const btnNovoEspaco = document.getElementById('btn-abrir-novo-espaco');
+  const containerFiltroMinhas = document.getElementById('container-filtro-minhas');
+
+  if (estadoGlobal.usuario && estadoGlobal.token) {
+    btnAbrirAuth?.classList.add('hidden');
+    areaLogado?.classList.remove('hidden');
+    areaLogado?.classList.add('flex');
+
+    if (nomeUsuarioEl) {
+      nomeUsuarioEl.textContent = estadoGlobal.usuario.nome;
+    }
+
+    if (badgePapel) {
+      if (estadoGlobal.usuario.papel === 'ADMIN') {
+        badgePapel.textContent = '🛡️ ADMIN';
+        badgePapel.className =
+          'px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/40';
+      } else {
+        badgePapel.textContent = '🎓 USUÁRIO';
+        badgePapel.className =
+          'px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
+      }
+    }
+
+    if (btnNovoEspaco) {
+      if (ehAdminLogado()) {
+        btnNovoEspaco.classList.remove('hidden');
+        btnNovoEspaco.classList.add('flex');
+      } else {
+        btnNovoEspaco.classList.add('hidden');
+        btnNovoEspaco.classList.remove('flex');
+      }
+    }
+
+    containerFiltroMinhas?.classList.remove('hidden');
+    containerFiltroMinhas?.classList.add('inline-flex');
+  } else {
+    btnAbrirAuth?.classList.remove('hidden');
+    areaLogado?.classList.add('hidden');
+    areaLogado?.classList.remove('flex');
+    btnNovoEspaco?.classList.add('hidden');
+    btnNovoEspaco?.classList.remove('flex');
+    containerFiltroMinhas?.classList.add('hidden');
+    containerFiltroMinhas?.classList.remove('inline-flex');
+  }
+}
+
+async function validarSessaoSalvaNoServidor() {
+  if (!estadoGlobal.token) return;
+  try {
+    const res = await requisitarApi('/api/auth/me');
+    if (res?.usuario) {
+      estadoGlobal.usuario = res.usuario;
+      localStorage.setItem(CHAVE_STORAGE_USUARIO, JSON.stringify(res.usuario));
+      atualizarInterfaceAutenticacao();
+    }
+  } catch (_erro) {
+    limparSessaoAutenticada();
+  }
+}
+
+function alternarAbaAuth(aba) {
+  const formLogin = document.getElementById('form-login');
+  const formRegistro = document.getElementById('form-registro');
+  const btnLogin = document.getElementById('tab-btn-login');
+  const btnRegistro = document.getElementById('tab-btn-registro');
+
+  if (aba === 'registro') {
+    formLogin?.classList.add('hidden');
+    formRegistro?.classList.remove('hidden');
+    if (btnRegistro) btnRegistro.className = 'py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition';
+    if (btnLogin) btnLogin.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+  } else {
+    formRegistro?.classList.add('hidden');
+    formLogin?.classList.remove('hidden');
+    if (btnLogin) btnLogin.className = 'py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition';
+    if (btnRegistro) btnRegistro.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+  }
+}
+
+// ----------------------------------------------------------------------------
+// VERIFICAÇÃO DE HEALTHCHECK E AUTO-SYNC EM TEMPO REAL
 // ----------------------------------------------------------------------------
 
 async function verificarHealthApi() {
   const dot = document.getElementById('dot-api-status');
   const texto = document.getElementById('texto-api-status');
+  const badgeSync = document.getElementById('badge-ultima-sincronizacao');
 
   try {
     const saude = await requisitarApi('/api/health');
@@ -145,16 +366,41 @@ async function verificarHealthApi() {
       dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
       texto.textContent = `API & PostgreSQL Online (${saude.status})`;
     }
-  } catch (erro) {
+    if (badgeSync) {
+      badgeSync.textContent = `● Atualizado às ${formatarDataHora(new Date().toISOString())}`;
+    }
+  } catch (_erro) {
     if (dot && texto) {
       dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-      texto.textContent = 'Banco Offline (Verifique o Docker)';
+      texto.textContent = 'Servidor Offline';
     }
   }
 }
 
+function configurarAutoSync(ativo) {
+  estadoGlobal.autoSyncAtivo = ativo;
+  const dot = document.getElementById('dot-auto-sync');
+  const texto = document.getElementById('texto-auto-sync');
+
+  if (estadoGlobal.intervaloAutoSync) {
+    clearInterval(estadoGlobal.intervaloAutoSync);
+    estadoGlobal.intervaloAutoSync = null;
+  }
+
+  if (ativo) {
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+    if (texto) texto.textContent = 'Auto 30s';
+    estadoGlobal.intervaloAutoSync = setInterval(() => {
+      sincronizarTudo(true);
+    }, 30000);
+  } else {
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+    if (texto) texto.textContent = 'Sync Manual';
+  }
+}
+
 // ----------------------------------------------------------------------------
-// LISTAGEM DE ESPAÇOS, FILTROS INTELIGENTES E SEMÁFORO EM TEMPO REAL
+// LISTAGEM DE ESPAÇOS, RECOMENDAÇÃO WAZE, FAVORITOS E SEMÁFORO
 // ----------------------------------------------------------------------------
 
 function obterQueryParamsFiltros() {
@@ -164,6 +410,7 @@ function obterQueryParamsFiltros() {
   const tipo = document.getElementById('filtro-tipo')?.value;
   const nivelSilencio = document.getElementById('filtro-silencio')?.value;
   const corSemaforo = document.getElementById('filtro-semaforo')?.value;
+  const ordenarPor = document.getElementById('filtro-ordenar')?.value;
   const temTomadas = document.getElementById('filtro-tomadas')?.checked;
   const wifiRapido = document.getElementById('filtro-wifi')?.checked;
   const gratuito = document.getElementById('filtro-gratuito')?.checked;
@@ -172,6 +419,7 @@ function obterQueryParamsFiltros() {
   if (tipo) params.set('tipo', tipo);
   if (nivelSilencio) params.set('nivelSilencio', nivelSilencio);
   if (corSemaforo) params.set('corSemaforo', corSemaforo);
+  if (ordenarPor && ordenarPor !== 'PADRAO') params.set('ordenarPor', ordenarPor);
   if (temTomadas) params.set('temTomadas', 'true');
   if (wifiRapido) params.set('wifiRapido', 'true');
   if (gratuito) params.set('consumoMinimo', 'false');
@@ -225,6 +473,68 @@ function formatarRotuloSilencio(nivel) {
   return mapa[nivel] || { icone: '🔊', texto: nivel, classe: 'bg-slate-100 text-slate-700 border-slate-200' };
 }
 
+function renderizarRecomendacaoWaze(espacosVisiveis) {
+  const bannerEl = document.getElementById('banner-recomendacao-waze');
+  if (!bannerEl) return;
+
+  const comVagas = (espacosVisiveis || []).filter(
+    (e) => (e.statusTempoReal?.assentosDisponiveis || 0) > 0
+  );
+
+  if (comVagas.length === 0) {
+    bannerEl.classList.add('hidden');
+    bannerEl.innerHTML = '';
+    return;
+  }
+
+  // Escolhe o espaço com melhor equilíbrio: menor taxaOcupacao + bônus de infraestrutura
+  const ordenado = [...comVagas].sort((a, b) => {
+    const scoreA =
+      a.statusTempoReal.taxaOcupacao -
+      (a.temTomadas ? 5 : 0) -
+      (a.wifiRapido ? 5 : 0);
+    const scoreB =
+      b.statusTempoReal.taxaOcupacao -
+      (b.temTomadas ? 5 : 0) -
+      (b.wifiRapido ? 5 : 0);
+    if (scoreA !== scoreB) return scoreA - scoreB;
+    return b.statusTempoReal.assentosDisponiveis - a.statusTempoReal.assentosDisponiveis;
+  });
+
+  const melhor = ordenado[0];
+  const st = melhor.statusTempoReal;
+
+  bannerEl.classList.remove('hidden');
+  bannerEl.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
+            🎯 Recomendação Agora
+          </span>
+          <span class="text-xs text-slate-300">
+            ${escaparHtml(st.semaforo.icone)} <strong>${st.assentosDisponiveis}</strong> de ${melhor.capacidadeTotal} assentos livres (${st.taxaOcupacao}% ocupado)
+          </span>
+        </div>
+        <h3 class="text-base sm:text-lg font-extrabold text-white">
+          ${escaparHtml(melhor.nome)}
+        </h3>
+        <p class="text-xs text-slate-300">
+          📍 ${escaparHtml(melhor.endereco)} • 🕒 ${escaparHtml(melhor.horarioFuncionamento)}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        data-recomendacao-espaco-id="${melhor.id}"
+        class="self-start sm:self-center shrink-0 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shadow-md"
+      >
+        🪑 Garantir Assento Aqui
+      </button>
+    </div>
+  `;
+}
+
 function renderizarCardEspaco(espaco) {
   const status = espaco.statusTempoReal;
   const semaforo = status.semaforo;
@@ -232,6 +542,8 @@ function renderizarCardEspaco(espaco) {
   const tipoInfo = formatarRotuloTipo(espaco.tipo);
   const silencioInfo = formatarRotuloSilencio(status.nivelSilencioAtual);
   const semVagas = status.assentosDisponiveis <= 0;
+  const ehFavorito = estadoGlobal.favoritosIds.includes(espaco.id);
+  const mostrarAdmin = ehAdminLogado();
 
   const ultimoRelatoHtml = status.ultimoRelato
     ? `
@@ -251,15 +563,57 @@ function renderizarCardEspaco(espaco) {
       </div>
     `;
 
+  const barraAdminHtml = mostrarAdmin
+    ? `
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-dashed border-indigo-200 text-[11px]">
+        <span class="font-bold text-indigo-700 uppercase tracking-wider">🛡️ Gestão Admin</span>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            data-acao="editar-espaco"
+            data-espaco-id="${espaco.id}"
+            class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold transition"
+          >
+            ✏️ Editar
+          </button>
+          <button
+            type="button"
+            data-acao="excluir-espaco"
+            data-espaco-id="${espaco.id}"
+            class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition"
+          >
+            🗑️ Excluir
+          </button>
+        </div>
+      </div>
+    `
+    : '';
+
   return `
     <article class="card-espaco bg-white rounded-2xl p-5 border ${estilos.cardBorder} shadow-sm flex flex-col justify-between gap-4">
       <div class="space-y-3.5">
-        <!-- Topo: Categoria + Badge Semáforo em Tempo Real -->
+        <!-- Topo: Categoria + Favorito + Badge Semáforo em Tempo Real -->
         <div class="flex items-start justify-between gap-2">
-          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
-            <span>${tipoInfo.icone}</span>
-            <span>${escaparHtml(tipoInfo.texto)}</span>
-          </span>
+          <div class="flex items-center gap-1.5">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+              <span>${tipoInfo.icone}</span>
+              <span>${escaparHtml(tipoInfo.texto)}</span>
+            </span>
+
+            <button
+              type="button"
+              data-acao="favoritar-espaco"
+              data-espaco-id="${espaco.id}"
+              title="${ehFavorito ? 'Remover dos favoritos' : 'Salvar nos favoritos'}"
+              class="px-2 py-0.5 rounded-lg border text-sm transition ${
+                ehFavorito
+                  ? 'bg-yellow-50 border-yellow-300 text-yellow-600'
+                  : 'bg-white border-slate-200 text-slate-400 hover:text-yellow-500'
+              }"
+            >
+              ${ehFavorito ? '★' : '☆'}
+            </button>
+          </div>
 
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-extrabold ${estilos.badgeBg}">
             <span class="w-2.5 h-2.5 rounded-full ${estilos.dotClass}"></span>
@@ -342,11 +696,19 @@ function renderizarCardEspaco(espaco) {
           class="w-full py-2.5 px-4 rounded-xl font-bold text-xs transition shadow-xs flex items-center justify-center gap-1.5 ${
             semVagas
               ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-              : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+              : estadoGlobal.usuario
+                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                : 'bg-slate-800 hover:bg-slate-700 text-white'
           }"
         >
-          <span>${semVagas ? '🔴' : '🪑'}</span>
-          <span>${semVagas ? 'Lotação Máxima Atingida (0 vagas)' : 'Garantir Meu Lugar (2h a 4h)'}</span>
+          <span>${semVagas ? '🔴' : estadoGlobal.usuario ? '🪑' : '🔐'}</span>
+          <span>${
+            semVagas
+              ? 'Lotação Máxima Atingida (0 vagas)'
+              : estadoGlobal.usuario
+                ? 'Garantir Meu Lugar (Mapa de Assentos)'
+                : 'Entrar para Garantir Lugar'
+          }</span>
         </button>
 
         <div class="grid grid-cols-2 gap-2">
@@ -370,12 +732,46 @@ function renderizarCardEspaco(espaco) {
             <span>Ver Detalhes</span>
           </button>
         </div>
+
+        ${barraAdminHtml}
       </div>
     </article>
   `;
 }
 
-async function carregarEspacos() {
+function renderizarListaEspacosNaTela() {
+  const vazioEl = document.getElementById('vazio-espacos');
+  const gridEl = document.getElementById('grid-espacos');
+  const subtituloEl = document.getElementById('subtitulo-contagem-espacos');
+  const apenasFavoritos = document.getElementById('filtro-favoritos')?.checked;
+
+  let espacosFiltrados = estadoGlobal.espacos || [];
+  if (apenasFavoritos) {
+    espacosFiltrados = espacosFiltrados.filter((e) =>
+      estadoGlobal.favoritosIds.includes(e.id)
+    );
+  }
+
+  if (subtituloEl) {
+    subtituloEl.textContent = `Exibindo ${espacosFiltrados.length} espaço(s) monitorado(s) em tempo real`;
+  }
+
+  renderizarRecomendacaoWaze(espacosFiltrados);
+
+  if (espacosFiltrados.length === 0) {
+    if (gridEl) gridEl.innerHTML = '';
+    vazioEl?.classList.remove('hidden');
+  } else {
+    vazioEl?.classList.add('hidden');
+    if (gridEl) {
+      gridEl.innerHTML = espacosFiltrados.map(renderizarCardEspaco).join('');
+    }
+  }
+
+  atualizarMetricasResumo();
+}
+
+async function carregarEspacos(silencioso = false) {
   const loadingEl = document.getElementById('loading-espacos');
   const erroEl = document.getElementById('erro-espacos');
   const erroMsgEl = document.getElementById('erro-espacos-mensagem');
@@ -384,10 +780,13 @@ async function carregarEspacos() {
   const subtituloEl = document.getElementById('subtitulo-contagem-espacos');
 
   estadoGlobal.carregandoEspacos = true;
-  loadingEl?.classList.remove('hidden');
   erroEl?.classList.add('hidden');
-  vazioEl?.classList.add('hidden');
-  if (gridEl) gridEl.innerHTML = '';
+
+  if (!silencioso) {
+    loadingEl?.classList.remove('hidden');
+    vazioEl?.classList.add('hidden');
+    if (gridEl) gridEl.innerHTML = '';
+  }
 
   try {
     const query = obterQueryParamsFiltros();
@@ -395,18 +794,7 @@ async function carregarEspacos() {
     estadoGlobal.espacos = espacos;
 
     loadingEl?.classList.add('hidden');
-
-    if (subtituloEl) {
-      subtituloEl.textContent = `Exibindo ${espacos.length} espaço(s) monitorado(s) em tempo real`;
-    }
-
-    if (espacos.length === 0) {
-      vazioEl?.classList.remove('hidden');
-    } else if (gridEl) {
-      gridEl.innerHTML = espacos.map(renderizarCardEspaco).join('');
-    }
-
-    atualizarMetricasResumo();
+    renderizarListaEspacosNaTela();
   } catch (erro) {
     loadingEl?.classList.add('hidden');
     erroEl?.classList.remove('hidden');
@@ -422,7 +810,7 @@ async function carregarEspacos() {
 }
 
 // ----------------------------------------------------------------------------
-// LISTAGEM E AÇÕES DE RESERVAS (CHECK-IN, CHECK-OUT COLABORATIVO, CANCELAR)
+// LISTAGEM E AÇÕES DE RESERVAS (COM TEMPO RESTANTE E TITULARIDADE RBAC)
 // ----------------------------------------------------------------------------
 
 function obterBadgeStatusReserva(status) {
@@ -439,41 +827,37 @@ function obterBadgeStatusReserva(status) {
   }
 }
 
+function usuarioAtualPodeGerenciarReserva(reserva) {
+  if (!estadoGlobal.usuario || !estadoGlobal.token) return false;
+  if (estadoGlobal.usuario.papel === 'ADMIN') return true;
+  if (reserva.usuarioId === null || reserva.usuarioId === undefined) return true;
+  return Number(estadoGlobal.usuario.id) === Number(reserva.usuarioId);
+}
+
 function renderizarCardReserva(reserva) {
   const podeCheckIn = reserva.status === 'ATIVA';
-  const podeCheckOut = reserva.status === 'ATIVA' || reserva.status === 'EM_ANDAMENTO';
+  const ativaOuAndamento =
+    reserva.status === 'ATIVA' || reserva.status === 'EM_ANDAMENTO';
+  const temPermissao = usuarioAtualPodeGerenciarReserva(reserva);
+  const minRestantes = Number(reserva.tempoRestanteMinutos || 0);
+  const alertaQuaseExpirando = ativaOuAndamento && minRestantes > 0 && minRestantes <= 30;
 
-  return `
-    <div class="rounded-xl p-4 border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
-      <div class="space-y-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-extrabold text-indigo-700">
-            🏛️ ${escaparHtml(reserva.espaco?.nome || `Espaço #${reserva.espacoId}`)}
-          </span>
-          ${obterBadgeStatusReserva(reserva.status)}
-        </div>
+  const badgeTempoHtml = ativaOuAndamento
+    ? `
+      <span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+        alertaQuaseExpirando
+          ? 'bg-amber-100 text-amber-900 border-amber-300'
+          : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+      }">
+        ⏳ ${escaparHtml(formatarTempoRestante(minRestantes))}
+      </span>
+    `
+    : '';
 
-        <div class="flex items-center justify-between">
-          <h4 class="text-sm font-bold text-slate-900">
-            🪑 ${escaparHtml(reserva.identificadorAssento)}
-          </h4>
-          <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
-            ⏱️ Bloco de ${reserva.duracaoHoras}h
-          </span>
-        </div>
-
-        <p class="text-xs text-slate-600">
-          👤 <strong>${escaparHtml(reserva.nomeUsuario)}</strong> (${escaparHtml(reserva.emailUsuario)})
-        </p>
-
-        <p class="text-[11px] text-slate-500">
-          Início: <strong>${formatarDataHora(reserva.dataHoraInicio)}</strong> • Previsão término: <strong>${formatarDataHora(reserva.dataHoraFimPrevista)}</strong>
-        </p>
-      </div>
-
-      ${
-        podeCheckOut
-          ? `
+  let rodapeAcoesHtml = '';
+  if (ativaOuAndamento) {
+    if (temPermissao) {
+      rodapeAcoesHtml = `
         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
           ${
             podeCheckIn
@@ -508,24 +892,74 @@ function renderizarCardReserva(reserva) {
             Cancelar
           </button>
         </div>
-      `
-          : ''
-      }
+      `;
+    } else {
+      const textoBloqueio = !estadoGlobal.usuario
+        ? '🔒 Faça login para realizar check-in ou check-out'
+        : '🔒 Vinculada a outro usuário';
+      rodapeAcoesHtml = `
+        <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500">
+          <span>${textoBloqueio}</span>
+          <button type="button" data-acao="solicitar-login-reserva" class="font-bold text-indigo-600 hover:underline">
+            Entrar
+          </button>
+        </div>
+      `;
+    }
+  }
+
+  return `
+    <div class="rounded-xl p-4 border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-indigo-700">
+            🏛️ ${escaparHtml(reserva.espaco?.nome || `Espaço #${reserva.espacoId}`)}
+          </span>
+          ${obterBadgeStatusReserva(reserva.status)}
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="text-sm font-bold text-slate-900">
+            🪑 ${escaparHtml(reserva.identificadorAssento)}
+          </h4>
+          <div class="flex items-center gap-1.5">
+            ${badgeTempoHtml}
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
+              ⏱️ ${reserva.duracaoHoras}h
+            </span>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-600">
+          👤 <strong>${escaparHtml(reserva.nomeUsuario)}</strong> (${escaparHtml(reserva.emailUsuario)})
+        </p>
+
+        <p class="text-[11px] text-slate-500">
+          Início: <strong>${formatarDataHora(reserva.dataHoraInicio)}</strong> • Previsão término: <strong>${formatarDataHora(reserva.dataHoraFimPrevista)}</strong>
+        </p>
+      </div>
+
+      ${rodapeAcoesHtml}
     </div>
   `;
 }
 
-async function carregarReservas() {
+async function carregarReservas(silencioso = false) {
   const loadingEl = document.getElementById('loading-reservas');
   const listaEl = document.getElementById('lista-reservas');
-  const statusFiltro = document.getElementById('filtro-status-reserva')?.value || 'ATIVAS_AGORA';
+  const statusFiltro = document.getElementById('filtro-status-reserva')?.value || '';
+  const apenasMinhas = document.getElementById('filtro-apenas-minhas')?.checked;
 
   estadoGlobal.carregandoReservas = true;
-  loadingEl?.classList.remove('hidden');
+  if (!silencioso) loadingEl?.classList.remove('hidden');
 
   try {
-    const query = statusFiltro ? `?status=${encodeURIComponent(statusFiltro)}` : '';
-    const reservas = await requisitarApi(`/api/reservas${query}`);
+    const params = new URLSearchParams();
+    if (statusFiltro) params.set('status', statusFiltro);
+    if (apenasMinhas && estadoGlobal.token) params.set('apenasMinhas', 'true');
+
+    const qs = params.toString();
+    const reservas = await requisitarApi(`/api/reservas${qs ? `?${qs}` : ''}`);
     estadoGlobal.reservas = reservas;
 
     loadingEl?.classList.add('hidden');
@@ -585,7 +1019,7 @@ function atualizarMetricasResumo() {
 }
 
 // ----------------------------------------------------------------------------
-// CONTROLE DE MODAIS E FORMULÁRIOS INTERATIVOS
+// MAPA VISUAL DE ASSENTOS E MODAIS INTERATIVOS
 // ----------------------------------------------------------------------------
 
 function abrirModal(idModal) {
@@ -598,25 +1032,111 @@ function fecharModal(idModal) {
   if (modal) modal.classList.add('hidden');
 }
 
+function gerarMapaVisualAssentos(espaco) {
+  const ocupados = (espaco.reservasAtivas || []).map((r) => ({
+    rotulo: r.identificadorAssento,
+    chave: r.identificadorAssento.trim().toLowerCase(),
+    ocupado: true,
+    usuario: r.nomeUsuario,
+  }));
+
+  const ocupadosSet = new Set(ocupados.map((o) => o.chave));
+  const vagasRestantes = Math.max(0, espaco.capacidadeTotal - ocupados.length);
+  const livres = [];
+
+  let contadorSugestao = 1;
+  while (livres.length < vagasRestantes && contadorSugestao <= espaco.capacidadeTotal + 30) {
+    const rotuloCandidato = `Bancada Principal - Assento ${String(contadorSugestao).padStart(2, '0')}`;
+    if (!ocupadosSet.has(rotuloCandidato.toLowerCase())) {
+      livres.push({
+        rotulo: rotuloCandidato,
+        chave: rotuloCandidato.toLowerCase(),
+        ocupado: false,
+      });
+    }
+    contadorSugestao += 1;
+  }
+
+  return [...livres, ...ocupados];
+}
+
+function renderizarGridAssentosNoModal(espaco, assentoSelecionado) {
+  const gridEl = document.getElementById('mapa-assentos-grid');
+  if (!gridEl) return;
+
+  const itens = gerarMapaVisualAssentos(espaco);
+  const chaveSelecionada = String(assentoSelecionado || '').trim().toLowerCase();
+
+  gridEl.innerHTML = itens
+    .map((item) => {
+      if (item.ocupado) {
+        return `
+          <button
+            type="button"
+            disabled
+            title="Ocupado por ${escaparHtml(item.usuario || 'usuário')}"
+            class="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-semibold text-left opacity-75 cursor-not-allowed truncate"
+          >
+            🔒 ${escaparHtml(item.rotulo)}
+          </button>
+        `;
+      }
+
+      const selecionado = item.chave === chaveSelecionada;
+      return `
+        <button
+          type="button"
+          data-selecionar-assento="${escaparHtml(item.rotulo)}"
+          class="p-2 rounded-lg border text-[11px] font-bold text-left transition truncate ${
+            selecionado
+              ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+              : 'border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800'
+          }"
+        >
+          💺 ${escaparHtml(item.rotulo)}
+        </button>
+      `;
+    })
+    .join('');
+}
+
 function configurarModalReserva(espacoId) {
+  if (!estadoGlobal.usuario || !estadoGlobal.token) {
+    exibirToast('Faça login ou crie uma conta para reservar um assento.', 'info');
+    alternarAbaAuth('login');
+    abrirModal('modal-auth');
+    return;
+  }
+
   const espaco = estadoGlobal.espacos.find((e) => e.id === Number(espacoId));
   if (!espaco) return;
 
   document.getElementById('reserva-espaco-id').value = espaco.id;
   document.getElementById('modal-reserva-nome-espaco').textContent = `${espaco.nome} (${espaco.statusTempoReal.assentosDisponiveis} vagas livres de ${espaco.capacidadeTotal})`;
 
+  // Autopreenchimento se o usuário estiver autenticado
+  if (estadoGlobal.usuario) {
+    document.getElementById('reserva-nome').value = estadoGlobal.usuario.nome;
+    document.getElementById('reserva-email').value = estadoGlobal.usuario.email;
+  }
+
+  const mapa = gerarMapaVisualAssentos(espaco);
+  const primeiroLivre = mapa.find((m) => !m.ocupado);
+  const sugestaoAssento = primeiroLivre
+    ? primeiroLivre.rotulo
+    : 'Bancada Principal - Assento 01';
+
+  document.getElementById('reserva-assento').value = sugestaoAssento;
+  renderizarGridAssentosNoModal(espaco, sugestaoAssento);
+
   const ocupados = (espaco.reservasAtivas || []).map((r) => r.identificadorAssento);
   const sugestaoEl = document.getElementById('sugestao-assentos-ocupados');
   if (sugestaoEl) {
     sugestaoEl.textContent =
       ocupados.length > 0
-        ? `Assentos já ocupados agora: ${ocupados.slice(0, 4).join(', ')}${ocupados.length > 4 ? '...' : ''}`
-        : 'Todos os assentos deste espaço estão livres no momento!';
+        ? `Clique em um assento livre acima ou digite a identificação da posição desejada.`
+        : 'Todos os assentos deste espaço estão livres neste instante!';
   }
-
-  // Sugere automaticamente um assento livre
-  const proximoNumero = ocupados.length + 1;
-  document.getElementById('reserva-assento').value = `Bancada Principal - Assento ${String(proximoNumero).padStart(2, '0')}`;
 
   abrirModal('modal-reserva');
 }
@@ -629,6 +1149,7 @@ function configurarModalCrowdsourcing(espacoId) {
   document.getElementById('modal-crowd-nome-espaco').textContent = espaco.nome;
   document.getElementById('crowd-barulho').value = espaco.statusTempoReal.nivelSilencioAtual;
   document.getElementById('crowd-comentario').value = '';
+  document.getElementById('crowd-autor').value = estadoGlobal.usuario?.nome || '';
 
   abrirModal('modal-crowdsourcing');
 }
@@ -644,6 +1165,66 @@ function configurarModalCheckout(reservaId) {
   }
 
   abrirModal('modal-checkout');
+}
+
+function abrirModalCadastroEspaco() {
+  document.getElementById('form-novo-espaco')?.reset();
+  document.getElementById('espaco-editando-id').value = '';
+  document.getElementById('titulo-modal-espaco').textContent = '🏛️ Cadastrar Espaço de Estudo';
+  document.getElementById('btn-submit-novo-espaco').textContent = '➕ Cadastrar Espaço';
+  document.getElementById('novo-espaco-capacidade').value = '10';
+  document.getElementById('novo-espaco-horario').value = '08:00 às 22:00';
+  document.getElementById('novo-espaco-tomadas').checked = true;
+  document.getElementById('novo-espaco-wifi').checked = true;
+  abrirModal('modal-novo-espaco');
+}
+
+function abrirModalEdicaoEspaco(espacoId) {
+  const espaco = estadoGlobal.espacos.find((e) => e.id === Number(espacoId));
+  if (!espaco) return;
+
+  document.getElementById('espaco-editando-id').value = espaco.id;
+  document.getElementById('titulo-modal-espaco').textContent = '✏️ Editar Espaço Parceiro';
+  document.getElementById('btn-submit-novo-espaco').textContent = '💾 Salvar Alterações';
+
+  document.getElementById('novo-espaco-nome').value = espaco.nome;
+  document.getElementById('novo-espaco-tipo').value = espaco.tipo;
+  document.getElementById('novo-espaco-endereco').value = espaco.endereco;
+  document.getElementById('novo-espaco-descricao').value = espaco.descricao || '';
+  document.getElementById('novo-espaco-capacidade').value = espaco.capacidadeTotal;
+  document.getElementById('novo-espaco-silencio').value = espaco.nivelSilencioPadrao;
+  document.getElementById('novo-espaco-horario').value = espaco.horarioFuncionamento;
+  document.getElementById('novo-espaco-tomadas').checked = Boolean(espaco.temTomadas);
+  document.getElementById('novo-espaco-wifi').checked = Boolean(espaco.wifiRapido);
+  document.getElementById('novo-espaco-consumo').checked = Boolean(espaco.consumoMinimo);
+  document.getElementById('novo-espaco-valor-consumo').value =
+    espaco.valorConsumoMinimo !== null && espaco.valorConsumoMinimo !== undefined
+      ? espaco.valorConsumoMinimo
+      : '';
+
+  abrirModal('modal-novo-espaco');
+}
+
+async function excluirEspacoConfirmado(espacoId, botao) {
+  const espaco = estadoGlobal.espacos.find((e) => e.id === Number(espacoId));
+  if (!espaco) return;
+
+  const confirmar = window.confirm(
+    `Deseja realmente remover o espaço "${espaco.nome}" e todas as reservas associadas?`
+  );
+  if (!confirmar) return;
+
+  try {
+    definirBotaoCarregando(botao, true, 'Excluindo...');
+    const res = await requisitarApi(`/api/espacos/${espaco.id}`, {
+      method: 'DELETE',
+    });
+    exibirToast(res.mensagem || 'Espaço removido com sucesso.', 'info');
+    await sincronizarTudo();
+  } catch (erro) {
+    exibirToast(erro.message, 'erro');
+    definirBotaoCarregando(botao, false);
+  }
 }
 
 async function abrirModalDetalhesEspaco(espacoId) {
@@ -733,12 +1314,40 @@ async function abrirModalDetalhesEspaco(espacoId) {
 // SUBMISSÃO DE FORMULÁRIOS E EVENT LISTENERS
 // ----------------------------------------------------------------------------
 
-async function sincronizarTudo() {
-  await Promise.all([verificarHealthApi(), carregarEspacos(), carregarReservas()]);
+async function sincronizarTudo(silencioso = false) {
+  await Promise.all([
+    verificarHealthApi(),
+    carregarEspacos(silencioso),
+    carregarReservas(silencioso),
+  ]);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  sincronizarTudo();
+document.addEventListener('DOMContentLoaded', async () => {
+  inicializarTema();
+  carregarEstadoLocal();
+  atualizarContadorFavoritos();
+  atualizarInterfaceAutenticacao();
+  configurarAutoSync(true);
+
+  await validarSessaoSalvaNoServidor();
+  await sincronizarTudo();
+
+  // Botão de Modo Escuro / Claro
+  document.getElementById('btn-toggle-tema')?.addEventListener('click', () => {
+    aplicarTema(!estadoGlobal.modoEscuro);
+  });
+
+  // Toggle Auto-Sync 30s
+  document.getElementById('btn-auto-sync')?.addEventListener('click', () => {
+    const novoEstado = !estadoGlobal.autoSyncAtivo;
+    configurarAutoSync(novoEstado);
+    exibirToast(
+      novoEstado
+        ? '⚡ Sincronização automática (30s) ativada!'
+        : 'Sincronização automática pausada.',
+      'info'
+    );
+  });
 
   // Botão atualizar tudo
   document.getElementById('btn-atualizar-tudo')?.addEventListener('click', () => {
@@ -746,25 +1355,126 @@ document.addEventListener('DOMContentLoaded', () => {
     sincronizarTudo();
   });
 
-  document.getElementById('btn-tentar-novamente')?.addEventListener('click', sincronizarTudo);
+  document.getElementById('btn-tentar-novamente')?.addEventListener('click', () =>
+    sincronizarTudo()
+  );
 
-  // Eventos de Filtros Inteligentes
-  const idsFiltrosChange = [
+  // Abrir modal de autenticação e alternar abas
+  document.getElementById('btn-abrir-auth')?.addEventListener('click', () => {
+    alternarAbaAuth('login');
+    abrirModal('modal-auth');
+  });
+
+  document.getElementById('tab-btn-login')?.addEventListener('click', () =>
+    alternarAbaAuth('login')
+  );
+  document.getElementById('tab-btn-registro')?.addEventListener('click', () =>
+    alternarAbaAuth('registro')
+  );
+
+  // Logout
+  document.getElementById('btn-logout')?.addEventListener('click', async () => {
+    limparSessaoAutenticada();
+    exibirToast('Sessão encerrada com sucesso.', 'info');
+    await sincronizarTudo(true);
+  });
+
+  // Submissão de Login
+  document.getElementById('form-login')?.addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const btn = document.getElementById('btn-submit-login');
+    const email = document.getElementById('login-email').value.trim();
+    const senha = document.getElementById('login-senha').value;
+
+    try {
+      definirBotaoCarregando(btn, true, 'Autenticando...');
+      const res = await requisitarApi('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, senha }),
+      });
+
+      salvarSessaoAutenticada(res.token, res.usuario);
+      fecharModal('modal-auth');
+      document.getElementById('form-login').reset();
+      exibirToast(`Bem-vindo(a), ${res.usuario.nome}! (${res.usuario.papel})`, 'sucesso');
+      await sincronizarTudo(true);
+    } catch (erro) {
+      exibirToast(erro.message, 'erro');
+    } finally {
+      definirBotaoCarregando(btn, false);
+    }
+  });
+
+  // Submissão de Registro
+  document.getElementById('form-registro')?.addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const btn = document.getElementById('btn-submit-registro');
+    const nome = document.getElementById('registro-nome').value.trim();
+    const email = document.getElementById('registro-email').value.trim();
+    const senha = document.getElementById('registro-senha').value;
+
+    try {
+      definirBotaoCarregando(btn, true, 'Criando conta...');
+      const res = await requisitarApi('/api/auth/registro', {
+        method: 'POST',
+        body: JSON.stringify({ nome, email, senha }),
+      });
+
+      salvarSessaoAutenticada(res.token, res.usuario);
+      fecharModal('modal-auth');
+      document.getElementById('form-registro').reset();
+      exibirToast(res.mensagem || 'Conta criada com sucesso!', 'sucesso');
+      await sincronizarTudo(true);
+    } catch (erro) {
+      exibirToast(erro.message, 'erro');
+    } finally {
+      definirBotaoCarregando(btn, false);
+    }
+  });
+
+  // Clique no banner de Recomendação Waze
+  document.getElementById('banner-recomendacao-waze')?.addEventListener('click', (evento) => {
+    const botao = evento.target.closest('button[data-recomendacao-espaco-id]');
+    if (!botao) return;
+    configurarModalReserva(botao.dataset.recomendacaoEspacoId);
+  });
+
+  // Clique nos assentos livres do Mapa Visual de Assentos no Modal de Reserva
+  document.getElementById('mapa-assentos-grid')?.addEventListener('click', (evento) => {
+    const botao = evento.target.closest('button[data-selecionar-assento]');
+    if (!botao) return;
+    const assentoEscolhido = botao.dataset.selecionarAssento;
+    const espacoId = Number(document.getElementById('reserva-espaco-id').value);
+    const espaco = estadoGlobal.espacos.find((e) => e.id === espacoId);
+
+    document.getElementById('reserva-assento').value = assentoEscolhido;
+    if (espaco) {
+      renderizarGridAssentosNoModal(espaco, assentoEscolhido);
+    }
+  });
+
+  // Eventos de Filtros Inteligentes e Ordenação
+  const idsFiltrosApi = [
     'filtro-tipo',
     'filtro-silencio',
     'filtro-semaforo',
+    'filtro-ordenar',
     'filtro-tomadas',
     'filtro-wifi',
     'filtro-gratuito',
   ];
-  idsFiltrosChange.forEach((id) => {
-    document.getElementById(id)?.addEventListener('change', carregarEspacos);
+  idsFiltrosApi.forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', () => carregarEspacos());
+  });
+
+  document.getElementById('filtro-favoritos')?.addEventListener('change', () => {
+    renderizarListaEspacosNaTela();
   });
 
   let timeoutBusca = null;
   document.getElementById('filtro-busca')?.addEventListener('input', () => {
     clearTimeout(timeoutBusca);
-    timeoutBusca = setTimeout(carregarEspacos, 300);
+    timeoutBusca = setTimeout(() => carregarEspacos(), 300);
   });
 
   document.getElementById('btn-limpar-filtros')?.addEventListener('click', () => {
@@ -772,15 +1482,21 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('filtro-tomadas').checked = false;
     document.getElementById('filtro-wifi').checked = false;
     document.getElementById('filtro-gratuito').checked = false;
+    document.getElementById('filtro-favoritos').checked = false;
     carregarEspacos();
   });
 
-  // Filtro de status de reservas
-  document.getElementById('filtro-status-reserva')?.addEventListener('change', carregarReservas);
+  // Filtros de reservas
+  document.getElementById('filtro-status-reserva')?.addEventListener('change', () =>
+    carregarReservas()
+  );
+  document.getElementById('filtro-apenas-minhas')?.addEventListener('change', () =>
+    carregarReservas()
+  );
 
-  // Abrir modal de novo espaço
+  // Abrir modal de novo espaço (ADMIN)
   document.getElementById('btn-abrir-novo-espaco')?.addEventListener('click', () => {
-    abrirModal('modal-novo-espaco');
+    abrirModalCadastroEspaco();
   });
 
   // Fechar modais via atributo data-close-modal
@@ -801,6 +1517,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (acao === 'abrir-reserva') configurarModalReserva(espacoId);
     if (acao === 'abrir-crowd') configurarModalCrowdsourcing(espacoId);
     if (acao === 'abrir-detalhes') abrirModalDetalhesEspaco(espacoId);
+    if (acao === 'favoritar-espaco') alternarFavoritoEspaco(espacoId);
+    if (acao === 'editar-espaco') abrirModalEdicaoEspaco(espacoId);
+    if (acao === 'excluir-espaco') excluirEspacoConfirmado(espacoId, botao);
   });
 
   // Delegação de eventos na Lista de Reservas (Check-in, Check-out, Cancelar)
@@ -810,6 +1529,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const acao = botao.dataset.acao;
     const reservaId = botao.dataset.reservaId;
+
+    if (acao === 'solicitar-login-reserva') {
+      alternarAbaAuth('login');
+      abrirModal('modal-auth');
+      return;
+    }
 
     if (acao === 'abrir-checkout') {
       configurarModalCheckout(reservaId);
@@ -823,7 +1548,7 @@ document.addEventListener('DOMContentLoaded', () => {
           method: 'PATCH',
         });
         exibirToast(resposta.mensagem || 'Check-in realizado com sucesso!', 'sucesso');
-        await sincronizarTudo();
+        await sincronizarTudo(true);
       } catch (erro) {
         exibirToast(erro.message, 'erro');
         definirBotaoCarregando(botao, false);
@@ -837,7 +1562,7 @@ document.addEventListener('DOMContentLoaded', () => {
           method: 'PATCH',
         });
         exibirToast(resposta.mensagem || 'Reserva cancelada e assento liberado.', 'info');
-        await sincronizarTudo();
+        await sincronizarTudo(true);
       } catch (erro) {
         exibirToast(erro.message, 'erro');
         definirBotaoCarregando(botao, false);
@@ -872,7 +1597,7 @@ document.addEventListener('DOMContentLoaded', () => {
       fecharModal('modal-reserva');
       document.getElementById('form-reserva').reset();
       exibirToast(resultado.mensagem || 'Assento reservado com sucesso!', 'sucesso');
-      await sincronizarTudo();
+      await sincronizarTudo(true);
     } catch (erro) {
       exibirToast(erro.message, 'erro');
     } finally {
@@ -904,7 +1629,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       fecharModal('modal-checkout');
       exibirToast(resultado.mensagem || 'Check-out realizado e vaga liberada!', 'sucesso');
-      await sincronizarTudo();
+      await sincronizarTudo(true);
     } catch (erro) {
       exibirToast(erro.message, 'erro');
     } finally {
@@ -935,7 +1660,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       fecharModal('modal-crowdsourcing');
       exibirToast('Relato colaborativo enviado! O semáforo foi atualizado.', 'sucesso');
-      await sincronizarTudo();
+      await sincronizarTudo(true);
     } catch (erro) {
       exibirToast(erro.message, 'erro');
     } finally {
@@ -943,10 +1668,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Submissão: Cadastro de Novo Espaço Parceiro
+  // Submissão: Cadastro ou Edição de Espaço Parceiro (ADMIN - POST ou PATCH)
   document.getElementById('form-novo-espaco')?.addEventListener('submit', async (evento) => {
     evento.preventDefault();
     const btnSubmit = document.getElementById('btn-submit-novo-espaco');
+    const idEditando = document.getElementById('espaco-editando-id').value.trim();
 
     const payload = {
       nome: document.getElementById('novo-espaco-nome').value.trim(),
@@ -963,16 +1689,24 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     try {
-      definirBotaoCarregando(btnSubmit, true, 'Cadastrando...');
-      await requisitarApi('/api/espacos', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
+      definirBotaoCarregando(btnSubmit, true, 'Salvando...');
+      if (idEditando) {
+        await requisitarApi(`/api/espacos/${idEditando}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        exibirToast('Espaço atualizado com sucesso!', 'sucesso');
+      } else {
+        await requisitarApi('/api/espacos', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        exibirToast('Novo espaço cadastrado com sucesso!', 'sucesso');
+      }
 
       fecharModal('modal-novo-espaco');
       document.getElementById('form-novo-espaco').reset();
-      exibirToast('Novo espaço cadastrado com sucesso!', 'sucesso');
-      await sincronizarTudo();
+      await sincronizarTudo(true);
     } catch (erro) {
       exibirToast(erro.message, 'erro');
     } finally {
