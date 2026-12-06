@@ -1,7 +1,7 @@
 # Plano de Execução Incremental e Quadro Kanban (`TASKS.md`)
 
 **Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking  
-**Disciplina:** Laboratório de Programação — Ciência da Computação (UNIFACVEST)  
+**Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Metodologia:** Spec-Driven Development (SDD) + Human-in-the-Loop + Kanban (GitHub Projects)
 
 ---
@@ -98,3 +98,61 @@ Todos os commits realizados pela dupla devem seguir estritamente o formato `<tip
 | `TASK-19` | Executar bateria de testes de integração da API e validar Critérios de Aceitação (`SPEC.md`) | Testar cenários de sucesso (`200`, `201`) e de borda/erro (`400` duração inválida, `400` lotado, `404` ID inexistente). | Dupla (Conjunto) | `test(api)` | ✅ Concluído |
 | `TASK-20` | Finalizar `DOCUMENTACAO_IA.md` com análise crítica de todos os prompts e intervenções de Code Review | Garantir registro detalhado de cada fase, pontos auditados pela dupla e aprendizados de Engenharia de Software assistida por IA. | Dupla (Conjunto) | `docs(ia-review)` | ✅ Concluído |
 | `TASK-21` | Salvar capturas de tela da evolução do GitHub Projects em `docs/kanban-prints/` | Verificar presença dos prints de início, meio e conclusão do quadro Kanban. | Dupla (Conjunto) | `docs(kanban)` | 📌 Guia Pronto |
+
+---
+
+## 3. Roadmap da Parte 2 — Evolução, Autenticação RBAC e Experiência Inteligente
+
+> [!IMPORTANT]
+> **Governança Parte 2 (`AGENTS.md`):** Todas as entregas abaixo seguem estritamente as regras de `AGENTS.md` (Spec-First, paridade Prisma ↔ Fallback em Memória, `try/catch` em 100% dos controllers, sanitização anti-XSS e aprovação em `npm test`).
+
+---
+
+### 📜 FASE 6 (Parte 2): Governança `AGENTS.md` e Especificação SDD das Melhorias — *[APROVADA & CONCLUÍDA]*
+**Objetivo:** Formalizar as regras de governança de IA (`AGENTS.md`) e atualizar os contratos de especificação (`SPEC.md`, `arquitetura.md`, `TASKS.md`) antes de alterar `prisma/schema.prisma` ou código de produção.
+
+| ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `TASK-22` | Criar `AGENTS.md` com diretrizes de arquitetura, domínio, anonimização e SDD | Auditar cobertura das 4 camadas, paridade Prisma/Fallback e invariantes `RN01`–`RN04`. | Dupla (Conjunto) | `docs(agents)` | ✅ Concluído |
+| `TASK-23` | Atualizar `docs/SPEC.md` e `docs/arquitetura.md` com Auth RBAC (`USUARIO`/`ADMIN`), Expiração, CRUD e UX | Verificar MER da entidade `Usuario`, tabela de contas Seed, contratos `/api/auth` e critérios `CA06`–`CA09`. | Dupla (Conjunto) | `docs(spec-p2)` | ✅ Concluído |
+
+---
+
+### 🔐 FASE 7 (Parte 2): Modelagem `Usuario`, Seed de Contas (Usuários/Admins) e Autenticação Nativa — *[CONCLUÍDA]*
+**Objetivo:** Evoluir `prisma/schema.prisma` com o model `Usuario` (`USUARIO` | `ADMIN`), sincronizar `prisma/seed.js` + `src/lib/memoria-fallback.js` e implementar autenticação segura com `crypto.scrypt` + Token `HMAC-SHA256` e middlewares RBAC.
+
+| ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `TASK-24` | Evoluir `prisma/schema.prisma` com model `Usuario` e migration + sincronizar `memoria-fallback.js` | Validar `@unique` no e-mail, `onDelete: SetNull` em `Reserva`/`Avaliacao` e paridade total no fallback em memória. | Dev A | `feat(prisma)` | ✅ Concluído |
+| `TASK-25` | Atualizar `prisma/seed.js` com contas iniciais de `ADMIN` e `USUARIO` vinculadas | Garantir senhas com hash `scrypt` real, limpeza idempotente na ordem correta de FKs e credenciais documentadas. | Dev B | `feat(seed)` | ✅ Concluído |
+| `TASK-26` | Implementar `auth.service.js`, `auth.middleware.js`, `auth.controller.js` e `auth.routes.js` (`/api/auth`) | Auditar `timingSafeEqual`, não exposição de `senhaHash`, bloqueio de auto-promoção a `ADMIN` e status `401`/`403`/`409`. | Dev A & B | `feat(auth)` | ✅ Concluído |
+
+---
+
+### ⚙️ FASE 8 (Parte 2): Backend — Expiração Automática, CRUD Completo de Espaços e Ordenação — *[CONCLUÍDA]*
+**Objetivo:** Implementar reconciliação automática de reservas vencidas (`RN06`), rotas administrativas `PATCH/DELETE /api/espacos/:id` (`RN07`), proteção de titularidade nas reservas e validação estrita de `corSemaforo` e `ordenarPor`.
+
+| ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `TASK-27` | Implementar expiração automática de reservas vencidas (`CONCLUIDA` / `CANCELADA`) em `reserva.service.js` | Garantir liberação imediata de assentos cujo `dataHoraFimPrevista <= agora` e proteção `403` entre usuários distintos. | Dev A | `feat(reservas)` | ✅ Concluído |
+| `TASK-28` | Implementar `PATCH` e `DELETE /api/espacos/:id` (protegidos por `ADMIN`) + ordenação e validação `corSemaforo` | Validar bloqueio `400` ao reduzir capacidade abaixo das reservas ativas e retorno `400` para filtros/ordenação inválidos. | Dev B | `feat(espacos)` | ✅ Concluído |
+
+---
+
+### 🎨 FASE 9 (Parte 2): Frontend — Login/RBAC, Mapa Visual de Assentos, Recomendação Waze e Favoritos — *[CONCLUÍDA]*
+**Objetivo:** Evoluir a interface web (`public/`) com modal de Login/Cadastro, controles exclusivos para `ADMIN`, seletor visual interativo de assentos livres/ocupados, card de Recomendação Waze, Favoritos, Auto-Sync (`30s`) e tempo restante nas reservas.
+
+| ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `TASK-29` | Integrar sessão de Login/Cadastro, atalhos Demo e visibilidade condicional `ADMIN` na UI | Verificar envio automático de `Bearer <token>` em `requisitarApi`, preenchimento automático do usuário logado e `escaparHtml()`. | Dev A | `feat(ui-auth)` | ✅ Concluído |
+| `TASK-30` | Implementar Mapa Visual de Assentos no modal de reserva, Edição/Exclusão de Espaços e Tempo Restante | Testar bloqueio visual de assentos ocupados, clique rápido nos assentos livres e contador regressivo nas reservas ativas. | Dev B | `feat(ui-assentos)` | ✅ Concluído |
+| `TASK-31` | Implementar Card "Recomendação Waze Agora", Ordenação, Favoritos (`⭐`) e Auto-Sync (`30s`) | Garantir persistência de favoritos no `localStorage`, ordenação combinada com filtros e *toggle* limpo de sincronização. | Dev A & B | `feat(ui-waze)` | ✅ Concluído |
+
+---
+
+### 🧪 FASE 10 (Parte 2): Testes Automatizados E2E da Parte 2 e Auditoria Final — *[CONCLUÍDA]*
+**Objetivo:** Expandir `src/tests/validacao-criterios.test.js` cobrindo autenticação, RBAC (`401`/`403`), expiração automática, CRUD de espaços e filtros/ordenação, registrando o Code Review completo em `DOCUMENTACAO_IA.md`.
+
+| ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `TASK-32` | Expandir suíte `npm test` com cenários E2E da Parte 2 (`CA06` a `CA09`) e finalizar `DOCUMENTACAO_IA.md` | Comprovar 100% de aprovação (`22/22`) dos testes da Parte 1 + Parte 2 no PostgreSQL e no Fallback em Memória. | Dupla (Conjunto) | `test(parte2)` | ✅ Concluído |

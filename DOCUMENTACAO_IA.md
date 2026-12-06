@@ -1,7 +1,7 @@
 # 🤖 Documentação Analítica de Uso de IA e Code Review (`DOCUMENTACAO_IA.md`)
 
 **Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking  
-**Disciplina:** Laboratório de Programação — Ciência da Computação (UNIFACVEST)  
+**Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Metodologia:** Spec-Driven Development (SDD) + Human-in-the-Loop + Rigorous Code Review  
 
 ---
@@ -54,16 +54,16 @@ Durante a revisão dos documentos gerados na Fase 0, destacam-se as seguintes de
 Após aprovação humana da Fase 0 (`"Aprovado, avance para a fase 1"`), o objetivo desta fase foi provisionar toda a infraestrutura de dados, configuração de pacotes Node.js LTS (22.x–24.x), containerização do PostgreSQL 16 via Docker Compose com volume nomeado e modelagem relacional `1:N` no Prisma ORM com script de Seed idempotente.
 
 #### Artefatos Gerados pela IA na Fase 1
-1. [`.gitignore`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/.gitignore) — Proteção contra versionamento de `.env`, `node_modules/` e logs.
-2. [`.env.example`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/.env.example) — Modelo documentado de variáveis de ambiente para o PostgreSQL, Prisma e Express.
-3. [`package.json`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/package.json) — Configuração de dependências (`express`, `@prisma/client`, `dotenv`, `cors`), `devDependencies` (`nodemon`, `prisma` v6), restrição de engine Node (`>=22.0.0 <25.0.0`) e comando `prisma.seed`.
-4. [`docker-compose.yml`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/docker-compose.yml) — Serviço `postgres:16-alpine` com variáveis interpoladas do `.env`, volume nomeado `pgdata_waze_estudo` e `healthcheck` via `pg_isready`.
-5. [`prisma/schema.prisma`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/prisma/schema.prisma) — Modelagem das tabelas `espacos`, `reservas` e `avaliacoes_crowdsourcing`, Enums tipados e relacionamentos `1:N` com `onDelete: Cascade`.
-6. [`src/lib/prisma.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/lib/prisma.js) — Singleton do `PrismaClient` prevenindo exaustão de conexões durante o hot-reload do `nodemon`.
-7. [`prisma/seed.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/prisma/seed.js) — População inicial com 5 espaços distribuídos estrategicamente nas 3 cores do semáforo:
-   - 🟢 **Verde (`< 60%`):** Biblioteca Central UNIFACVEST (`30%`), Bistrô da Praça (`25%`) e Sala de Estudos Bloco B (`17%`);
-   - 🟡 **Amarelo (`60%–89%`):** Café & Código Cowork (`70%`);
-   - 🔴 **Vermelho (`>= 90%`):** Orion Tech Coworking (`90%`).
+1. [`.gitignore`](./.gitignore) — Proteção contra versionamento de `.env`, `node_modules/` e logs.
+2. [`.env.example`](./.env.example) — Modelo documentado de variáveis de ambiente para o PostgreSQL, Prisma e Express.
+3. [`package.json`](./package.json) — Configuração de dependências (`express`, `@prisma/client`, `dotenv`, `cors`), `devDependencies` (`nodemon`, `prisma` v6), restrição de engine Node (`>=22.0.0 <25.0.0`) e comando `prisma.seed`.
+4. [`docker-compose.yml`](./docker-compose.yml) — Serviço `postgres:16-alpine` com variáveis interpoladas do `.env`, volume nomeado `pgdata_waze_estudo` e `healthcheck` via `pg_isready`.
+5. [`prisma/schema.prisma`](./prisma/schema.prisma) — Modelagem das tabelas `espacos`, `reservas` e `avaliacoes_crowdsourcing`, Enums tipados e relacionamentos `1:N` com `onDelete: Cascade`.
+6. [`src/lib/prisma.js`](./src/lib/prisma.js) — Singleton do `PrismaClient` prevenindo exaustão de conexões durante o hot-reload do `nodemon`.
+7. [`prisma/seed.js`](./prisma/seed.js) — População inicial com 5 espaços distribuídos estrategicamente nas 3 cores do semáforo:
+   - 🟢 **Verde (`< 60%`):** Biblioteca Central Acadêmica (`30%`), Bistrô & Leitura do Parque (`25%`) e Sala de Estudos Bloco B (`17%`);
+   - 🟡 **Amarelo (`60%–89%`):** Café & Código Estação (`70%`);
+   - 🔴 **Vermelho (`>= 90%`):** Hub Criativo Coworking (`90%`).
 
 #### Análise Crítica e Code Review da Fase 1
 - **Escolha da Versão do Prisma (`^6.5.0`):** Auditamos a compatibilidade do `schema.prisma` garantindo o uso da série `6.x` estável com `url = env("DATABASE_URL")` e configuração declarativa de seed no `package.json`.
@@ -78,11 +78,11 @@ Após aprovação humana da Fase 0 (`"Aprovado, avance para a fase 1"`), o objet
 Após aprovação da Fase 1 (`"vamos pra parte 2"`), o objetivo foi implementar o núcleo do servidor Express em camadas (`src/routes`, `src/controllers`, `src/services`), contendo o algoritmo do Semáforo Visual em Tempo Real (`RN01`), os Filtros Inteligentes (`RN02`) e os endpoints de atualização colaborativa via Crowdsourcing (`RN04`).
 
 #### Artefatos Gerados pela IA na Fase 2
-1. [`src/services/espaco.service.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/services/espaco.service.js) — Camada de domínio com cálculo do semáforo (`🟢 < 60%`, `🟡 60%–89%`, `🔴 >= 90%`), calibração por relatos das últimas 2 horas, filtros combinados (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`, `tipo`, `busca`, `corSemaforo`) e criação de relatos colaborativos.
-2. [`src/controllers/espaco.controller.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/controllers/espaco.controller.js) — Controladores HTTP com blocos `try/catch` em 100% dos métodos e função `tratarErroController` que mapeia erros de domínio (`400`, `404`) e falhas internas (`500`).
-3. [`src/routes/espaco.routes.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/routes/espaco.routes.js) — Mapeamento RESTful para `/api/espacos` e `/api/espacos/:id/avaliacoes`.
-4. [`src/app.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/app.js) — Configuração de middlewares Express (`cors`, `express.json`, `express.static`), endpoint `/api/health` com verificação ativa do PostgreSQL (`SELECT 1`) e middleware de proteção contra JSON malformado (`400 Bad Request`).
-5. [`src/server.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/server.js) — Ponto de entrada HTTP com encerramento gracioso (`SIGINT`/`SIGTERM`) desconectando o Prisma Client.
+1. [`src/services/espaco.service.js`](./src/services/espaco.service.js) — Camada de domínio com cálculo do semáforo (`🟢 < 60%`, `🟡 60%–89%`, `🔴 >= 90%`), calibração por relatos das últimas 2 horas, filtros combinados (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`, `tipo`, `busca`, `corSemaforo`) e criação de relatos colaborativos.
+2. [`src/controllers/espaco.controller.js`](./src/controllers/espaco.controller.js) — Controladores HTTP com blocos `try/catch` em 100% dos métodos e função `tratarErroController` que mapeia erros de domínio (`400`, `404`) e falhas internas (`500`).
+3. [`src/routes/espaco.routes.js`](./src/routes/espaco.routes.js) — Mapeamento RESTful para `/api/espacos` e `/api/espacos/:id/avaliacoes`.
+4. [`src/app.js`](./src/app.js) — Configuração de middlewares Express (`cors`, `express.json`, `express.static`), endpoint `/api/health` com verificação ativa do PostgreSQL (`SELECT 1`) e middleware de proteção contra JSON malformado (`400 Bad Request`).
+5. [`src/server.js`](./src/server.js) — Ponto de entrada HTTP com encerramento gracioso (`SIGINT`/`SIGTERM`) desconectando o Prisma Client.
 
 #### Análise Crítica e Code Review da Fase 2
 - **Validação Estrita de Query Params Booleano e Enum:** Durante o Code Review do `espaco.service.js`, garantimos que a função `parseFiltroBooleano` trate entradas inválidas (ex: `?temTomadas=talvez`) lançando erro HTTP `400 Bad Request` explícito em vez de converter silenciosamente para `false`.
@@ -97,10 +97,10 @@ Após aprovação da Fase 1 (`"vamos pra parte 2"`), o objetivo foi implementar 
 Após aprovação da Fase 2 (`"aprovado, avance para fase 3"`), o objetivo foi implementar o módulo completo de Reservas Rápidas de Assento/Bancada (`RN03`), garantindo blocos estritos de 2 a 4 horas, prevenção de overbooking (`CA03`), prevenção de conflito de assento e fluxo completo de Check-in, Check-out Colaborativo (`CA04` e `RN04`) e Cancelamento.
 
 #### Artefatos Gerados pela IA na Fase 3
-1. [`src/services/reserva.service.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/services/reserva.service.js) — Regras de negócio para criação de reserva (`duracaoHoras IN [2, 3, 4]`), bloqueio de lotação máxima (`100%`), validação de colisão de assento (`identificadorAssento`) e transições de estado (`ATIVA` $\rightarrow$ `EM_ANDAMENTO` $\rightarrow$ `CONCLUIDA` / `CANCELADA`).
-2. [`src/controllers/reserva.controller.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/controllers/reserva.controller.js) — Controladores HTTP com `try/catch` em todos os métodos e códigos HTTP semânticos (`200`, `201`, `400`, `404`, `500`).
-3. [`src/routes/reserva.routes.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/routes/reserva.routes.js) — Rotas RESTful `GET /api/reservas`, `POST /api/reservas`, `PATCH /api/reservas/:id/checkin`, `PATCH /api/reservas/:id/checkout` e `PATCH /api/reservas/:id/cancelar`.
-4. [`src/app.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/app.js) — Integração do roteador `/api/reservas`.
+1. [`src/services/reserva.service.js`](./src/services/reserva.service.js) — Regras de negócio para criação de reserva (`duracaoHoras IN [2, 3, 4]`), bloqueio de lotação máxima (`100%`), validação de colisão de assento (`identificadorAssento`) e transições de estado (`ATIVA` $\rightarrow$ `EM_ANDAMENTO` $\rightarrow$ `CONCLUIDA` / `CANCELADA`).
+2. [`src/controllers/reserva.controller.js`](./src/controllers/reserva.controller.js) — Controladores HTTP com `try/catch` em todos os métodos e códigos HTTP semânticos (`200`, `201`, `400`, `404`, `500`).
+3. [`src/routes/reserva.routes.js`](./src/routes/reserva.routes.js) — Rotas RESTful `GET /api/reservas`, `POST /api/reservas`, `PATCH /api/reservas/:id/checkin`, `PATCH /api/reservas/:id/checkout` e `PATCH /api/reservas/:id/cancelar`.
+4. [`src/app.js`](./src/app.js) — Integração do roteador `/api/reservas`.
 
 #### Análise Crítica e Code Review da Fase 3
 - **Atomicidade Transacional no Check-out (`prisma.$transaction`):** Quando o estudante realiza o check-out enviando sua avaliação colaborativa sobre barulho e lotação, o método `realizarCheckOut` executa `prisma.$transaction([updateReserva, createAvaliacao])`, garantindo que a liberação da vaga e o registro do relato ocorram de forma atômica.
@@ -115,9 +115,9 @@ Após aprovação da Fase 2 (`"aprovado, avance para fase 3"`), o objetivo foi i
 Após aprovação da Fase 3 (`"vamos pra fase 4"`), o objetivo foi desenvolver a camada de apresentação completa em `public/` consumindo a API Node.js via **Fetch API**, tratando explicitamente estados de carregamento (`loading`), feedback visual de ações (Toasts e badges dinâmicos) e erros de rede (`CA05`).
 
 #### Artefatos Gerados pela IA na Fase 4
-1. [`public/index.html`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/public/index.html) — Interface web semântica e responsiva (HTML5 + Tailwind CSS) estruturada com Header de status da API, Painel de Métricas e Legenda do Semáforo (`RN01`), Barra de Filtros Inteligentes (`RN02`), Grid de Espaços em Tempo Real, Painel de Check-in/Check-out e 5 Modais interativos (Reserva Rápida 2–4h, Check-out Colaborativo, Relato Crowdsourcing Avulso, Detalhes do Espaço e Cadastro de Novo Espaço).
-2. [`public/css/styles.css`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/public/css/styles.css) — Animações de pulso do semáforo (`dot-semaforo-verde`, `dot-semaforo-amarelo`, `dot-semaforo-vermelho`), efeito shimmer para Skeleton Loading (`skeleton-shimmer`) e transições suaves de modais.
-3. [`public/js/app.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/public/js/app.js) — Cliente HTTP centralizado (`requisitarApi`) baseado em `fetch()` com `try/catch`, gerenciamento explícito de `loading`, bloqueio de botões durante submissão (`definirBotaoCarregando`), sistema de notificações Toast e sanitização HTML contra XSS (`escaparHtml`).
+1. [`public/index.html`](./public/index.html) — Interface web semântica e responsiva (HTML5 + Tailwind CSS) estruturada com Header de status da API, Painel de Métricas e Legenda do Semáforo (`RN01`), Barra de Filtros Inteligentes (`RN02`), Grid de Espaços em Tempo Real, Painel de Check-in/Check-out e 5 Modais interativos (Reserva Rápida 2–4h, Check-out Colaborativo, Relato Crowdsourcing Avulso, Detalhes do Espaço e Cadastro de Novo Espaço).
+2. [`public/css/styles.css`](./public/css/styles.css) — Animações de pulso do semáforo (`dot-semaforo-verde`, `dot-semaforo-amarelo`, `dot-semaforo-vermelho`), efeito shimmer para Skeleton Loading (`skeleton-shimmer`) e transições suaves de modais.
+3. [`public/js/app.js`](./public/js/app.js) — Cliente HTTP centralizado (`requisitarApi`) baseado em `fetch()` com `try/catch`, gerenciamento explícito de `loading`, bloqueio de botões durante submissão (`definirBotaoCarregando`), sistema de notificações Toast e sanitização HTML contra XSS (`escaparHtml`).
 
 #### Análise Crítica e Code Review da Fase 4
 - **Prevenção de XSS (Cross-Site Scripting):** Na revisão do código de renderização dinâmica do DOM (`renderizarCardEspaco` e `renderizarCardReserva`), garantimos que todo conteúdo textual oriundo do banco/usuários (`nome`, `autor`, `comentario`, `identificadorAssento`) passe pela função `escaparHtml()` antes de ser injetado em template literals.
@@ -132,9 +132,9 @@ Após aprovação da Fase 3 (`"vamos pra fase 4"`), o objetivo foi desenvolver a
 Após aprovação da Fase 4 (`"aprovado vamos para fase, prepare os commits e como rodar"`), o objetivo final foi implementar a suíte automatizada de validação dos Critérios de Aceitação (`CA01`–`CA04`), finalizar o diário analítico de Engenharia de Software assistida por IA e consolidar o roteiro de commits semânticos e execução local.
 
 #### Artefatos Gerados pela IA na Fase 5
-1. [`src/tests/validacao-criterios.test.js`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/src/tests/validacao-criterios.test.js) — Script automatizado (`npm test`) utilizando o módulo nativo `assert` do Node.js para verificar os limiares do semáforo (`<60%` Verde, `60–89%` Amarelo, `>=90%` Vermelho), transições de ocupação e calibração via Crowdsourcing.
-2. [`package.json`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/package.json) — Adição do script `"test": "node src/tests/validacao-criterios.test.js"`.
-3. [`docs/TASKS.md`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/docs/TASKS.md) e [`DOCUMENTACAO_IA.md`](file:///c:/Users/arthu/OneDrive/Desktop/Estudos/TrabalhoLAB2/DOCUMENTACAO_IA.md) — Fechamento completo das 5 fases do workflow Spec-Driven Development.
+1. [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Script automatizado (`npm test`) utilizando o módulo nativo `assert` do Node.js para verificar os limiares do semáforo (`<60%` Verde, `60–89%` Amarelo, `>=90%` Vermelho), transições de ocupação e calibração via Crowdsourcing.
+2. [`package.json`](./package.json) — Adição do script `"test": "node src/tests/validacao-criterios.test.js"`.
+3. [`docs/TASKS.md`](./docs/TASKS.md) e [`DOCUMENTACAO_IA.md`](./DOCUMENTACAO_IA.md) — Fechamento completo das 5 fases do workflow Spec-Driven Development.
 
 #### Conclusão Analítica da Dupla sobre o Uso de IA (Spec-Driven Development)
 A adoção rigorosa do **Spec-Driven Development (SDD)** com bloqueio de fase (*Human-in-the-Loop*) demonstrou na prática que:
@@ -153,7 +153,9 @@ A adoção rigorosa do **Spec-Driven Development (SDD)** com bloqueio de fase (*
 | **4. Tratamento de Erros HTTP** | Todos os métodos em `src/controllers/` possuem bloco `try/catch` e retornam status semânticos (`200`, `201`, `400`, `404`, `500`). | ✅ Aprovado |
 | **5. Regras de Negócio no Backend** | Restrição de 2 a 4 horas e limiares do semáforo (`<60%`, `60-89%`, `>=90%`) validados na camada `src/services/`. | ✅ Aprovado |
 | **6. UX e Estados da Fetch API** | Todas as chamadas `fetch()` no frontend ativam estado `loading`, desabilitam botões durante o envio e exibem erros da API ao usuário. | ✅ Aprovado |
-| **7. Governança de Agentes (`AGENTS.md`)** | Regras de SDD, camadas, paridade Prisma/Fallback, prevenção XSS (`escaparHtml`), `.env` e testes (`npm test`) formalizadas para a Parte 2. | ✅ Aprovado |
+| **7. Governança de Agentes (`AGENTS.md`)** | Regras de SDD, camadas, paridade Prisma/Fallback, prevenção XSS (`escaparHtml`), `.env`, anonimização e testes (`npm test`) formalizadas para a Parte 2. | ✅ Aprovado |
+| **8. Autenticação & RBAC Nativo (`RN05`)** | Hashing `crypto.scrypt` + `timingSafeEqual`, tokens `HMAC-SHA256`, omissão total de `senhaHash`, bloqueio de auto-promoção a `ADMIN` e códigos `401`/`403`/`409`. | ✅ Aprovado |
+| **9. Expiração, CRUD e Anonimização** | Reconciliação automática de reservas vencidas (`RN06`), integridade de capacidade no `PATCH /api/espacos/:id` (`CA08`) e ausência total de nomes/locais reais. | ✅ Aprovado |
 
 ---
 
@@ -167,8 +169,10 @@ A adoção rigorosa do **Spec-Driven Development (SDD)** com bloqueio de fase (*
 - **[Aprovada & Concluída] Fase 4:** Frontend — Interface Web Responsiva e Integração via Fetch API.
 - **[Aprovada & Concluída] Fase 5:** Testes Automatizados (`npm test`), Auditoria Final de Code Review e Guia de Commits Semânticos.
 
-### Parte 2 — Evolução, Governança de Agentes e Melhorias do Sistema (Em Andamento)
+### Parte 2 — Evolução, Governança de Agentes e Melhorias do Sistema (Concluída)
 - **[Aprovada & Concluída] Etapa 2.0 (Setup & Governança):** Provisionamento do banco PostgreSQL 16 + Migration Inicial (`20261024042125_init`) e criação do contrato de regras [`AGENTS.md`](./AGENTS.md) para guiar as melhorias da Parte 2.
+- **[Aprovada & Concluída] Fase 6 (Especificação SDD & Anonimização):** Atualização de [`docs/SPEC.md`](./docs/SPEC.md), [`docs/arquitetura.md`](./docs/arquitetura.md) e [`docs/TASKS.md`](./docs/TASKS.md) e higienização integral de nomes/locais reais em todo o projeto.
+- **[Aprovada & Concluída] Fases 7 a 10 (Implementação Completa & Testes E2E):** Migration `20261206180109_add_usuarios_auth_parte2`, Seed de Usuários/Admins, Autenticação RBAC nativa, Expiração Automática, CRUD de Espaços, Mapa Visual de Assentos, Recomendação Waze/Favoritos e **`22/22` testes aprovados** (PostgreSQL + Fallback em Memória).
 
 ---
 
@@ -218,3 +222,102 @@ Durante a inspeção do [`AGENTS.md`](./AGENTS.md) gerado, validamos três ponto
 1. **Aderência Real ao Código Existente:** Em vez de diretrizes genéricas, o `AGENTS.md` referencia os utilitários reais já presentes no código (`tratarErroController`, `criarErroDominio`, `calcularStatusTempoReal`, `requisitarApi`, `definirBotaoCarregando` e `escaparHtml`), impedindo que a IA crie padrões duplicados ou conflitantes nas novas features.
 2. **Proteção da Resiliência Híbrida do Banco:** Como o projeto possui um motor de contingência em memória (`src/lib/memoria-fallback.js`) acoplado ao singleton `src/lib/prisma.js`, documentar a obrigatoriedade de manter ambos sincronizados evita que novas queries Prisma quebrem os testes offline.
 3. **Trava de Qualidade Automatizada:** Definir `npm test` como critério obrigatório de aceite no próprio `AGENTS.md` garante que nenhuma melhoria da Parte 2 degrade os 12 testes já homologados na Parte 1.
+
+---
+
+### 📌 Interação #09 — FASE 6 (Parte 2): Definição do Escopo e Especificação SDD das 5 Melhorias + Login/RBAC
+
+#### Prompts Exatos Utilizados na Conversa
+1. **Solicitação de Sugestão de Backlog da Parte 2:**
+   > `"sim"` *(em resposta à oferta de levantamento de melhorias técnicas e funcionais alinhadas ao `SPEC.md`)*
+2. **Definição do Escopo Completo pelo Desenvolvedor Humano:**
+   > `"os 4 e tambem um sistema de login e senha com usuarios e admins, com uma seed pra eles"`
+
+#### Contexto e Objetivo
+Seguindo estritamente a **Regra #1 e Regra #2 do [`AGENTS.md`](./AGENTS.md)** (*Especificação Antes do Código* e *Human-in-the-Loop para mudanças em `prisma/schema.prisma`*), antes de alterar qualquer código de produção ou criar migrações no banco, a IA consolidou toda a especificação funcional, arquitetural e de tarefas das **5 frentes de melhoria da Parte 2**:
+1. **Sistema de Login e Senha com Perfis `USUARIO` e `ADMIN` + Seed de Contas (`RN05`):** Hashing criptográfico nativo (`crypto.scrypt` + `timingSafeEqual`), tokens assinados `HMAC-SHA256` (`AUTH_SECRET`), proteção RBAC nas rotas de gestão de espaços (`401`/`403`) e seed pré-populado com contas de administradores e estudantes.
+2. **Expiração Automática de Reservas Vencidas + Tempo Restante (`RN06`):** Reconciliação automática de reservas com `dataHoraFimPrevista <= agora` (`CONCLUIDA` ou `CANCELADA`) e indicador visual regressivo.
+3. **Mapa / Seletor Visual de Assentos no Modal de Reserva (`RN07`):** Grade interativa destacando assentos livres (clicáveis) e ocupados (bloqueados).
+4. **CRUD Completo de Espaços + Correção de Code Review em `corSemaforo` (`RN02` & `RN07`):** Inclusão de `PATCH /api/espacos/:id` (bloqueando redução de capacidade abaixo das reservas ativas) e `DELETE /api/espacos/:id`, além de validação estrita `400 Bad Request` para `?corSemaforo=` e `?ordenarPor=`.
+5. **Recomendação "Melhor Destino Agora", Ordenação, Favoritos e Live Sync (`RN08`):** Card inteligente estilo Waze, favoritos em `localStorage` e sincronização automática opcional a cada `30s`.
+
+#### Artefatos Atualizados na Fase 6 (Spec-First)
+1. [`docs/SPEC.md`](./docs/SPEC.md) — Inclusão das regras `RN05` a `RN08`, casos de uso `UC06` a `UC08`, critérios de aceitação `CA06` a `CA09` e requisito de segurança `RNF06`.
+2. [`docs/arquitetura.md`](./docs/arquitetura.md) — Evolução do diagrama de camadas (incluindo `auth.middleware.js`), MER relacional com a entidade `USUARIO` (`1:N`), tabela de credenciais do Seed e contratos JSON completos de `/api/auth` e `PATCH/DELETE /api/espacos/:id`.
+3. [`docs/TASKS.md`](./docs/TASKS.md) — Planejamento das Fases `6` a `10` com os cards `TASK-22` a `TASK-32`.
+
+#### Análise Crítica e Decisões Arquiteturais Auditadas (Fase 6)
+- **Zero Dependências Externas para Criptografia (`AGENTS.md` Seção 3):** Optou-se por usar o módulo nativo `node:crypto` (`scryptSync`, `randomBytes`, `timingSafeEqual` e `createHmac('sha256', ...)`) do Node.js 22 LTS em vez de pacotes externos (`bcrypt`/`jsonwebtoken`), mantendo a árvore de dependências enxuta, determinística e livre de vulnerabilidades de terceiros.
+- **Prevenção de Escalonamento de Privilégio:** Foi especificado explicitamente que `POST /api/auth/registro` ignora qualquer campo `papel` enviado pelo cliente, atribuindo sempre `USUARIO`; contas `ADMIN` nascem exclusivamente via `prisma/seed.js` ou governança interna.
+- **Compatibilidade Retroativa com os Testes da Parte 1:** O relacionamento `Reserva.usuarioId` foi modelado como opcional (`Int?`, `onDelete: SetNull`), permitindo vincular reservas autenticadas na Parte 2 e proteger reservas de usuários logados contra alterações de terceiros (`403 Forbidden`), sem quebrar os 12 testes E2E já homologados na Parte 1.
+
+---
+
+### 📌 Interação #10 — Revisão de Privacidade e Anonimização Total do Repositório
+
+#### Prompt Exato Utilizado na Conversa
+> `"remova todos os nomes reais de pessoas e lugares, adicione essa regra tbm"`
+
+#### Contexto e Objetivo
+Durante o *Code Review* humano da especificação da Parte 2, identificou-se a necessidade de reforçar a privacidade e neutralidade do repositório removendo qualquer referência a nomes reais de pessoas, logradouros, cidades, empresas, instituições de ensino e diretórios de usuário locais em todo o projeto, além de tornar essa restrição uma regra permanente em [`AGENTS.md`](./AGENTS.md).
+
+#### Artefatos Auditados e Higienizados
+1. [`AGENTS.md`](./AGENTS.md) — Adição da **Regra 7.2 (Proibição Estrita de Nomes Reais de Pessoas, Lugares e Instituições)** exigindo identificadores genéricos/fictícios (`@spotstudy.local`, `Estudante Demo 01`, `Biblioteca Central Acadêmica`) e links relativos.
+2. [`LICENSE`](./LICENSE), [`package.json`](./package.json), [`README.md`](./README.md), [`docs/SPEC.md`](./docs/SPEC.md), [`docs/arquitetura.md`](./docs/arquitetura.md), [`docs/TASKS.md`](./docs/TASKS.md) e [`DOCUMENTACAO_IA.md`](./DOCUMENTACAO_IA.md) — Substituição integral de nomes próprios, instituições, endereços reais e caminhos absolutos de sistema operacional.
+3. [`prisma/schema.prisma`](./prisma/schema.prisma), [`prisma/seed.js`](./prisma/seed.js), [`src/lib/memoria-fallback.js`](./src/lib/memoria-fallback.js), [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js), [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Padronização com dados 100% fictícios e reexecução do seed/testes.
+
+---
+
+### 📌 Interação #11 — FASES 7 a 10 (Parte 2): Implementação Completa (Auth RBAC, Seed, Expiração, CRUD, UI e Testes E2E)
+
+#### Prompt Exato Utilizado na Conversa
+> `"sim"` *(aprovação humana da especificação SDD e das contas fictícias da Parte 2 para execução completa das Fases 7 a 10)*
+
+#### Contexto e Objetivo
+Com a especificação e a regra de anonimização homologadas pela dupla, implementar integralmente todas as melhorias da Parte 2 respeitando cada diretriz do [`AGENTS.md`](./AGENTS.md) e validar `100%` dos cenários automatizados tanto no PostgreSQL 16 quanto no motor de contingência em memória.
+
+#### Artefatos Criados / Modificados nas Fases 7 a 10
+1. **Camada Criptográfica, Schema, Migration, Seed e Fallback (Fase 7):**
+   - [`.env.example`](./.env.example) — Adição de `AUTH_SECRET` e `AUTH_EXPIRACAO_HORAS`.
+   - [`src/lib/seguranca.js`](./src/lib/seguranca.js) — Hashing `crypto.scryptSync` com *salt* aleatório de 16 bytes, verificação `crypto.timingSafeEqual` e geração/verificação de token `HMAC-SHA256` (`HS256`).
+   - [`prisma/schema.prisma`](./prisma/schema.prisma) & [`prisma/migrations/20261206180109_add_usuarios_auth_parte2/migration.sql`](./prisma/migrations/20261206180109_add_usuarios_auth_parte2/migration.sql) — Inclusão do Enum `PapelUsuario` (`USUARIO`, `ADMIN`), model `Usuario` (`usuarios`) e chaves estrangeiras opcionais `usuarioId` (`onDelete: SetNull`).
+   - [`prisma/seed.js`](./prisma/seed.js), [`src/lib/prisma.js`](./src/lib/prisma.js) e [`src/lib/memoria-fallback.js`](./src/lib/memoria-fallback.js) — Criação das 5 contas iniciais (`admin@spotstudy.local`, `gestor@spotstudy.local`, `estudante01@spotstudy.local`, `estudante02@spotstudy.local`, `remoto01@spotstudy.local`) e suporte paritário a `usuario`, `espaco.update`, `espaco.delete` e `reserva.updateMany`.
+2. **Backend Autenticação, RBAC, Expiração e CRUD (Fases 7 e 8):**
+   - [`src/services/auth.service.js`](./src/services/auth.service.js), [`src/middlewares/auth.middleware.js`](./src/middlewares/auth.middleware.js), [`src/controllers/auth.controller.js`](./src/controllers/auth.controller.js) e [`src/routes/auth.routes.js`](./src/routes/auth.routes.js) — Endpoints `/api/auth/login`, `/api/auth/registro`, `/api/auth/me` e `/api/auth/usuarios` com `try/catch` em 100% dos controllers.
+   - [`src/services/espaco.service.js`](./src/services/espaco.service.js), [`src/controllers/espaco.controller.js`](./src/controllers/espaco.controller.js) e [`src/routes/espaco.routes.js`](./src/routes/espaco.routes.js) — Reconciliação transacional `reconciliarReservasExpiradas()`, `PATCH /api/espacos/:id` (com trava `CA08` contra capacidade menor que reservas ativas), `DELETE /api/espacos/:id` e validação estrita de `corSemaforo` e `ordenarPor`.
+   - [`src/services/reserva.service.js`](./src/services/reserva.service.js), [`src/controllers/reserva.controller.js`](./src/controllers/reserva.controller.js), [`src/routes/reserva.routes.js`](./src/routes/reserva.routes.js) e [`src/app.js`](./src/app.js) — Cálculo de `tempoRestanteMinutos`, filtro `?apenasMinhas=true` e proteção de titularidade (`401`/`403`).
+3. **Frontend Responsivo e Testes Automatizados (Fases 9 e 10):**
+   - [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Modal de Login/Cadastro com atalhos Demo, visibilidade condicional `ADMIN` (Criar/Editar/Excluir espaço), Mapa Visual interativo de Assentos no modal de reserva, Banner *"Recomendação Waze Agora"*, Ordenação, Favoritos (`⭐`) e *Auto-Sync* (`30s`).
+   - [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Ampliação de `12` para **`22` testes automatizados** (`CA01` a `CA09`), aprovados integralmente (`22/22`) no PostgreSQL 16 e no Fallback em Memória.
+
+#### Pontos Auditados no Code Review Humano (Fases 7 a 10)
+- **Segurança contra Vazamento de Hash e Escalonamento de Papel:** Confirmado via testes `API 09`, `API 11` e `API 15` que `sanitizarUsuarioPublico()` remove `senhaHash` em todas as rotas e que `POST /api/auth/registro` ignora `papel: "ADMIN"` enviado maliciosamente no corpo JSON.
+- **Grafo de Importações Acíclico no Backend:** A função `reconciliarReservasExpiradas()` foi centralizada em `espaco.service.js` e reutilizada por `reserva.service.js`, evitando dependências circulares entre services e middlewares.
+- **Idempotência Real no PostgreSQL:** Durante os testes do `prisma/seed.js`, detectou-se e corrigiu-se o avanço das sequências `SERIAL` após `deleteMany()` adicionando `setval(pg_get_serial_sequence(...), 1, false)`, garantindo IDs determinísticos em reexecuções sucessivas do seed.
+
+---
+
+### 📌 Interação #12 — Bugfix de Segurança no Check-out, Refinamento de Marca (`SpotStudy`) e Modo Escuro
+
+#### Prompt Exato Utilizado na Conversa
+> `"consegui fazer um checkout sem estar logado, corrija isto, alem de remover o acesso rapido a contas do seed. e deixe o tirula so como spotstudy, sem waze ou mvp numero 20 parte 2, e adicone um botao de modo escuro"`
+
+#### Contexto e Objetivo
+Correção imediata de uma brecha de autorização encontrada em teste manual pelo desenvolvedor humano (reservas do seed com `usuarioId: null` aceitavam check-out sem login), acompanhada de ajustes de segurança e acabamento visual da interface (`SpotStudy` limpo, remoção de atalhos de contas do seed no modal de login e alternador de Modo Escuro).
+
+#### Artefatos Modificados
+1. [`src/routes/reserva.routes.js`](./src/routes/reserva.routes.js) e [`src/services/reserva.service.js`](./src/services/reserva.service.js) — Aplicação do middleware obrigatório `exigirAutenticacao` nas rotas `PATCH /:id/checkin`, `checkout` e `cancelar`, bloqueando qualquer usuário não autenticado com `401 Unauthorized`.
+2. [`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js) — Título padronizado apenas para **SpotStudy**, remoção do bloco de acesso rápido às contas do seed no modal de login, ocultação de botões de check-in/check-out/cancelar para visitantes deslogados e inclusão do botão **Modo Escuro / Claro (`🌙`/`☀️`)** persistido em `localStorage`.
+3. [`docs/SPEC.md`](./docs/SPEC.md) e [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Atualização da `RN05.3` e inclusão de asserções `401 Unauthorized` para check-in e check-out sem token.
+
+---
+
+### 📌 Interação #13 — Exigência de Login Obrigatório para Criação de Reservas (`POST /api/reservas`)
+
+#### Prompt Exato Utilizado na Conversa
+> `"quero q a reserva so possa ser feita se logado tbm, consegu fazer sem logar aqui"`
+
+#### Artefatos Modificados
+1. [`src/routes/reserva.routes.js`](./src/routes/reserva.routes.js) e [`src/services/reserva.service.js`](./src/services/reserva.service.js) — Inclusão do middleware `exigirAutenticacao` em `POST /api/reservas` e trava explícita `401 Unauthorized` no service quando não houver usuário autenticado.
+2. [`public/js/app.js`](./public/js/app.js) e [`public/index.html`](./public/index.html) — Botões de reserva exibem `"🔐 Entrar para Garantir Lugar"` quando deslogado, direcionando ao modal de autenticação antes de permitir abrir o mapa de assentos, além de versionamento de cache (`?v=2`) nos assets estáticos.
+3. [`docs/SPEC.md`](./docs/SPEC.md) e [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Atualização da `RN05.3` e asserção explícita `401 Unauthorized` para `POST /api/reservas` sem token (`22/22` testes aprovados).

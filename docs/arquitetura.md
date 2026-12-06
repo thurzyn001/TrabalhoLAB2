@@ -1,7 +1,7 @@
 # Documento de Arquitetura de Software (`arquitetura.md`)
 
 **Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking  
-**Disciplina:** Laboratório de Programação — Ciência da Computação (UNIFACVEST)  
+**Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Padrão Arquitetural:** API RESTful em Camadas (Layered Architecture) + SPA/Client-Side Rendering via Fetch API  
 
 ---
@@ -35,12 +35,14 @@ flowchart LR
 
     subgraph Servidor["Backend Node.js (Express)"]
         Routes["Camada de Rotas\n(src/routes/*.routes.js)"]
+        Middlewares["Middlewares RBAC / Auth\n(src/middlewares/auth.middleware.js)"]
         Controllers["Camada de Controllers\n(src/controllers/*.controller.js)\nValidação HTTP + try/catch"]
-        Services["Camada de Services\n(src/services/*.service.js)\nCálculo do Semáforo e Regras"]
-        Prisma["Prisma Client\n(src/lib/prisma.js)"]
+        Services["Camada de Services\n(src/services/*.service.js)\nDomínio, Auth, Semáforo e Expiração"]
+        Prisma["Prisma Client + Fallback\n(src/lib/prisma.js)"]
 
-        Fetch <-->|"JSON / HTTP\n(200, 201, 400, 404, 500)"| Routes
-        Routes --> Controllers
+        Fetch <-->|"JSON / HTTP + Bearer Token\n(200, 201, 400, 401, 403, 404, 409, 500)"| Routes
+        Routes --> Middlewares
+        Middlewares --> Controllers
         Controllers --> Services
         Services --> Prisma
     end
@@ -61,14 +63,26 @@ flowchart LR
 
 ## 3. Modelagem do Banco de Dados (MER e Dicionário de Dados)
 
-O modelo relacional possui **3 entidades principais** conectadas por relacionamentos **`1:N` (Um-para-Muitos)** estritos, onde um `Espaco` possui múltiplas `Reservas` e múltiplas `AvaliacoesCrowdsourcing`.
+O modelo relacional conta com **4 entidades principais** conectadas por relacionamentos **`1:N` (Um-para-Muitos)**: um `Espaco` possui múltiplas `Reservas` e `AvaliacoesCrowdsourcing`, e um `Usuario` autenticado (`USUARIO` ou `ADMIN`) pode possuir múltiplas `Reservas` e `AvaliacoesCrowdsourcing`.
 
 ### Diagrama Entidade-Relacionamento (MER)
 
 ```mermaid
 erDiagram
+    USUARIO ||--o{ RESERVA : "realiza (1:N opcional)"
+    USUARIO ||--o{ AVALIACAO_CROWDSOURCING : "envia (1:N opcional)"
     ESPACO ||--o{ RESERVA : "possui (1:N)"
     ESPACO ||--o{ AVALIACAO_CROWDSOURCING : "recebe (1:N)"
+
+    USUARIO {
+        int id PK
+        string nome
+        string email UK
+        string senhaHash "scrypt + salt (16B)"
+        enum papel "USUARIO | ADMIN"
+        datetime criadoEm
+        datetime atualizadoEm
+    }
 
     ESPACO {
         int id PK
@@ -90,6 +104,7 @@ erDiagram
     RESERVA {
         int id PK
         int espacoId FK
+        int usuarioId FK "nullable"
         string nomeUsuario
         string emailUsuario
         string identificadorAssento
@@ -105,6 +120,7 @@ erDiagram
     AVALIACAO_CROWDSOURCING {
         int id PK
         int espacoId FK
+        int usuarioId FK "nullable"
         string autor
         enum nivelBarulhoReportado "SILENCIOSO | MODERADO | MOVIMENTADO"
         enum percepcaoLotacao "VAZIO | MODERADO | LOTADO"
@@ -115,15 +131,26 @@ erDiagram
 ```
 
 ### Enums do Domínio
+- **`PapelUsuario`** *(Parte 2)*: `USUARIO`, `ADMIN`
 - **`TipoEspaco`**: `BIBLIOTECA`, `CAFETERIA`, `COWORKING`
 - **`NivelSilencio`**: `SILENCIOSO`, `MODERADO`, `MOVIMENTADO`
 - **`StatusReserva`**: `ATIVA`, `EM_ANDAMENTO`, `CONCLUIDA`, `CANCELADA`
 - **`PercepcaoLotacao`**: `VAZIO`, `MODERADO`, `LOTADO`
 
-### Regras de Integridade Referencial
+### Regras de Integridade Referencial e Seed de Usuários
 - `Reserva.espacoId` referencia `Espaco.id` com política `onDelete: Cascade`.
 - `AvaliacaoCrowdsourcing.espacoId` referencia `Espaco.id` com política `onDelete: Cascade`.
-- Índices de busca recomendados no Prisma: `@@index([espacoId, status])` em `Reserva` e `@@index([espacoId, criadoEm])` em `AvaliacaoCrowdsourcing` para acelerar o cálculo do semáforo em tempo real.
+- `Reserva.usuarioId` e `AvaliacaoCrowdsourcing.usuarioId` referenciam `Usuario.id` com política `onDelete: SetNull` (preservando histórico e compatibilidade retroativa com testes sem autenticação).
+- Índices de busca no Prisma: `@@index([espacoId, status])` em `Reserva`, `@@index([espacoId, criadoEm])` em `AvaliacaoCrowdsourcing` e `@unique` em `Usuario.email`.
+- **Contas Pré-Populadas pelo `prisma/seed.js` (e Fallback em Memória):**
+
+| Nome | E-mail | Senha Inicial (Seed) | Papel |
+| :--- | :--- | :--- | :--- |
+| Administrador Principal | `admin@spotstudy.local` | `Admin@123` | `ADMIN` |
+| Gestor de Espaços | `gestor@spotstudy.local` | `Admin@123` | `ADMIN` |
+| Estudante Demo 01 | `estudante01@spotstudy.local` | `Aluno@123` | `USUARIO` |
+| Estudante Demo 02 | `estudante02@spotstudy.local` | `Aluno@123` | `USUARIO` |
+| Profissional Remoto 01 | `remoto01@spotstudy.local` | `Aluno@123` | `USUARIO` |
 
 ---
 
@@ -143,6 +170,8 @@ erDiagram
 - `POSTGRES_DB=waze_espacos_db`
 - `DB_PORT=5432`
 - `DATABASE_URL="postgresql://postgres:postgres@localhost:5432/waze_espacos_db?schema=public"`
+- `AUTH_SECRET="spotstudy_waze_dev_secret_2026"` *(Parte 2 — Chave HMAC-SHA256 para assinatura de tokens)*
+- `AUTH_EXPIRACAO_HORAS=24` *(Parte 2 — Tempo de validade do token de sessão)*
 
 ---
 
@@ -173,16 +202,18 @@ Lista todos os espaços cadastrados com cálculo em tempo real do **Semáforo Vi
   - `nivelSilencio`: `"SILENCIOSO"` | `"MODERADO"` | `"MOVIMENTADO"`
   - `consumoMinimo`: `"true"` | `"false"`
   - `tipo`: `"BIBLIOTECA"` | `"CAFETERIA"` | `"COWORKING"`
-  - `busca`: texto livre por nome ou endereço.
+  - `corSemaforo`: `"VERDE"` | `"AMARELO"` | `"VERMELHO"` *(validação estrita — retorna `400` se inválido)*
+  - `ordenarPor`: `"PADRAO"` | `"MENOR_LOTACAO"` | `"MAIS_VAGAS"` | `"NOME"` *(Parte 2 — retorna `400` se inválido)*
+  - `busca`: texto livre por nome, endereço ou descrição.
 
 - **Resposta de Sucesso (`200 OK`):**
 ```json
 [
   {
     "id": 1,
-    "nome": "Biblioteca Central UNIFACVEST",
+    "nome": "Biblioteca Central Acadêmica",
     "tipo": "BIBLIOTECA",
-    "endereco": "Av. Marechal Floriano, 947 - Centro",
+    "endereco": "Av. das Universidades, 100 - Setor Acadêmico",
     "descricao": "Amplo acervo com cabines individuais e bancadas coletivas.",
     "capacidadeTotal": 20,
     "temTomadas": true,
@@ -212,14 +243,14 @@ Lista todos os espaços cadastrados com cálculo em tempo real do **Semáforo Vi
 Retorna os detalhes completos de um espaço específico, incluindo suas reservas ativas (assentos ocupados no momento) e os últimos 10 relatos de crowdsourcing.
 - **Códigos HTTP:** `200 OK` | `400 Bad Request` (ID inválido) | `404 Not Found` (Espaço não encontrado) | `500 Internal Server Error`.
 
-#### `POST /api/espacos`
-Cadastra um novo espaço parceiro na plataforma.
+#### `POST /api/espacos` *(Protegido — Exclusivo `ADMIN`)*
+Cadastra um novo espaço parceiro na plataforma. Exige cabeçalho `Authorization: Bearer <token>` de usuário com papel `ADMIN`.
 - **Request Body (`application/json`):**
 ```json
 {
-  "nome": "Café & Código Cowork",
+  "nome": "Café & Código Estação",
   "tipo": "CAFETERIA",
-  "endereco": "Rua Correia Pinto, 210 - Centro",
+  "endereco": "Rua dos Ipês, 210 - Setor Central",
   "descricao": "Cafeteria especializada com bancada para notebooks nos fundos.",
   "capacidadeTotal": 12,
   "temTomadas": true,
@@ -230,7 +261,16 @@ Cadastra um novo espaço parceiro na plataforma.
   "horarioFuncionamento": "09:00 às 20:00"
 }
 ```
-- **Códigos HTTP:** `201 Created` | `400 Bad Request` | `500 Internal Server Error`.
+- **Códigos HTTP:** `201 Created` | `400 Bad Request` | `401 Unauthorized` | `403 Forbidden` | `500 Internal Server Error`.
+
+#### `PATCH /api/espacos/:id` *(Parte 2 — Protegido `ADMIN`)*
+Atualiza parcialmente os dados, infraestrutura ou `capacidadeTotal` de um espaço existente.
+- **Regra de Domínio:** Rejeita com `400 Bad Request` se a nova `capacidadeTotal` for menor que o total de reservas ativas (`ATIVA` ou `EM_ANDAMENTO`) no momento.
+- **Códigos HTTP:** `200 OK` | `400 Bad Request` | `401 Unauthorized` | `403 Forbidden` | `404 Not Found` | `500 Internal Server Error`.
+
+#### `DELETE /api/espacos/:id` *(Parte 2 — Protegido `ADMIN`)*
+Remove um espaço parceiro (e seus vínculos em cascata) da plataforma.
+- **Códigos HTTP:** `200 OK` | `400 Bad Request` | `401 Unauthorized` | `403 Forbidden` | `404 Not Found` | `500 Internal Server Error`.
 
 ---
 
@@ -246,8 +286,8 @@ Cria uma nova reserva rápida de assento individual ou posição em bancada por 
 ```json
 {
   "espacoId": 1,
-  "nomeUsuario": "Arthur Silva",
-  "emailUsuario": "arthur@unifacvest.edu.br",
+  "nomeUsuario": "Estudante Demo 01",
+  "emailUsuario": "estudante01@spotstudy.local",
   "identificadorAssento": "Bancada A - Assento 04",
   "duracaoHoras": 3
 }
@@ -297,7 +337,7 @@ Registra um novo relato colaborativo avulso sobre o nível de barulho e percepç
 - **Request Body (`application/json`):**
 ```json
 {
-  "autor": "Mariana Costa",
+  "autor": "Estudante Colaborador 01",
   "nivelBarulhoReportado": "MODERADO",
   "percepcaoLotacao": "LOTADO",
   "tomadasDisponiveis": false,
@@ -308,19 +348,69 @@ Registra um novo relato colaborativo avulso sobre o nível de barulho e percepç
 
 ---
 
+### 5.4. Recurso: Autenticação e Gestão de Usuários (`/api/auth`) — *[Parte 2]*
+
+#### `POST /api/auth/login`
+Autentica um usuário (`USUARIO` ou `ADMIN`) com e-mail e senha, retornando token Bearer assinado (`HMAC-SHA256`) e perfil público (sem `senhaHash`).
+- **Request Body (`application/json`):**
+```json
+{
+  "email": "admin@spotstudy.local",
+  "senha": "Admin@123"
+}
+```
+- **Resposta de Sucesso (`200 OK`):**
+```json
+{
+  "mensagem": "Login realizado com sucesso!",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "usuario": {
+    "id": 1,
+    "nome": "Administrador Principal",
+    "email": "admin@spotstudy.local",
+    "papel": "ADMIN"
+  }
+}
+```
+- **Códigos HTTP:** `200 OK` | `400 Bad Request` | `401 Unauthorized` | `500 Internal Server Error`.
+
+#### `POST /api/auth/registro`
+Registra uma nova conta de estudante/profissional com papel estrito `"USUARIO"`, retornando a sessão autenticada imediatamente.
+- **Request Body (`application/json`):**
+```json
+{
+  "nome": "Estudante Novo 01",
+  "email": "estudante.novo@spotstudy.local",
+  "senha": "Aluno@123"
+}
+```
+- **Códigos HTTP:** `201 Created` | `400 Bad Request` (e-mail inválido ou senha `< 6` caracteres) | `409 Conflict` (e-mail já cadastrado) | `500 Internal Server Error`.
+
+#### `GET /api/auth/me`
+Valida o token `Authorization: Bearer <token>` atual e retorna o perfil autenticado.
+- **Códigos HTTP:** `200 OK` | `401 Unauthorized` | `500 Internal Server Error`.
+
+#### `GET /api/auth/usuarios` *(Exclusivo `ADMIN`)*
+Lista os usuários cadastrados na plataforma (omitindo `senhaHash`), com contagem de reservas realizadas.
+- **Códigos HTTP:** `200 OK` | `401 Unauthorized` | `403 Forbidden` | `500 Internal Server Error`.
+
+---
+
 ## 6. Arquitetura do Frontend e Experiência de Usuário (UX)
 
 O Frontend será servido estaticamente pelo Express (`public/`) ou executado de forma integrada, utilizando **HTML5 Semântico**, **Tailwind CSS** e **JavaScript Modular (ES6+)** consumindo a API via `Fetch API`.
 
 ### Componentes Visuais Principais
-1. **Header & Resumo em Tempo Real:** Exibe contadores rápidos (Total de Espaços Parceiros, Vagas Livres Agora, Espaços Silenciosos).
-2. **Barra de Filtros Inteligentes:**
-   - Toggles interativos para `⚡ Com Tomadas`, `📶 Wi-Fi Rápido`, `🤫 Nível de Silêncio`, `☕ Sem Consumo Mínimo` e categoria do espaço.
-3. **Grid de Cards de Espaços (Painel Semáforo):**
-   - Cada card exibe no topo o badge dinâmico do semáforo (`🟢 Vagas sobrando`, `🟡 Lotando`, `🔴 Lotado`), barra de progresso de ocupação (`%`), vagas livres (`14 de 20 livres`), nível de barulho atual e últimos relatos.
-   - Botões de ação direta no card: **"Garantir meu lugar"** (abre modal de Reserva Rápida) e **"Reportar Status (Crowdsourcing)"**.
-4. **Painel "Minhas Reservas Ativas" (Check-in / Check-out Rápido):**
-   - Permite visualizar reservas em andamento e acionar os botões de **Check-in** e **Check-out + Avaliação Rápida** com um clique, atualizando o semáforo do espaço imediatamente na tela.
-5. **Tratamento de Estados Assíncronos:**
-   - **Loading State:** Skeletons/spinners durante chamadas `fetch()` e bloqueio temporário de botões de submit (`disabled`) para evitar cliques duplicados.
-   - **Feedback Visual (Toast/Alert):** Notificações claras de sucesso (`200`/`201`) e mensagens de erro tratadas quando a API retorna `400`/`404`/`500` ou quando há falha de conexão.
+1. **Header, Sessão Autenticada & Resumo em Tempo Real:** Exibe contadores rápidos, estado de conexão da API, chave **Auto-Sync (`30s`)** e controle de sessão (**Entrar / Criar Conta**, badge `🛡️ ADMIN` ou `🎓 ESTUDANTE` e botão **Sair**).
+2. **Banner "🎯 Recomendação Waze Agora" & Barra de Filtros Inteligentes:**
+   - Card dinâmico sugerindo a melhor opção disponível no momento conforme os filtros ativos.
+   - Toggles interativos para `⚡ Com Tomadas`, `📶 Wi-Fi Rápido`, `🤫 Nível de Silêncio`, `☕ Sem Consumo Mínimo`, `⭐ Meus Favoritos` e seletor `Ordenar por` (*Menor Lotação*, *Mais Vagas*, *Nome*).
+3. **Grid de Cards de Espaços (Painel Semáforo + Controles Admin):**
+   - Cada card exibe o badge dinâmico do semáforo (`🟢`, `🟡`, `🔴`), botão de favoritar (`⭐`), barra de ocupação (`%`), vagas livres, nível de barulho atual e últimos relatos.
+   - Para usuários `ADMIN`, exibe ações rápidas de **Editar** e **Excluir** espaço diretamente na interface.
+4. **Modal de Reserva com Mapa / Seletor Visual de Assentos:**
+   - Exibe grade interativa com as posições do espaço: assentos **Livres** (clicáveis em verde) e assentos **Ocupados** (bloqueados em vermelho), além de autopreencher nome/e-mail do usuário logado.
+5. **Painel "Minhas Reservas Ativas" com Cronômetro de Tempo Restante:**
+   - Exibe o tempo restante até `dataHoraFimPrevista` (com reconciliação automática de reservas expiradas) e botões de **Check-in**, **Check-out + Avaliação Rápida** e **Cancelar**.
+6. **Tratamento de Estados Assíncronos e Segurança Anti-XSS:**
+   - **Loading State & Proteção XSS:** Skeletons/spinners durante chamadas `fetch()`, bloqueio de botões (`definirBotaoCarregando`) e sanitização obrigatória via `escaparHtml()`.

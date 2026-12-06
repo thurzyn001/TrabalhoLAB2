@@ -1,7 +1,7 @@
 # 📍 Waze de Espaços de Estudo e Coworking (MVP Nº 20)
 
 > **Trabalho Acadêmico — Laboratório de Programação**  
-> **Curso:** Ciência da Computação — **UNIFACVEST**  
+> **Curso:** Ciência da Computação  
 > **Metodologia:** Spec-Driven Development (SDD) & Engenharia de Software Assistida por IA com Code Review Humano
 
 ---
@@ -28,6 +28,10 @@ Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou 
    - Fluxo ágil de **"Garantir meu lugar"**, **Check-in** ao chegar e **Check-out** ao sair (liberando a vaga instantaneamente no semáforo).
 4. **🤝 Atualização Colaborativa (Crowdsourcing):**
    - Ao realizar check-out ou enviar um relato avulso, o estudante avalia o nível de barulho real e a percepção de lotação naquele instante, mantendo o painel vivo sem depender de sensores físicos caros.
+5. **🔐 Autenticação com Login/Senha e Controle de Acesso (`USUARIO` & `ADMIN`) — *[Parte 2]*:**
+   - Hashing criptográfico nativo (`crypto.scrypt` + `timingSafeEqual`), sessão via token `HMAC-SHA256`, contas pré-populadas no Seed e gestão administrativa exclusiva (`POST`, `PATCH`, `DELETE /api/espacos`).
+6. **⏱️ Expiração Automática, Mapa Visual de Assentos e Recomendação Waze — *[Parte 2]*:**
+   - Reconciliação automática de reservas vencidas, seletor visual interativo de posições livres/ocupadas no modal de reserva, card *"Recomendação Waze Agora"*, ordenação inteligente, favoritos (`⭐`) e *Auto-Sync* (`30s`).
 
 ---
 
@@ -117,24 +121,38 @@ POSTGRES_PASSWORD=postgres
 POSTGRES_DB=waze_espacos_db
 DB_PORT=5432
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/waze_espacos_db?schema=public"
+AUTH_SECRET="spotstudy_waze_dev_secret_2026"
+AUTH_EXPIRACAO_HORAS=24
 ```
 
-### 3. Subir o Banco de Dados PostgreSQL via Docker Compose
+### 3. Subir o Banco de Dados PostgreSQL via Docker Compose (ou PostgreSQL 16 local)
 ```bash
 docker compose up -d
 ```
 
 ### 4. Executar as Migrações do Prisma e Popular o Banco (Seed)
 ```bash
-npx prisma migrate dev --name init
-npx prisma db seed
+npm run db:setup
 ```
 
-### 5. Iniciar o Servidor em Modo de Desenvolvimento (Nodemon)
+### 5. Iniciar o Servidor em Modo de Desenvolvimento (Nodemon) e Validar Testes
 ```bash
+npm test
 npm run dev
 ```
 Acesse a aplicação no navegador em: **`http://localhost:3000`**
+
+---
+
+## 🔑 Contas Pré-Populadas no Seed (`prisma/seed.js`)
+
+| Papel | Identificação | E-mail | Senha |
+| :--- | :--- | :--- | :--- |
+| 🛡️ **`ADMIN`** | Administrador Principal | `admin@spotstudy.local` | `Admin@123` |
+| 🛡️ **`ADMIN`** | Gestor de Espaços | `gestor@spotstudy.local` | `Admin@123` |
+| 🎓 **`USUARIO`** | Estudante Demo 01 | `estudante01@spotstudy.local` | `Aluno@123` |
+| 🎓 **`USUARIO`** | Estudante Demo 02 | `estudante02@spotstudy.local` | `Aluno@123` |
+| 🎓 **`USUARIO`** | Profissional Remoto 01 | `remoto01@spotstudy.local` | `Aluno@123` |
 
 ---
 
@@ -143,19 +161,25 @@ Acesse a aplicação no navegador em: **`http://localhost:3000`**
 | Método | Rota | Descrição | Status HTTP Esperados |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | Verifica status da API e conexão com o banco | `200`, `500` |
-| `GET` | `/api/espacos` | Lista espaços com Semáforo em Tempo Real e filtros | `200`, `500` |
+| `POST` | `/api/auth/login` | Autentica usuário (`USUARIO` ou `ADMIN`) e gera token | `200`, `400`, `401`, `500` |
+| `POST` | `/api/auth/registro` | Registra nova conta de estudante (`papel: USUARIO`) | `201`, `400`, `409`, `500` |
+| `GET` | `/api/auth/me` | Retorna o perfil autenticado pelo token Bearer | `200`, `401`, `500` |
+| `GET` | `/api/auth/usuarios` | Lista usuários cadastrados (exclusivo `ADMIN`) | `200`, `401`, `403`, `500` |
+| `GET` | `/api/espacos` | Lista espaços com Semáforo, filtros e ordenação | `200`, `400`, `500` |
 | `GET` | `/api/espacos/:id` | Detalhes de um espaço, assentos ocupados e relatos | `200`, `400`, `404`, `500` |
-| `POST` | `/api/espacos` | Cadastra um novo espaço de estudo/coworking | `201`, `400`, `500` |
-| `GET` | `/api/reservas` | Lista reservas (filtrável por status/espaço) | `200`, `500` |
+| `POST` | `/api/espacos` | Cadastra novo espaço parceiro (exclusivo `ADMIN`) | `201`, `400`, `401`, `403`, `500` |
+| `PATCH` | `/api/espacos/:id` | Atualiza dados/capacidade de um espaço (`ADMIN`) | `200`, `400`, `401`, `403`, `404`, `500` |
+| `DELETE` | `/api/espacos/:id` | Remove espaço parceiro da plataforma (`ADMIN`) | `200`, `400`, `401`, `403`, `404`, `500` |
+| `GET` | `/api/reservas` | Lista reservas com tempo restante e filtro `apenasMinhas` | `200`, `400`, `401`, `500` |
 | `POST` | `/api/reservas` | Cria reserva rápida de assento (bloco de 2 a 4h) | `201`, `400`, `404`, `500` |
-| `PATCH` | `/api/reservas/:id/checkin` | Realiza Check-in na bancada/assento reservado | `200`, `400`, `404`, `500` |
-| `PATCH` | `/api/reservas/:id/checkout` | Realiza Check-out (libera vaga + avaliação opcional) | `200`, `400`, `404`, `500` |
-| `PATCH` | `/api/reservas/:id/cancelar` | Cancela uma reserva ativa e libera o assento | `200`, `400`, `404`, `500` |
+| `PATCH` | `/api/reservas/:id/checkin` | Realiza Check-in na bancada/assento reservado | `200`, `400`, `401`, `403`, `404`, `500` |
+| `PATCH` | `/api/reservas/:id/checkout` | Realiza Check-out (libera vaga + avaliação opcional) | `200`, `400`, `401`, `403`, `404`, `500` |
+| `PATCH` | `/api/reservas/:id/cancelar` | Cancela uma reserva ativa e libera o assento | `200`, `400`, `401`, `403`, `404`, `500` |
 | `GET` | `/api/espacos/:id/avaliacoes` | Lista relatos colaborativos recentes do espaço | `200`, `404`, `500` |
 | `POST` | `/api/espacos/:id/avaliacoes` | Envia relato crowdsourcing (barulho e lotação) | `201`, `400`, `404`, `500` |
 
 ---
 
 ## 👥 Autores e Engenharia de Software
-Desenvolvido para a disciplina de **Laboratório de Programação** — Ciência da Computação (**UNIFACVEST**).  
+Desenvolvido para a disciplina de **Laboratório de Programação** — Ciência da Computação.  
 Licenciado sob a [MIT License](./LICENSE).

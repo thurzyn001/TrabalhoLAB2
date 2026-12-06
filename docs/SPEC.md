@@ -1,9 +1,9 @@
 # Especificação Funcional e Regras de Negócio (`SPEC.md`)
 
 **Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking  
-**Disciplina:** Laboratório de Programação — Ciência da Computação (UNIFACVEST)  
+**Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Metodologia:** Spec-Driven Development (SDD) com Human-in-the-Loop  
-**Status da Especificação:** Fase 0 (Documentação e Contratos)
+**Status da Especificação:** Parte 2 — Evolução Funcional, Autenticação RBAC e Experiência Inteligente
 
 ---
 
@@ -17,7 +17,7 @@ O **"Waze" de Espaços de Estudo e Coworking** é uma plataforma web colaborativ
 
 ## 2. Personas e Atores do Sistema
 
-1. **Estudante Universitário (ex: Aluno UNIFACVEST):**
+1. **Estudante Universitário:**
    - **Necessidade:** Encontrar rapidamente um lugar silencioso, com tomada disponível, Wi-Fi estável e sem exigência de consumo mínimo para estudar entre aulas ou preparar trabalhos.
 2. **Profissional Remoto / Freelancer:**
    - **Necessidade:** Localizar cafeterias parceiras ou coworkings com Wi-Fi rápido e ruído moderado para reuniões ou foco, garantindo um assento por um bloco de 2 a 4 horas.
@@ -57,6 +57,8 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 - `nivelSilencio` (`SILENCIOSO` | `MODERADO` | `MOVIMENTADO`): Filtra pelo perfil acústico do ambiente.
 - `consumoMinimo` (`true` / `false`): Permite ao estudante filtrar especificamente locais gratuitos (`consumoMinimo = false`) ou locais comerciais que exigem consumação (`consumoMinimo = true`).
 - `tipo` (`BIBLIOTECA` | `CAFETERIA` | `COWORKING`): Filtro opcional por categoria de estabelecimento.
+- `corSemaforo` (`VERDE` | `AMARELO` | `VERMELHO`): Filtra diretamente pelo status atual do semáforo em tempo real (valores inválidos devem ser rejeitados com `400 Bad Request`).
+- `ordenarPor` (`PADRAO` | `MENOR_LOTACAO` | `MAIS_VAGAS` | `NOME`): Ordena a listagem priorizando locais com menor taxa de ocupação, maior número absoluto de assentos livres ou ordem alfabética (valores inválidos devem retornar `400 Bad Request`).
 
 ---
 
@@ -83,6 +85,51 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
    - `tomadasDisponiveis`: `true` ou `false` (se ainda há tomadas livres no momento).
    - `comentario` (opcional, máx. 280 caracteres): Observação rápida (ex: *"Ar-condicionado forte, tragam casaco"* ou *"Grupo fazendo reunião na mesa 2"*).
 3. **Impacto Imediato:** Assim que um relato ou check-out é registrado, a listagem principal e os indicadores do espaço refletem os novos dados imediatamente.
+
+---
+
+### RN05 — Autenticação por Login/Senha e Controle de Acesso Baseado em Papel (`USUARIO` e `ADMIN`) — *[Parte 2]*
+1. **Perfis de Acesso (`PapelUsuario`):**
+   - `USUARIO` (Estudante / Profissional): Pode criar conta própria, autenticar-se, realizar reservas rápidas vinculadas à sua conta, enviar relatos colaborativos com identidade preenchida automaticamente e gerenciar suas próprias reservas.
+   - `ADMIN` (Administrador / Gestor Parceiro): Possui todas as permissões de `USUARIO` e detém exclusividade sobre a **gestão administrativa de espaços** (criar, editar e excluir espaços parceiros), visualização de todas as reservas da plataforma e consulta da lista de usuários cadastrados.
+2. **Segurança de Senhas e Sessão:**
+   - Senhas nunca são armazenadas ou trafegadas em texto puro após o recebimento: utiliza-se derivação criptográfica com *salt* aleatório (`crypto.scrypt` nativo do Node.js + comparação em tempo constante `timingSafeEqual`).
+   - A autenticação bem-sucedida emite um **Token Bearer assinado (`HMAC-SHA256`)** com expiração configurável via `.env`.
+   - O auto-cadastro (`POST /api/auth/registro`) cria exclusivamente contas com papel `USUARIO`, bloqueando qualquer tentativa de escalonamento de privilégio via payload.
+3. **Autenticação Obrigatória e Proteção de Propriedade nas Reservas:**
+   - A criação e as mutações de reservas (`POST /api/reservas`, `PATCH /api/reservas/:id/checkin`, `checkout` e `cancelar`) exigem sessão autenticada válida (`401 Unauthorized` para usuários deslogados).
+   - Quando uma reserva estiver vinculada a um `usuarioId`, outro usuário com papel `USUARIO` não pode alterá-la (`403 Forbidden`), cabendo essa ação apenas ao titular ou a um `ADMIN`.
+4. **Seed Obrigatório de Contas:**
+   - O script `prisma/seed.js` (e o motor de contingência em memória) deve provisionar contas prontas de demonstração tanto de `ADMIN` quanto de `USUARIO`.
+
+---
+
+### RN06 — Expiração Automática de Reservas Vencidas e Indicador de Tempo Restante — *[Parte 2]*
+1. **Liberação Automática de Vagas Expiradas:**
+   - Toda reserva possui `dataHoraFimPrevista` calculada a partir do bloco escolhido (`2`, `3` ou `4` horas).
+   - Antes do cálculo de ocupação dos espaços e da listagem/criação de reservas, o sistema reconcilia automaticamente reservas cujo `dataHoraFimPrevista <= agora`:
+     - Reservas `EM_ANDAMENTO` vencidas são automaticamente encerradas como `CONCLUIDA` (`dataHoraCheckOut = dataHoraFimPrevista`), liberando o assento imediatamente.
+     - Reservas `ATIVA` vencidas sem check-in são automaticamente marcadas como `CANCELADA`, evitando bloqueio indevido de bancadas (*no-show*).
+2. **Transparência de Tempo Restante:**
+   - As reservas ativas exibem o tempo restante até `dataHoraFimPrevista` na interface, destacando visualmente quando restarem menos de `30 minutos`.
+
+---
+
+### RN07 — Gestão Completa de Espaços (`CRUD`) e Seletor Visual de Assentos — *[Parte 2]*
+1. **Edição e Exclusão de Espaços (`ADMIN`):**
+   - Administradores podem atualizar dados cadastrais, infraestrutura e `capacidadeTotal` de um espaço (`PATCH /api/espacos/:id`) ou removê-lo (`DELETE /api/espacos/:id`).
+   - **Regra de Integridade na Redução de Capacidade:** Não é permitido reduzir `capacidadeTotal` para um valor menor que a quantidade de reservas ativas (`ATIVA` ou `EM_ANDAMENTO`) naquele instante (`400 Bad Request`).
+2. **Mapa / Seletor Visual de Assentos no Modal de Reserva:**
+   - Ao abrir o modal de Reserva Rápida de um espaço, a interface gera e exibe um mapa visual de assentos compatível com a `capacidadeTotal` do local, marcando em vermelho bloqueado os assentos já ocupados (`reservasAtivas`) e em verde selecionável as posições livres, preenchendo o `identificadorAssento` com um clique.
+
+---
+
+### RN08 — Recomendação Inteligente ("Melhor Destino Agora"), Favoritos e Live Sync — *[Parte 2]*
+1. **Recomendação Automática Estilo Waze:**
+   - Com base nos espaços filtrados na tela, o painel destaca automaticamente a melhor opção disponível no momento (priorizando `assentosDisponiveis > 0`, menor `taxaOcupacao`, presença de tomadas e Wi-Fi rápido).
+2. **Espaços Favoritos e Sincronização Automática (*Live Sync*):**
+   - O usuário pode marcar/desmarcar espaços favoritos (`⭐`, persistidos localmente no navegador) e filtrar rapidamente por *"Apenas Favoritos"*.
+   - A interface oferece um seletor de **Auto-Sync em Tempo Real** (atualização periódica automática a cada `30s`) para manter o semáforo vivo sem recarregar a página.
 
 ---
 
@@ -126,6 +173,27 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
   3. O frontend envia `POST /api/espacos/:id/avaliacoes`.
   4. O painel do espaço é atualizado instantaneamente com o novo relato e o semáforo recalculado.
 
+### UC06 — Autenticar-se ou Criar Conta na Plataforma (`USUARIO` / `ADMIN`) — *[Parte 2]*
+- **Ator:** Estudante / Profissional ou Administrador.
+- **Fluxo Principal:**
+  1. O usuário clica em **"Entrar / Cadastrar"** na barra de navegação superior.
+  2. No modal de autenticação, insere `email` e `senha` (`POST /api/auth/login`) ou cria uma nova conta de estudante (`POST /api/auth/registro`).
+  3. O backend valida as credenciais via hash `scrypt`, retorna o token assinado e os dados públicos do perfil (`id`, `nome`, `email`, `papel`).
+  4. A interface salva a sessão, exibe o badge do usuário/papel no topo, habilita controles administrativos caso `papel === 'ADMIN'` e passa a preencher automaticamente a identidade do usuário em novas reservas e relatos.
+
+### UC07 — Administrar Espaços Parceiros (Criar, Editar e Excluir) — *[Parte 2]*
+- **Ator:** Administrador (`ADMIN`).
+- **Fluxo Principal:**
+  1. Autenticado com perfil `ADMIN`, o gestor aciona **"Novo Espaço"**, **"Editar Espaço"** ou **"Excluir Espaço"**.
+  2. O frontend envia a requisição autenticada (`Authorization: Bearer <token>`) para `POST /api/espacos`, `PATCH /api/espacos/:id` ou `DELETE /api/espacos/:id`.
+  3. O backend valida o papel `ADMIN`, aplica as regras de integridade (como impedir redução de `capacidadeTotal` abaixo das reservas ativas) e atualiza o catálogo em tempo real.
+
+### UC08 — Selecionar Assento Visualmente, Ordenar e Favoritar Espaços — *[Parte 2]*
+- **Ator:** Estudante / Profissional.
+- **Fluxo Principal:**
+  1. O usuário aplica ordenação (*Menor Lotação*, *Mais Vagas* ou *Nome*), consulta o banner **"Recomendação Waze Agora"** ou filtra por **"Meus Favoritos"**.
+  2. Ao abrir o modal **"Garantir meu lugar"**, visualiza o mapa de assentos do espaço com posições livres clicáveis e posições ocupadas bloqueadas, escolhendo sua bancada com um clique.
+
 ---
 
 ## 5. Critérios de Aceitação (Given / When / Then)
@@ -156,12 +224,33 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 - **Quando** a requisição `fetch()` estiver em andamento ou falhar por erro de validação/rede,
 - **Então** a interface deve exibir claramente indicadores de carregamento (`loading` / botões desabilitados durante o envio) e mensagens de feedback visual (sucesso ou erro amigável) sem quebrar a página.
 
+### CA06 — Autenticação Segura e Bloqueio RBAC (`401` / `403`) — *[Parte 2]*
+- **Dado** um endpoint administrativo de espaços (`POST`, `PATCH` ou `DELETE /api/espacos`),
+  - **Quando** requisitado sem token válido, **Então** a API deve retornar `401 Unauthorized`.
+  - **Quando** requisitado com token de perfil `USUARIO` comum, **Então** a API deve retornar `403 Forbidden`.
+  - **Quando** requisitado com token de perfil `ADMIN`, **Então** a operação deve ser autorizada (`200` ou `201`).
+
+### CA07 — Expiração Automática de Reservas Vencidas — *[Parte 2]*
+- **Dado** uma reserva `ATIVA` ou `EM_ANDAMENTO` cuja `dataHoraFimPrevista` já esteja no passado,
+- **Quando** o painel de espaços ou reservas for consultado (ou uma nova reserva for solicitada naquele assento),
+- **Então** o sistema deve encerrar automaticamente a reserva vencida (`CONCLUIDA` se havia check-in, ou `CANCELADA` se não houve check-in), liberando o assento imediatamente.
+
+### CA08 — Integridade na Edição e Exclusão de Espaços (`CRUD`) — *[Parte 2]*
+- **Dado** um espaço com `3` reservas ativas no momento,
+- **Quando** um `ADMIN` tentar editar `capacidadeTotal` para `2` (`PATCH /api/espacos/:id`),
+- **Então** a API deve rejeitar com `400 Bad Request` informando que a nova capacidade é inferior ao total de assentos atualmente ocupados.
+
+### CA09 — Validação Estrita de Filtros e Ordenação — *[Parte 2]*
+- **Dado** que o cliente envie `?corSemaforo=AZUL` ou `?ordenarPor=ALEATORIO` em `GET /api/espacos`,
+- **Então** a API deve rejeitar a consulta com `400 Bad Request` e mensagem clara listando os valores permitidos.
+
 ---
 
 ## 6. Requisitos Não-Funcionais (RNF)
 
 - **RNF01 — Runtime Backend:** Node.js versão LTS (entre `22.x` e `24.x`) com Express e `nodemon` para hot-reload em desenvolvimento.
 - **RNF02 — Persistência e Containerização:** Banco de dados PostgreSQL (`15` ou `16`) executando em container Docker orquestrado via `docker-compose.yml`, com volume nomeado para persistência e credenciais isoladas em arquivo `.env`.
-- **RNF03 — ORM e Integridade Referencial:** Prisma ORM gerenciando o schema e as migrações, garantindo chaves estrangeiras (`1:N`) entre `Espaco -> Reserva` e `Espaco -> AvaliacaoCrowdsourcing`.
-- **RNF04 — Arquitetura e Tratamento de Erros:** Separação estrita em camadas (`routes`, `controllers`, `services`), com blocos `try/catch` em todos os controllers e códigos HTTP semânticos (`200`, `201`, `400`, `404`, `409`, `500`).
+- **RNF03 — ORM e Integridade Referencial:** Prisma ORM gerenciando o schema e as migrações, garantindo chaves estrangeiras (`1:N`) entre `Espaco -> Reserva`, `Espaco -> AvaliacaoCrowdsourcing` e vínculo opcional `Usuario -> Reserva / AvaliacaoCrowdsourcing`.
+- **RNF04 — Arquitetura e Tratamento de Erros:** Separação estrita em camadas (`routes`, `controllers`, `services`, `middlewares`), com blocos `try/catch` em todos os controllers e códigos HTTP semânticos (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`).
 - **RNF05 — Usabilidade e Responsividade:** Interface web responsiva (Mobile-First e Desktop) consumindo a API via `Fetch API` nativa.
+- **RNF06 — Segurança Criptográfica Nativa:** Hashing de senhas com `crypto.scrypt` + *salt* aleatório de 16 bytes, comparação `timingSafeEqual` e tokens assinados via `HMAC-SHA256` utilizando segredo em `.env` (`AUTH_SECRET`), sem expor `senhaHash` em nenhum endpoint JSON.

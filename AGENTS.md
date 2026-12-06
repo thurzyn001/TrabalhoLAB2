@@ -1,7 +1,7 @@
 # 📜 Diretrizes e Regras para Agentes de IA (`AGENTS.md`)
 
 **Projeto:** MVP Nº 20 — "Waze" de Espaços de Estudo e Coworking (*SpotStudy Waze*)  
-**Disciplina:** Laboratório de Programação — Ciência da Computação (**UNIFACVEST**)  
+**Disciplina:** Laboratório de Programação — Ciência da Computação  
 **Etapa Atual:** Parte 2 — Evolução, Refinamento e Novas Funcionalidades  
 **Metodologia:** Spec-Driven Development (SDD) + Human-in-the-Loop + Rigorous Code Review  
 
@@ -128,12 +128,19 @@ Salvo alteração explícita aprovada pela dupla em `docs/SPEC.md`, toda evoluç
 
 ---
 
-## 7. Segurança, Banco de Dados e Versionamento
+## 7. Segurança, Privacidade, Banco de Dados e Versionamento
 
 1. **Proteção de Credenciais:**
    - **Jamais** adicione senhas, tokens ou strings de conexão reais diretamente no código-fonte ou no Git.
    - O arquivo `.env` deve permanecer listado no `.gitignore`. Sempre que criar uma nova variável de ambiente, adicione seu modelo seguro em `.env.example`.
-2. **Infraestrutura Docker & PostgreSQL:**
+2. **Proibição Estrita de Nomes Reais de Pessoas, Lugares e Instituições (Anonimização Total):**
+   - É **terminantemente proibido** utilizar nomes reais de pessoas (desenvolvedores, alunos, professores, clientes ou caminhos locais como `C:\Users\<nome>\...`), bem como nomes reais de cidades, ruas, praças, empresas, hubs ou instituições de ensino em qualquer arquivo do repositório (código, `seed.js`, fallback em memória, testes, placeholders HTML ou documentação Markdown).
+   - Utilize **exclusivamente identificadores genéricos e fictícios**:
+     - **Pessoas / Contas:** `Administrador Principal`, `Gestor de Espaços`, `Estudante Demo 01`, `Profissional Remoto 01`, `Estudante Anônimo`.
+     - **E-mails:** domínios reservados/fictícios como `@spotstudy.local` ou `@exemplo.local`.
+     - **Locais e Endereços:** `Biblioteca Central Acadêmica`, `Café & Código Estação`, `Hub Criativo Coworking`, `Av. das Universidades, 100 - Setor Acadêmico`, `Rua dos Ipês, 210 - Setor Central`.
+     - **Links em Markdown:** usar caminhos relativos ao repositório (`./src/...`, `./docs/...`), nunca caminhos absolutos contendo nomes de usuário do sistema operacional.
+3. **Infraestrutura Docker & PostgreSQL:**
    - Manter `docker-compose.yml` funcional com imagem `postgres:16-alpine`, variáveis interpoladas do `.env`, `healthcheck` (`pg_isready`) e volume nomeado `pgdata_waze_estudo`.
 
 ---
