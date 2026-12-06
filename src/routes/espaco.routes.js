@@ -1,15 +1,24 @@
 const express = require('express');
 const espacoController = require('../controllers/espaco.controller');
+const {
+  autenticarOpcional,
+  exigirAutenticacao,
+  exigirAdmin,
+} = require('../middlewares/auth.middleware');
 
 const router = express.Router();
 
-// Rotas principais de Espaços de Estudo e Coworking (/api/espacos)
+// Consulta pública de Espaços de Estudo e Coworking (/api/espacos)
 router.get('/', espacoController.listarEspacos);
 router.get('/:id', espacoController.buscarEspacoPorId);
-router.post('/', espacoController.criarEspaco);
+
+// Gestão administrativa de Espaços (Exclusivo ADMIN - RN05 / RN07)
+router.post('/', exigirAutenticacao, exigirAdmin, espacoController.criarEspaco);
+router.patch('/:id', exigirAutenticacao, exigirAdmin, espacoController.atualizarEspaco);
+router.delete('/:id', exigirAutenticacao, exigirAdmin, espacoController.excluirEspaco);
 
 // Sub-recurso: Relatos Colaborativos / Crowdsourcing (/api/espacos/:id/avaliacoes)
 router.get('/:id/avaliacoes', espacoController.listarAvaliacoesPorEspaco);
-router.post('/:id/avaliacoes', espacoController.criarAvaliacaoCrowdsourcing);
+router.post('/:id/avaliacoes', autenticarOpcional, espacoController.criarAvaliacaoCrowdsourcing);
 
 module.exports = router;

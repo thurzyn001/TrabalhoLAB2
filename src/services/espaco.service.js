@@ -3,6 +3,8 @@ const prisma = require('../lib/prisma');
 const TIPOS_ESPACO_VALIDOS = ['BIBLIOTECA', 'CAFETERIA', 'COWORKING'];
 const NIVEIS_SILENCIO_VALIDOS = ['SILENCIOSO', 'MODERADO', 'MOVIMENTADO'];
 const PERCEPCOES_LOTACAO_VALIDAS = ['VAZIO', 'MODERADO', 'LOTADO'];
+const CORES_SEMAFORO_VALIDAS = ['VERDE', 'AMARELO', 'VERMELHO'];
+const ORDENACOES_VALIDAS = ['PADRAO', 'MENOR_LOTACAO', 'MAIS_VAGAS', 'NOME'];
 
 const PESO_PERCEPCAO_LOTACAO = {
   VAZIO: 20,
@@ -20,6 +22,42 @@ function criarErroDominio(mensagem, statusCode = 400) {
   const erro = new Error(mensagem);
   erro.statusCode = statusCode;
   return erro;
+}
+
+/**
+ * Reconcilia automaticamente reservas cujo bloco de horário já expirou (RN06 / CA07):
+ * - Reservas EM_ANDAMENTO vencidas passam para CONCLUIDA (liberando o assento).
+ * - Reservas ATIVA vencidas sem check-in passam para CANCELADA (no-show).
+ */
+async function reconciliarReservasExpiradas() {
+  const agora = new Date();
+
+  const [concluidas, canceladas] = await prisma.$transaction([
+    prisma.reserva.updateMany({
+      where: {
+        status: 'EM_ANDAMENTO',
+        dataHoraFimPrevista: { lte: agora },
+      },
+      data: {
+        status: 'CONCLUIDA',
+        dataHoraCheckOut: agora,
+      },
+    }),
+    prisma.reserva.updateMany({
+      where: {
+        status: 'ATIVA',
+        dataHoraFimPrevista: { lte: agora },
+      },
+      data: {
+        status: 'CANCELADA',
+      },
+    }),
+  ]);
+
+  return {
+    concluidasAutomaticamente: concluidas?.count || 0,
+    canceladasPorExpiracao: canceladas?.count || 0,
+  };
 }
 
 /**
@@ -183,7 +221,8 @@ function parseFiltroBooleano(valor, nomeCampo) {
 }
 
 /**
- * Lista todos os espaços aplicando os filtros inteligentes (RN02) e calculando o Semáforo (RN01).
+ * Lista todos os espaços aplicando os filtros inteligentes (RN02), ordenação (RN08)
+ * e calculando o Semáforo em Tempo Real (RN01) após expirar reservas vencidas (RN06).
  */
 async function listarEspacos(filtros = {}) {
   const where = {};
@@ -224,6 +263,28 @@ async function listarEspacos(filtros = {}) {
     }
   }
 
+  let corAlvo = null;
+  if (filtros.corSemaforo !== undefined && filtros.corSemaforo !== '') {
+    corAlvo = String(filtros.corSemaforo).toUpperCase().trim();
+    if (!CORES_SEMAFORO_VALIDAS.includes(corAlvo)) {
+      throw criarErroDominio(
+        `Cor do semáforo inválida. Valores permitidos: ${CORES_SEMAFORO_VALIDAS.join(', ')}.`,
+        400
+      );
+    }
+  }
+
+  let ordenacaoAlvo = 'PADRAO';
+  if (filtros.ordenarPor !== undefined && filtros.ordenarPor !== '') {
+    ordenacaoAlvo = String(filtros.ordenarPor).toUpperCase().trim();
+    if (!ORDENACOES_VALIDAS.includes(ordenacaoAlvo)) {
+      throw criarErroDominio(
+        `Critério de ordenação inválido. Valores permitidos: ${ORDENACOES_VALIDAS.join(', ')}.`,
+        400
+      );
+    }
+  }
+
   if (filtros.busca && String(filtros.busca).trim() !== '') {
     const termo = String(filtros.busca).trim();
     where.OR = [
@@ -232,6 +293,8 @@ async function listarEspacos(filtros = {}) {
       { descricao: { contains: termo, mode: 'insensitive' } },
     ];
   }
+
+  await reconciliarReservasExpiradas();
 
   const espacos = await prisma.espaco.findMany({
     where,
@@ -262,10 +325,28 @@ async function listarEspacos(filtros = {}) {
     );
   }
 
-  // Filtro opcional por cor do semáforo (VERDE, AMARELO, VERMELHO)
-  if (filtros.corSemaforo) {
-    const corAlvo = String(filtros.corSemaforo).toUpperCase().trim();
+  // Filtro por cor do semáforo (VERDE, AMARELO, VERMELHO)
+  if (corAlvo) {
     resultado = resultado.filter((esp) => esp.statusTempoReal.semaforo.cor === corAlvo);
+  }
+
+  // Ordenação inteligente (RN08)
+  if (ordenacaoAlvo === 'MENOR_LOTACAO') {
+    resultado.sort((a, b) => {
+      if (a.statusTempoReal.taxaOcupacao !== b.statusTempoReal.taxaOcupacao) {
+        return a.statusTempoReal.taxaOcupacao - b.statusTempoReal.taxaOcupacao;
+      }
+      return b.statusTempoReal.assentosDisponiveis - a.statusTempoReal.assentosDisponiveis;
+    });
+  } else if (ordenacaoAlvo === 'MAIS_VAGAS') {
+    resultado.sort((a, b) => {
+      if (b.statusTempoReal.assentosDisponiveis !== a.statusTempoReal.assentosDisponiveis) {
+        return b.statusTempoReal.assentosDisponiveis - a.statusTempoReal.assentosDisponiveis;
+      }
+      return a.statusTempoReal.taxaOcupacao - b.statusTempoReal.taxaOcupacao;
+    });
+  } else if (ordenacaoAlvo === 'NOME') {
+    resultado.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }
 
   return resultado;
@@ -279,6 +360,8 @@ async function buscarEspacoPorId(id) {
   if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
     throw criarErroDominio('ID do espaço inválido. Informe um número inteiro positivo.', 400);
   }
+
+  await reconciliarReservasExpiradas();
 
   const espaco = await prisma.espaco.findUnique({
     where: { id: idNumerico },
@@ -304,7 +387,7 @@ async function buscarEspacoPorId(id) {
 }
 
 /**
- * Cadastra um novo espaço parceiro na plataforma.
+ * Cadastra um novo espaço parceiro na plataforma (exclusivo ADMIN).
  */
 async function criarEspaco(dados = {}) {
   const {
@@ -384,6 +467,179 @@ async function criarEspaco(dados = {}) {
 }
 
 /**
+ * Atualiza parcialmente os dados de um espaço existente (RN07 / CA08 - exclusivo ADMIN).
+ */
+async function atualizarEspaco(id, dados = {}) {
+  const idNumerico = Number(id);
+  if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
+    throw criarErroDominio('ID do espaço inválido.', 400);
+  }
+
+  await reconciliarReservasExpiradas();
+
+  const espacoAtual = await prisma.espaco.findUnique({
+    where: { id: idNumerico },
+    include: {
+      reservas: {
+        where: {
+          status: { in: ['ATIVA', 'EM_ANDAMENTO'] },
+        },
+      },
+    },
+  });
+
+  if (!espacoAtual) {
+    throw criarErroDominio(`Espaço com ID ${idNumerico} não encontrado.`, 404);
+  }
+
+  const dataAtualizacao = {};
+
+  if (dados.nome !== undefined) {
+    if (!dados.nome || String(dados.nome).trim().length < 3) {
+      throw criarErroDominio('O nome do espaço deve ter no mínimo 3 caracteres.', 400);
+    }
+    dataAtualizacao.nome = String(dados.nome).trim();
+  }
+
+  if (dados.endereco !== undefined) {
+    if (!dados.endereco || String(dados.endereco).trim().length < 5) {
+      throw criarErroDominio('O endereço do espaço deve ter no mínimo 5 caracteres.', 400);
+    }
+    dataAtualizacao.endereco = String(dados.endereco).trim();
+  }
+
+  if (dados.descricao !== undefined) {
+    dataAtualizacao.descricao =
+      dados.descricao && String(dados.descricao).trim() !== ''
+        ? String(dados.descricao).trim()
+        : null;
+  }
+
+  if (dados.tipo !== undefined) {
+    const tipoUpper = String(dados.tipo).toUpperCase().trim();
+    if (!TIPOS_ESPACO_VALIDOS.includes(tipoUpper)) {
+      throw criarErroDominio(
+        `Tipo de espaço inválido. Valores aceitos: ${TIPOS_ESPACO_VALIDOS.join(', ')}.`,
+        400
+      );
+    }
+    dataAtualizacao.tipo = tipoUpper;
+  }
+
+  if (dados.nivelSilencioPadrao !== undefined) {
+    const silencioUpper = String(dados.nivelSilencioPadrao).toUpperCase().trim();
+    if (!NIVEIS_SILENCIO_VALIDOS.includes(silencioUpper)) {
+      throw criarErroDominio(
+        `Nível de silêncio padrão inválido. Valores aceitos: ${NIVEIS_SILENCIO_VALIDOS.join(', ')}.`,
+        400
+      );
+    }
+    dataAtualizacao.nivelSilencioPadrao = silencioUpper;
+  }
+
+  if (dados.capacidadeTotal !== undefined) {
+    const capacidadeInt = Number(dados.capacidadeTotal);
+    if (!Number.isInteger(capacidadeInt) || capacidadeInt <= 0) {
+      throw criarErroDominio('A capacidadeTotal deve ser um número inteiro maior que zero.', 400);
+    }
+
+    const ocupadosAgora = (espacoAtual.reservas || []).length;
+    if (capacidadeInt < ocupadosAgora) {
+      throw criarErroDominio(
+        `Não é possível reduzir a capacidadeTotal para ${capacidadeInt}: há ${ocupadosAgora} assento(s) ocupado(s) por reservas ativas neste momento.`,
+        400
+      );
+    }
+
+    dataAtualizacao.capacidadeTotal = capacidadeInt;
+  }
+
+  if (dados.horarioFuncionamento !== undefined) {
+    if (!dados.horarioFuncionamento || String(dados.horarioFuncionamento).trim() === '') {
+      throw criarErroDominio('O horário de funcionamento não pode ficar vazio.', 400);
+    }
+    dataAtualizacao.horarioFuncionamento = String(dados.horarioFuncionamento).trim();
+  }
+
+  if (dados.temTomadas !== undefined) {
+    dataAtualizacao.temTomadas = Boolean(dados.temTomadas);
+  }
+
+  if (dados.wifiRapido !== undefined) {
+    dataAtualizacao.wifiRapido = Boolean(dados.wifiRapido);
+  }
+
+  if (dados.consumoMinimo !== undefined) {
+    dataAtualizacao.consumoMinimo = Boolean(dados.consumoMinimo);
+    if (!dataAtualizacao.consumoMinimo) {
+      dataAtualizacao.valorConsumoMinimo = null;
+    }
+  }
+
+  if (dados.valorConsumoMinimo !== undefined) {
+    const exigeConsumo =
+      dataAtualizacao.consumoMinimo !== undefined
+        ? dataAtualizacao.consumoMinimo
+        : espacoAtual.consumoMinimo;
+
+    dataAtualizacao.valorConsumoMinimo =
+      exigeConsumo && dados.valorConsumoMinimo !== null && dados.valorConsumoMinimo !== ''
+        ? Number(dados.valorConsumoMinimo)
+        : null;
+  }
+
+  if (Object.keys(dataAtualizacao).length === 0) {
+    throw criarErroDominio('Informe ao menos um campo válido para atualizar o espaço.', 400);
+  }
+
+  const atualizado = await prisma.espaco.update({
+    where: { id: idNumerico },
+    data: dataAtualizacao,
+    include: {
+      reservas: {
+        where: {
+          status: { in: ['ATIVA', 'EM_ANDAMENTO'] },
+        },
+        orderBy: { criadoEm: 'desc' },
+      },
+      avaliacoes: {
+        orderBy: { criadoEm: 'desc' },
+        take: 15,
+      },
+    },
+  });
+
+  return formatarEspacoParaResposta(atualizado, true);
+}
+
+/**
+ * Remove um espaço parceiro e seus vínculos em cascata (RN07 - exclusivo ADMIN).
+ */
+async function excluirEspaco(id) {
+  const idNumerico = Number(id);
+  if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
+    throw criarErroDominio('ID do espaço inválido.', 400);
+  }
+
+  const espaco = await prisma.espaco.findUnique({
+    where: { id: idNumerico },
+  });
+
+  if (!espaco) {
+    throw criarErroDominio(`Espaço com ID ${idNumerico} não encontrado.`, 404);
+  }
+
+  await prisma.espaco.delete({
+    where: { id: idNumerico },
+  });
+
+  return {
+    mensagem: `Espaço '${espaco.nome}' removido com sucesso.`,
+    espacoRemovidoId: idNumerico,
+  };
+}
+
+/**
  * Lista os relatos colaborativos (crowdsourcing) de um espaço específico.
  */
 async function listarAvaliacoesPorEspaco(espacoId) {
@@ -412,7 +668,7 @@ async function listarAvaliacoesPorEspaco(espacoId) {
  * Registra um novo relato colaborativo (Crowdsourcing - RN04) para um espaço
  * e retorna o relato criado acompanhado do status atualizado em tempo real.
  */
-async function criarAvaliacaoCrowdsourcing(espacoId, dados = {}) {
+async function criarAvaliacaoCrowdsourcing(espacoId, dados = {}, usuarioAutenticado = null) {
   const idNumerico = Number(espacoId);
   if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
     throw criarErroDominio('ID do espaço inválido.', 400);
@@ -454,10 +710,16 @@ async function criarAvaliacaoCrowdsourcing(espacoId, dados = {}) {
     throw criarErroDominio('O comentário deve ter no máximo 280 caracteres.', 400);
   }
 
+  const autorResolvido =
+    autor && String(autor).trim() !== ''
+      ? String(autor).trim()
+      : usuarioAutenticado?.nome || 'Estudante Anônimo';
+
   const novaAvaliacao = await prisma.avaliacaoCrowdsourcing.create({
     data: {
       espacoId: idNumerico,
-      autor: autor && String(autor).trim() !== '' ? String(autor).trim() : 'Estudante Anônimo',
+      usuarioId: usuarioAutenticado?.id ? Number(usuarioAutenticado.id) : null,
+      autor: autorResolvido,
       nivelBarulhoReportado: barulhoUpper,
       percepcaoLotacao: lotacaoUpper,
       tomadasDisponiveis: Boolean(tomadasDisponiveis),
@@ -475,14 +737,19 @@ async function criarAvaliacaoCrowdsourcing(espacoId, dados = {}) {
 
 module.exports = {
   criarErroDominio,
+  reconciliarReservasExpiradas,
   classificarSemaforo,
   calcularStatusTempoReal,
   formatarEspacoParaResposta,
   listarEspacos,
   buscarEspacoPorId,
   criarEspaco,
+  atualizarEspaco,
+  excluirEspaco,
   listarAvaliacoesPorEspaco,
   criarAvaliacaoCrowdsourcing,
   NIVEIS_SILENCIO_VALIDOS,
   PERCEPCOES_LOTACAO_VALIDAS,
+  CORES_SEMAFORO_VALIDAS,
+  ORDENACOES_VALIDAS,
 };

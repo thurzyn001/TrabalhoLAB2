@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const prisma = require('./lib/prisma');
+const authRoutes = require('./routes/auth.routes');
 const espacoRoutes = require('./routes/espaco.routes');
 const reservaRoutes = require('./routes/reserva.routes');
 
@@ -38,7 +39,8 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Registro das Rotas da API (Espaços, Crowdsourcing e Reservas Rápidas)
+// Registro das Rotas da API (Autenticação, Espaços, Crowdsourcing e Reservas Rápidas)
+app.use('/api/auth', authRoutes);
 app.use('/api/espacos', espacoRoutes);
 app.use('/api/reservas', reservaRoutes);
 

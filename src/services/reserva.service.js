@@ -1,6 +1,7 @@
 const prisma = require('../lib/prisma');
 const {
   criarErroDominio,
+  reconciliarReservasExpiradas,
   buscarEspacoPorId,
   NIVEIS_SILENCIO_VALIDOS,
   PERCEPCOES_LOTACAO_VALIDAS,
@@ -10,9 +11,56 @@ const STATUS_RESERVA_VALIDOS = ['ATIVA', 'EM_ANDAMENTO', 'CONCLUIDA', 'CANCELADA
 const DURACOES_PERMITIDAS_HORAS = [2, 3, 4];
 
 /**
- * Lista reservas com suporte a filtros por espacoId, status e emailUsuario.
+ * Calcula o tempo restante em minutos para reservas ativas (RN06).
  */
-async function listarReservas(filtros = {}) {
+function enriquecerReservaComTempoRestante(reserva) {
+  if (!reserva) return null;
+  const ativaOuEmAndamento =
+    reserva.status === 'ATIVA' || reserva.status === 'EM_ANDAMENTO';
+
+  let tempoRestanteMinutos = 0;
+  if (ativaOuEmAndamento && reserva.dataHoraFimPrevista) {
+    const diffMs = new Date(reserva.dataHoraFimPrevista).getTime() - Date.now();
+    tempoRestanteMinutos = Math.max(0, Math.ceil(diffMs / 60000));
+  }
+
+  return {
+    ...reserva,
+    tempoRestanteMinutos,
+  };
+}
+
+/**
+ * Garante que apenas usuários autenticados realizem check-in, check-out ou cancelamento,
+ * e que reservas vinculadas a um titular só possam ser alteradas por ele ou por um ADMIN (RN05.3).
+ */
+function validarPermissaoMutacaoReserva(reserva, usuarioAutenticado) {
+  if (!usuarioAutenticado) {
+    throw criarErroDominio(
+      'Autenticação obrigatória. Faça login para realizar check-in, check-out ou cancelar reservas.',
+      401
+    );
+  }
+
+  if (
+    reserva.usuarioId !== null &&
+    reserva.usuarioId !== undefined &&
+    usuarioAutenticado.papel !== 'ADMIN' &&
+    Number(usuarioAutenticado.id) !== Number(reserva.usuarioId)
+  ) {
+    throw criarErroDominio(
+      'Acesso negado: você só pode realizar check-in, check-out ou cancelamento nas suas próprias reservas.',
+      403
+    );
+  }
+}
+
+/**
+ * Lista reservas com suporte a filtros por espacoId, status, emailUsuario e apenasMinhas.
+ */
+async function listarReservas(filtros = {}, usuarioAutenticado = null) {
+  await reconciliarReservasExpiradas();
+
   const where = {};
 
   if (filtros.espacoId !== undefined && filtros.espacoId !== '') {
@@ -44,7 +92,17 @@ async function listarReservas(filtros = {}) {
     };
   }
 
-  return prisma.reserva.findMany({
+  if (String(filtros.apenasMinhas || '').toLowerCase() === 'true') {
+    if (!usuarioAutenticado) {
+      throw criarErroDominio(
+        'Faça login para filtrar exclusivamente as suas reservas.',
+        401
+      );
+    }
+    where.usuarioId = Number(usuarioAutenticado.id);
+  }
+
+  const reservas = await prisma.reserva.findMany({
     where,
     include: {
       espaco: {
@@ -60,15 +118,27 @@ async function listarReservas(filtros = {}) {
     orderBy: { criadoEm: 'desc' },
     take: 50,
   });
+
+  return reservas.map(enriquecerReservaComTempoRestante);
 }
 
 /**
- * Cria uma nova Reserva Rápida de Assento/Bancada (RN03):
+ * Cria uma nova Reserva Rápida de Assento/Bancada (RN03 & RN05):
  * - Bloco estrito de 2, 3 ou 4 horas;
+ * - Expiração automática prévia de reservas vencidas (RN06);
  * - Bloqueia overbooking se o espaço estiver 100% ocupado;
  * - Bloqueia colisão no mesmo identificadorAssento no mesmo espaço.
  */
-async function criarReserva(dados = {}) {
+async function criarReserva(dados = {}, usuarioAutenticado = null) {
+  if (!usuarioAutenticado) {
+    throw criarErroDominio(
+      'Autenticação obrigatória. Faça login para reservar um assento.',
+      401
+    );
+  }
+
+  await reconciliarReservasExpiradas();
+
   const {
     espacoId,
     nomeUsuario,
@@ -82,11 +152,21 @@ async function criarReserva(dados = {}) {
     throw criarErroDominio('O campo espacoId é obrigatório e deve ser um inteiro positivo.', 400);
   }
 
-  if (!nomeUsuario || String(nomeUsuario).trim().length < 2) {
+  const nomeResolvido =
+    nomeUsuario && String(nomeUsuario).trim() !== ''
+      ? String(nomeUsuario).trim()
+      : usuarioAutenticado?.nome || '';
+
+  const emailResolvido =
+    emailUsuario && String(emailUsuario).trim() !== ''
+      ? String(emailUsuario).trim()
+      : usuarioAutenticado?.email || '';
+
+  if (!nomeResolvido || nomeResolvido.length < 2) {
     throw criarErroDominio('O nome do estudante/profissional é obrigatório.', 400);
   }
 
-  if (!emailUsuario || String(emailUsuario).trim().length < 3) {
+  if (!emailResolvido || emailResolvido.length < 3) {
     throw criarErroDominio('O e-mail ou matrícula do usuário é obrigatório.', 400);
   }
 
@@ -149,8 +229,9 @@ async function criarReserva(dados = {}) {
   const novaReserva = await prisma.reserva.create({
     data: {
       espacoId: espacoIdNum,
-      nomeUsuario: String(nomeUsuario).trim(),
-      emailUsuario: String(emailUsuario).trim(),
+      usuarioId: usuarioAutenticado?.id ? Number(usuarioAutenticado.id) : null,
+      nomeUsuario: nomeResolvido,
+      emailUsuario: emailResolvido,
       identificadorAssento: String(identificadorAssento).trim(),
       duracaoHoras: duracaoInt,
       status: 'ATIVA',
@@ -172,7 +253,7 @@ async function criarReserva(dados = {}) {
 
   return {
     mensagem: 'Reserva de assento garantida com sucesso!',
-    reserva: novaReserva,
+    reserva: enriquecerReservaComTempoRestante(novaReserva),
     espacoAtualizado,
   };
 }
@@ -180,11 +261,13 @@ async function criarReserva(dados = {}) {
 /**
  * Realiza o Check-in do usuário no assento reservado (ATIVA -> EM_ANDAMENTO).
  */
-async function realizarCheckIn(reservaId) {
+async function realizarCheckIn(reservaId, usuarioAutenticado = null) {
   const idNum = Number(reservaId);
   if (!Number.isInteger(idNum) || idNum <= 0) {
     throw criarErroDominio('ID da reserva inválido.', 400);
   }
+
+  await reconciliarReservasExpiradas();
 
   const reserva = await prisma.reserva.findUnique({
     where: { id: idNum },
@@ -193,6 +276,8 @@ async function realizarCheckIn(reservaId) {
   if (!reserva) {
     throw criarErroDominio(`Reserva com ID ${idNum} não encontrada.`, 404);
   }
+
+  validarPermissaoMutacaoReserva(reserva, usuarioAutenticado);
 
   if (reserva.status !== 'ATIVA') {
     throw criarErroDominio(
@@ -218,7 +303,7 @@ async function realizarCheckIn(reservaId) {
 
   return {
     mensagem: 'Check-in realizado com sucesso! Bons estudos/trabalho.',
-    reserva: reservaAtualizada,
+    reserva: enriquecerReservaComTempoRestante(reservaAtualizada),
     espacoAtualizado,
   };
 }
@@ -228,7 +313,7 @@ async function realizarCheckIn(reservaId) {
  * liberando imediatamente o assento e salvando opcionalmente a avaliação
  * colaborativa (Crowdsourcing) em transação atômica.
  */
-async function realizarCheckOut(reservaId, corpoRequisicao = {}) {
+async function realizarCheckOut(reservaId, corpoRequisicao = {}, usuarioAutenticado = null) {
   const idNum = Number(reservaId);
   if (!Number.isInteger(idNum) || idNum <= 0) {
     throw criarErroDominio('ID da reserva inválido.', 400);
@@ -241,6 +326,8 @@ async function realizarCheckOut(reservaId, corpoRequisicao = {}) {
   if (!reserva) {
     throw criarErroDominio(`Reserva com ID ${idNum} não encontrada.`, 404);
   }
+
+  validarPermissaoMutacaoReserva(reserva, usuarioAutenticado);
 
   if (reserva.status !== 'ATIVA' && reserva.status !== 'EM_ANDAMENTO') {
     throw criarErroDominio(
@@ -282,6 +369,9 @@ async function realizarCheckOut(reservaId, corpoRequisicao = {}) {
 
     dadosAvaliacaoValidados = {
       espacoId: reserva.espacoId,
+      usuarioId: usuarioAutenticado?.id
+        ? Number(usuarioAutenticado.id)
+        : reserva.usuarioId ?? null,
       autor: reserva.nomeUsuario,
       nivelBarulhoReportado: barulhoUpper,
       percepcaoLotacao: lotacaoUpper,
@@ -340,7 +430,7 @@ async function realizarCheckOut(reservaId, corpoRequisicao = {}) {
     mensagem: avaliacaoCriada
       ? 'Check-out concluído e relato colaborativo registrado! A vaga foi liberada.'
       : 'Check-out concluído com sucesso! A vaga foi liberada.',
-    reserva: reservaConcluida,
+    reserva: enriquecerReservaComTempoRestante(reservaConcluida),
     avaliacaoCriada,
     espacoAtualizado,
   };
@@ -349,7 +439,7 @@ async function realizarCheckOut(reservaId, corpoRequisicao = {}) {
 /**
  * Cancela uma reserva ativa/em andamento, liberando imediatamente o assento.
  */
-async function cancelarReserva(reservaId) {
+async function cancelarReserva(reservaId, usuarioAutenticado = null) {
   const idNum = Number(reservaId);
   if (!Number.isInteger(idNum) || idNum <= 0) {
     throw criarErroDominio('ID da reserva inválido.', 400);
@@ -362,6 +452,8 @@ async function cancelarReserva(reservaId) {
   if (!reserva) {
     throw criarErroDominio(`Reserva com ID ${idNum} não encontrada.`, 404);
   }
+
+  validarPermissaoMutacaoReserva(reserva, usuarioAutenticado);
 
   if (reserva.status === 'CONCLUIDA' || reserva.status === 'CANCELADA') {
     throw criarErroDominio(
@@ -384,12 +476,13 @@ async function cancelarReserva(reservaId) {
 
   return {
     mensagem: 'Reserva cancelada com sucesso. O assento foi liberado.',
-    reserva: reservaCancelada,
+    reserva: enriquecerReservaComTempoRestante(reservaCancelada),
     espacoAtualizado,
   };
 }
 
 module.exports = {
+  enriquecerReservaComTempoRestante,
   listarReservas,
   criarReserva,
   realizarCheckIn,

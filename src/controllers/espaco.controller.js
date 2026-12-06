@@ -12,14 +12,17 @@ function tratarErroController(res, erro, contextoPadrao) {
 
   return res.status(statusCode).json({
     erro: true,
-    mensagem: statusCode === 500 ? `Erro interno ao ${contextoPadrao}.` : erro.mensagem || erro.message,
+    mensagem:
+      statusCode === 500
+        ? `Erro interno ao ${contextoPadrao}.`
+        : erro.mensagem || erro.message,
     detalhes: statusCode === 500 ? erro.message : undefined,
   });
 }
 
 /**
  * GET /api/espacos
- * Lista espaços de estudo/coworking com Semáforo em Tempo Real e filtros inteligentes.
+ * Lista espaços de estudo/coworking com Semáforo em Tempo Real, filtros e ordenação.
  */
 async function listarEspacos(req, res) {
   try {
@@ -31,6 +34,7 @@ async function listarEspacos(req, res) {
       tipo: req.query.tipo,
       busca: req.query.busca,
       corSemaforo: req.query.corSemaforo,
+      ordenarPor: req.query.ordenarPor,
     };
 
     const espacos = await espacoService.listarEspacos(filtros);
@@ -55,7 +59,7 @@ async function buscarEspacoPorId(req, res) {
 }
 
 /**
- * POST /api/espacos
+ * POST /api/espacos (Exclusivo ADMIN)
  * Cadastra um novo espaço parceiro na plataforma.
  */
 async function criarEspaco(req, res) {
@@ -64,6 +68,34 @@ async function criarEspaco(req, res) {
     return res.status(201).json(novoEspaco);
   } catch (erro) {
     return tratarErroController(res, erro, 'cadastrar novo espaço');
+  }
+}
+
+/**
+ * PATCH /api/espacos/:id (Exclusivo ADMIN)
+ * Atualiza dados cadastrais, infraestrutura ou capacidadeTotal de um espaço.
+ */
+async function atualizarEspaco(req, res) {
+  try {
+    const { id } = req.params;
+    const espacoAtualizado = await espacoService.atualizarEspaco(id, req.body);
+    return res.status(200).json(espacoAtualizado);
+  } catch (erro) {
+    return tratarErroController(res, erro, 'atualizar dados do espaço');
+  }
+}
+
+/**
+ * DELETE /api/espacos/:id (Exclusivo ADMIN)
+ * Remove um espaço parceiro da plataforma.
+ */
+async function excluirEspaco(req, res) {
+  try {
+    const { id } = req.params;
+    const resultado = await espacoService.excluirEspaco(id);
+    return res.status(200).json(resultado);
+  } catch (erro) {
+    return tratarErroController(res, erro, 'excluir espaço');
   }
 }
 
@@ -88,7 +120,11 @@ async function listarAvaliacoesPorEspaco(req, res) {
 async function criarAvaliacaoCrowdsourcing(req, res) {
   try {
     const { id } = req.params;
-    const resultado = await espacoService.criarAvaliacaoCrowdsourcing(id, req.body);
+    const resultado = await espacoService.criarAvaliacaoCrowdsourcing(
+      id,
+      req.body,
+      req.usuario || null
+    );
     return res.status(201).json(resultado);
   } catch (erro) {
     return tratarErroController(res, erro, 'registrar relato colaborativo (crowdsourcing)');
@@ -100,6 +136,8 @@ module.exports = {
   listarEspacos,
   buscarEspacoPorId,
   criarEspaco,
+  atualizarEspaco,
+  excluirEspaco,
   listarAvaliacoesPorEspaco,
   criarAvaliacaoCrowdsourcing,
 };

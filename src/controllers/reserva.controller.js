@@ -3,7 +3,7 @@ const { tratarErroController } = require('./espaco.controller');
 
 /**
  * GET /api/reservas
- * Lista reservas (filtrável por espacoId, status, emailUsuario).
+ * Lista reservas (filtrável por espacoId, status, emailUsuario, apenasMinhas).
  */
 async function listarReservas(req, res) {
   try {
@@ -11,9 +11,10 @@ async function listarReservas(req, res) {
       espacoId: req.query.espacoId,
       status: req.query.status,
       emailUsuario: req.query.emailUsuario,
+      apenasMinhas: req.query.apenasMinhas,
     };
 
-    const reservas = await reservaService.listarReservas(filtros);
+    const reservas = await reservaService.listarReservas(filtros, req.usuario || null);
     return res.status(200).json(reservas);
   } catch (erro) {
     return tratarErroController(res, erro, 'listar reservas');
@@ -26,7 +27,7 @@ async function listarReservas(req, res) {
  */
 async function criarReserva(req, res) {
   try {
-    const resultado = await reservaService.criarReserva(req.body);
+    const resultado = await reservaService.criarReserva(req.body, req.usuario || null);
     return res.status(201).json(resultado);
   } catch (erro) {
     return tratarErroController(res, erro, 'criar reserva rápida de assento');
@@ -40,7 +41,7 @@ async function criarReserva(req, res) {
 async function realizarCheckIn(req, res) {
   try {
     const { id } = req.params;
-    const resultado = await reservaService.realizarCheckIn(id);
+    const resultado = await reservaService.realizarCheckIn(id, req.usuario || null);
     return res.status(200).json(resultado);
   } catch (erro) {
     return tratarErroController(res, erro, 'realizar check-in na reserva');
@@ -54,7 +55,11 @@ async function realizarCheckIn(req, res) {
 async function realizarCheckOut(req, res) {
   try {
     const { id } = req.params;
-    const resultado = await reservaService.realizarCheckOut(id, req.body);
+    const resultado = await reservaService.realizarCheckOut(
+      id,
+      req.body,
+      req.usuario || null
+    );
     return res.status(200).json(resultado);
   } catch (erro) {
     return tratarErroController(res, erro, 'realizar check-out na reserva');
@@ -68,7 +73,7 @@ async function realizarCheckOut(req, res) {
 async function cancelarReserva(req, res) {
   try {
     const { id } = req.params;
-    const resultado = await reservaService.cancelarReserva(id);
+    const resultado = await reservaService.cancelarReserva(id, req.usuario || null);
     return res.status(200).json(resultado);
   } catch (erro) {
     return tratarErroController(res, erro, 'cancelar reserva');
