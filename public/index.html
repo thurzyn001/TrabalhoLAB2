@@ -205,7 +205,7 @@
           <label for="filtro-tipo" class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Espaço</label>
           <select
             id="filtro-tipo"
-            class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+            class="w-full pl-3 pr-7 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none truncate"
           >
             <option value="">Todos os tipos</option>
             <option value="BIBLIOTECA">📚 Biblioteca</option>
@@ -219,12 +219,12 @@
           <label for="filtro-silencio" class="block text-xs font-semibold text-slate-600 mb-1">Nível de Silêncio</label>
           <select
             id="filtro-silencio"
-            class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+            class="w-full pl-3 pr-7 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none truncate"
           >
-            <option value="">Qualquer ambiente acústico</option>
-            <option value="SILENCIOSO">🤫 Silencioso (Foco total)</option>
-            <option value="MODERADO">🔉 Moderado (Conversa baixa)</option>
-            <option value="MOVIMENTADO">🗣️ Movimentado (Trabalho em grupo)</option>
+            <option value="">Todos os níveis</option>
+            <option value="SILENCIOSO">🤫 Silencioso (Foco)</option>
+            <option value="MODERADO">🔉 Moderado (Leve)</option>
+            <option value="MOVIMENTADO">🗣️ Movimentado (Grupo)</option>
           </select>
         </div>
 
@@ -233,12 +233,12 @@
           <label for="filtro-semaforo" class="block text-xs font-semibold text-slate-600 mb-1">Status do Semáforo</label>
           <select
             id="filtro-semaforo"
-            class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+            class="w-full pl-3 pr-7 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none truncate"
           >
-            <option value="">Todos os status (🟢 🟡 🔴)</option>
-            <option value="VERDE">🟢 Vagas sobrando (&lt; 60%)</option>
-            <option value="AMARELO">🟡 Lotando (60% a 89%)</option>
-            <option value="VERMELHO">🔴 Lotado (&gt;= 90%)</option>
+            <option value="">Todos (🟢 🟡 🔴)</option>
+            <option value="VERDE">🟢 Vagas (&lt; 60%)</option>
+            <option value="AMARELO">🟡 Lotando (60%–89%)</option>
+            <option value="VERMELHO">🔴 Lotado (≥ 90%)</option>
           </select>
         </div>
 
@@ -247,12 +247,12 @@
           <label for="filtro-ordenar" class="block text-xs font-semibold text-slate-600 mb-1">Ordenar por</label>
           <select
             id="filtro-ordenar"
-            class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+            class="w-full pl-3 pr-7 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none truncate"
           >
             <option value="PADRAO">📋 Ordem Padrão</option>
             <option value="MENOR_LOTACAO">🟢 Menor Lotação (%)</option>
-            <option value="MAIS_VAGAS">💺 Mais Assentos Livres</option>
-            <option value="NOME">🔤 Ordem Alfabética (A–Z)</option>
+            <option value="MAIS_VAGAS">💺 Mais Vagas Livres</option>
+            <option value="NOME">🔤 Alfabética (A–Z)</option>
           </select>
         </div>
       </form>
@@ -366,10 +366,10 @@
             <span>👤 Apenas Minhas Reservas</span>
           </label>
 
-          <select id="filtro-status-reserva" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-slate-50 outline-none">
-            <option value="ATIVAS_AGORA">⚡ Ocupando Assento Agora (Ativas / Em Andamento)</option>
-            <option value="">📋 Todas as Reservas (Histórico Completo)</option>
-            <option value="CONCLUIDA">✅ Concluídas (Check-out / Expiradas)</option>
+          <select id="filtro-status-reserva" class="max-w-full pl-3 pr-7 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-slate-50 outline-none">
+            <option value="ATIVAS_AGORA">⚡ Ativas / Em Andamento</option>
+            <option value="">📋 Todas as Reservas</option>
+            <option value="CONCLUIDA">✅ Concluídas / Expiradas</option>
             <option value="CANCELADA">🚫 Canceladas</option>
           </select>
         </div>
