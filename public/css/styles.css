@@ -6,6 +6,18 @@
   --cor-verde: #10b981;
   --cor-amarelo: #f59e0b;
   --cor-vermelho: #ef4444;
+
+  /* ========================================================================
+     CONFIGURAÇÃO FÁCIL DO EFEITO FLUIDO / VISCOELÁSTICO NOS CARDS
+     Ajuste intensidade, tamanho do halo, cores ou suavidade aqui:
+     ======================================================================== */
+  --fluid-glow-size: 320px;
+  --fluid-glow-opacity: 0.13;
+  --fluid-border-opacity: 0.48;
+  --fluid-cor-1: rgba(16, 185, 129, 0.92);
+  --fluid-cor-2: rgba(20, 184, 166, 0.85);
+  --fluid-cor-3: rgba(99, 102, 241, 0.88);
+  --fluid-sombra-hover: 0 18px 36px -14px rgba(15, 23, 42, 0.16), 0 6px 16px -8px rgba(16, 185, 129, 0.14);
 }
 
 body {
@@ -41,14 +53,130 @@ body {
   animation: pulse-vermelho 1.8s infinite;
 }
 
-/* Transição suave nos cards de espaço */
-.card-espaco {
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+/* ==========================================================================
+   CARDS FLUIDOS / VISCOELÁSTICOS (HOVER ORGÂNICO COM CORES LÍQUIDAS)
+   ========================================================================== */
+
+.card-fluido,
+.card-fluido-painel {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition: box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease;
 }
 
-.card-espaco:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 16px 32px -10px rgba(15, 23, 42, 0.12);
+.card-fluido {
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+
+.card-fluido.is-fluid-hover {
+  box-shadow: var(--fluid-sombra-hover);
+}
+
+/* Camada 1: Reflexo líquido cromático suave que acompanha o cursor */
+.card-fluido::before,
+.card-fluido-painel::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  z-index: 2;
+  border-radius: inherit;
+  opacity: calc(var(--fluid-intensity, 0) * var(--fluid-glow-opacity));
+  background:
+    radial-gradient(
+      ellipse var(--fluid-glow-size) calc(var(--fluid-glow-size) * 0.78) at var(--mx, 50%) var(--my, 50%),
+      var(--fluid-cor-1) 0%,
+      var(--fluid-cor-2) 32%,
+      var(--fluid-cor-3) 56%,
+      transparent 76%
+    );
+  filter: blur(18px) saturate(1.18);
+  transition: opacity 0.25s ease;
+}
+
+/* Camada 2: Refração líquida cromática sutil apenas no contorno (borda de 1.5px) */
+.card-fluido::after,
+.card-fluido-painel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  opacity: calc(var(--fluid-intensity, 0) * var(--fluid-border-opacity));
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 50%),
+    var(--fluid-cor-1) 0%,
+    var(--fluid-cor-3) 48%,
+    transparent 78%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 0.25s ease;
+}
+
+/* Tonalidades líquidas opcionais harmonizadas ao contexto do card */
+[data-fluid-tint='emerald'] {
+  --fluid-cor-1: rgba(16, 185, 129, 0.95);
+  --fluid-cor-2: rgba(45, 212, 191, 0.85);
+  --fluid-cor-3: rgba(99, 102, 241, 0.65);
+}
+
+[data-fluid-tint='amber'] {
+  --fluid-cor-1: rgba(245, 158, 11, 0.95);
+  --fluid-cor-2: rgba(251, 191, 36, 0.8);
+  --fluid-cor-3: rgba(16, 185, 129, 0.55);
+}
+
+[data-fluid-tint='rose'] {
+  --fluid-cor-1: rgba(244, 63, 94, 0.92);
+  --fluid-cor-2: rgba(251, 113, 133, 0.8);
+  --fluid-cor-3: rgba(99, 102, 241, 0.6);
+}
+
+[data-fluid-tint='indigo'] {
+  --fluid-cor-1: rgba(99, 102, 241, 0.95);
+  --fluid-cor-2: rgba(56, 189, 248, 0.82);
+  --fluid-cor-3: rgba(16, 185, 129, 0.68);
+}
+
+/* Modo desativado via SpotFluid.desativar() ou prefers-reduced-motion */
+html.fluid-off .card-fluido::before,
+html.fluid-off .card-fluido::after,
+html.fluid-off .card-fluido-painel::before,
+html.fluid-off .card-fluido-painel::after {
+  opacity: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-fluido,
+  .card-fluido-painel,
+  .capa-espaco-img {
+    transition: none !important;
+    transform: none !important;
+  }
+  .card-fluido::before,
+  .card-fluido::after,
+  .card-fluido-painel::before,
+  .card-fluido-painel::after {
+    display: none !important;
+  }
+}
+
+/* Transição suave na capa ilustrada dos cards de espaço */
+.capa-espaco-img {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-espaco:hover .capa-espaco-img {
+  transform: scale(1.04);
 }
 
 /* Efeito Shimmer para Skeleton Loading */
@@ -266,8 +394,14 @@ html.dark .hover\:bg-emerald-50:hover {
   background-color: #334155 !important;
 }
 
+html.dark {
+  --fluid-glow-opacity: 0.18;
+  --fluid-border-opacity: 0.62;
+  --fluid-sombra-hover: 0 20px 40px -14px rgba(0, 0, 0, 0.62), 0 8px 20px -10px rgba(16, 185, 129, 0.22);
+}
+
 html.dark .card-espaco:hover {
-  box-shadow: 0 16px 32px -10px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--fluid-sombra-hover);
 }
 
 html.dark input:not([type='checkbox']):not([type='radio']),
