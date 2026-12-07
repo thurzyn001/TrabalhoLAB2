@@ -156,3 +156,16 @@ Todos os commits realizados pela dupla devem seguir estritamente o formato `<tip
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `TASK-32` | Expandir suíte `npm test` com cenários E2E da Parte 2 (`CA06` a `CA09`) e finalizar `DOCUMENTACAO_IA.md` | Comprovar 100% de aprovação (`22/22`) dos testes da Parte 1 + Parte 2 no PostgreSQL e no Fallback em Memória. | Dupla (Conjunto) | `test(parte2)` | ✅ Concluído |
+
+---
+
+### 🛡️ FASE 11 (Parte 2 — Hardening): Auditoria Técnica, Atomicidade ACID, Segurança, A11y e CI — *[CONCLUÍDA]*
+**Objetivo:** Implementar o plano de 10 melhorias identificadas na auditoria do repositório: transações ACID reais, índice único parcial contra *overbooking*, hardening HTTP/*rate limit*, mascaramento de e-mails, validações numéricas, reconexão automática do PostgreSQL, painel administrativo de usuários, A11y/dark mode, testes isolados e CI.
+
+| ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `TASK-33` | Implementar `$transaction` ACID real, reconexão automática no `prisma.js` e índice único parcial no PostgreSQL | Validar *rollback* real no PostgreSQL e no fallback em memória + transparência de `modoPersistencia` em `/api/health`. | Dev A | `fix(db)` | ✅ Concluído |
+| `TASK-34` | Adicionar headers defensivos, *rate limiting* em `/api/auth`, validação de `AUTH_SECRET` e limites de entrada | Testar `429 Too Many Requests`, `400` para `valorConsumoMinimo` inválido e omissão de `detalhes` em `NODE_ENV=production`. | Dev A | `feat(security)` | ✅ Concluído |
+| `TASK-35` | Reforçar RBAC em reservas sem titular (`403`) e mascarar e-mails de terceiros | Confirmar que apenas o titular e `ADMIN` veem e-mail completo e apenas `ADMIN` gerencia reservas sem `usuarioId`. | Dev B | `fix(privacy)` | ✅ Concluído |
+| `TASK-36` | Criar Painel Admin de Usuários, A11y (`Esc`/backdrop/ARIA), modal de confirmação, toggle de senha e contraste Dark Mode | Validar fechamento por teclado, remoção de `window.confirm()`, exibição de `GET /api/auth/usuarios` e contraste em badges. | Dev B | `feat(ui-a11y)` | ✅ Concluído |
+| `TASK-37` | Isolar limpeza de testes E2E, corrigir `db:setup`, adicionar `npm run check`, CI (`.github/workflows/ci.yml`) e sincronizar docs | Comprovar 100% de aprovação (`28/28`) da suíte ampliada no PostgreSQL e Fallback sem deixar dados residuais no banco. | Dupla (Conjunto) | `test(ci)` | ✅ Concluído |

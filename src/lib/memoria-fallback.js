@@ -381,7 +381,7 @@ function criarEstadoInicialSeed() {
 }
 
 function criarBancoEmMemoria() {
-  const store = criarEstadoInicialSeed();
+  let store = criarEstadoInicialSeed();
 
   function hidratarEspaco(espaco, include) {
     if (!espaco) return null;
@@ -445,15 +445,41 @@ function criarBancoEmMemoria() {
     return true;
   }
 
-  return {
+  let filaTransacao = Promise.resolve();
+
+  const apiMemoria = {
     async $queryRaw() {
       return [{ '?column?': 1 }];
     },
     async $disconnect() {
       return undefined;
     },
-    async $transaction(operacoes) {
-      return Promise.all(operacoes);
+    async $transaction(fnOuOperacoes) {
+      const executarIsolado = async () => {
+        const snapshot = structuredClone(store);
+        const txAninhado = {
+          ...apiMemoria,
+          async $transaction(fnInterna) {
+            if (typeof fnInterna === 'function') {
+              return fnInterna(txAninhado);
+            }
+            return Promise.all(fnInterna);
+          },
+        };
+        try {
+          if (typeof fnOuOperacoes === 'function') {
+            return await fnOuOperacoes(txAninhado);
+          }
+          return await Promise.all(fnOuOperacoes);
+        } catch (erro) {
+          store = snapshot;
+          throw erro;
+        }
+      };
+
+      const proxima = filaTransacao.then(executarIsolado, executarIsolado);
+      filaTransacao = proxima.catch(() => {});
+      return proxima;
     },
 
     usuario: {
@@ -514,6 +540,20 @@ function criarBancoEmMemoria() {
         };
         store.usuarios.push(novo);
         return { ...novo };
+      },
+
+      async delete({ where } = {}) {
+        const idNum = Number(where?.id);
+        const idx = store.usuarios.findIndex((u) => u.id === idNum);
+        if (idx === -1) throw new Error('Usuário não encontrado.');
+        const [removido] = store.usuarios.splice(idx, 1);
+        store.reservas = store.reservas.map((r) =>
+          r.usuarioId === idNum ? { ...r, usuarioId: null } : r
+        );
+        store.avaliacoes = store.avaliacoes.map((av) =>
+          av.usuarioId === idNum ? { ...av, usuarioId: null } : av
+        );
+        return { ...removido };
       },
 
       async deleteMany() {
@@ -654,6 +694,28 @@ function criarBancoEmMemoria() {
       },
 
       async create({ data, include } = {}) {
+        const statusNovo = data.status || 'ATIVA';
+        if (statusNovo === 'ATIVA' || statusNovo === 'EM_ANDAMENTO') {
+          const assentoNormalizado = String(data.identificadorAssento || '')
+            .trim()
+            .toLowerCase();
+          const conflito = store.reservas.some(
+            (r) =>
+              r.espacoId === data.espacoId &&
+              (r.status === 'ATIVA' || r.status === 'EM_ANDAMENTO') &&
+              String(r.identificadorAssento || '')
+                .trim()
+                .toLowerCase() === assentoNormalizado
+          );
+          if (conflito) {
+            const err = new Error(
+              'Unique constraint failed on the constraint: `idx_reservas_assento_ativo_unico`'
+            );
+            err.code = 'P2002';
+            throw err;
+          }
+        }
+
         const nova = {
           id: store.nextReservaId++,
           espacoId: data.espacoId,
@@ -662,7 +724,7 @@ function criarBancoEmMemoria() {
           emailUsuario: data.emailUsuario,
           identificadorAssento: data.identificadorAssento,
           duracaoHoras: data.duracaoHoras,
-          status: data.status || 'ATIVA',
+          status: statusNovo,
           dataHoraInicio: data.dataHoraInicio || new Date(),
           dataHoraFimPrevista: data.dataHoraFimPrevista,
           dataHoraCheckIn: data.dataHoraCheckIn || null,
@@ -693,6 +755,14 @@ function criarBancoEmMemoria() {
           return r;
         });
         return { count };
+      },
+
+      async delete({ where } = {}) {
+        const idNum = Number(where?.id);
+        const idx = store.reservas.findIndex((r) => r.id === idNum);
+        if (idx === -1) throw new Error('Reserva não encontrada.');
+        const [removida] = store.reservas.splice(idx, 1);
+        return { ...removida };
       },
 
       async deleteMany() {
@@ -729,6 +799,14 @@ function criarBancoEmMemoria() {
         return { ...nova };
       },
 
+      async delete({ where } = {}) {
+        const idNum = Number(where?.id);
+        const idx = store.avaliacoes.findIndex((av) => av.id === idNum);
+        if (idx === -1) throw new Error('Avaliação não encontrada.');
+        const [removida] = store.avaliacoes.splice(idx, 1);
+        return { ...removida };
+      },
+
       async deleteMany() {
         const count = store.avaliacoes.length;
         store.avaliacoes = [];
@@ -737,6 +815,8 @@ function criarBancoEmMemoria() {
       },
     },
   };
+
+  return apiMemoria;
 }
 
 module.exports = { criarBancoEmMemoria };

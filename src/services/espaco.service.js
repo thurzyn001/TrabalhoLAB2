@@ -25,16 +25,73 @@ function criarErroDominio(mensagem, statusCode = 400) {
 }
 
 /**
+ * Mascara e-mail para privacidade de terceiros (ex.: estudante01@spotstudy.local -> es***@spotstudy.local).
+ */
+function mascararEmail(email) {
+  if (!email || typeof email !== 'string') return '';
+  const partes = email.split('@');
+  if (partes.length !== 2) return '***';
+  const [local, dominio] = partes;
+  const prefixo = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${prefixo}***@${dominio}`;
+}
+
+/**
+ * Retorna a reserva com e-mail completo apenas para o titular ou ADMIN,
+ * mascarando o e-mail para visitantes e demais usuários (RN05.3 / CA11).
+ */
+function sanitizarReservaParaExibicao(reserva, usuarioAutenticado = null) {
+  if (!reserva) return null;
+  const ehAdmin = usuarioAutenticado?.papel === 'ADMIN';
+  const ehTitular =
+    usuarioAutenticado?.id !== undefined &&
+    reserva.usuarioId !== null &&
+    reserva.usuarioId !== undefined &&
+    Number(usuarioAutenticado.id) === Number(reserva.usuarioId);
+
+  if (ehAdmin || ehTitular) {
+    return { ...reserva };
+  }
+
+  return {
+    ...reserva,
+    emailUsuario: mascararEmail(reserva.emailUsuario),
+  };
+}
+
+/**
+ * Valida e normaliza valorConsumoMinimo (RN07 / CA12).
+ */
+function parseValorConsumoMinimo(consumoMinimo, valor) {
+  if (valor === null || valor === undefined || valor === '') {
+    return null;
+  }
+  const numero = Number(valor);
+  if (!Number.isFinite(numero) || numero < 0 || numero > 10000) {
+    throw criarErroDominio(
+      'O valorConsumoMinimo deve ser um número válido entre 0 e 10000.',
+      400
+    );
+  }
+  if (!Boolean(consumoMinimo)) {
+    return null;
+  }
+  return Math.round(numero * 100) / 100;
+}
+
+/**
  * Reconcilia automaticamente reservas cujo bloco de horário já expirou (RN06 / CA07):
  * - Reservas EM_ANDAMENTO vencidas passam para CONCLUIDA (liberando o assento).
  * - Reservas ATIVA vencidas sem check-in passam para CANCELADA (no-show).
  */
-async function reconciliarReservasExpiradas() {
+async function reconciliarReservasExpiradas(clienteTx = null, espacoId = null) {
   const agora = new Date();
+  const filtroEspaco = espacoId ? { espacoId: Number(espacoId) } : {};
 
-  const [concluidas, canceladas] = await prisma.$transaction([
-    prisma.reserva.updateMany({
+  const executar = async (tx) => {
+    const concluidas = await tx.reserva.updateMany({
       where: {
+        ...filtroEspaco,
         status: 'EM_ANDAMENTO',
         dataHoraFimPrevista: { lte: agora },
       },
@@ -42,22 +99,30 @@ async function reconciliarReservasExpiradas() {
         status: 'CONCLUIDA',
         dataHoraCheckOut: agora,
       },
-    }),
-    prisma.reserva.updateMany({
+    });
+
+    const canceladas = await tx.reserva.updateMany({
       where: {
+        ...filtroEspaco,
         status: 'ATIVA',
         dataHoraFimPrevista: { lte: agora },
       },
       data: {
         status: 'CANCELADA',
       },
-    }),
-  ]);
+    });
 
-  return {
-    concluidasAutomaticamente: concluidas?.count || 0,
-    canceladasPorExpiracao: canceladas?.count || 0,
+    return {
+      concluidasAutomaticamente: concluidas?.count || 0,
+      canceladasPorExpiracao: canceladas?.count || 0,
+    };
   };
+
+  if (clienteTx) {
+    return executar(clienteTx);
+  }
+
+  return prisma.$transaction(executar);
 }
 
 /**
@@ -173,7 +238,11 @@ function calcularStatusTempoReal(espaco) {
 /**
  * Formata o objeto de retorno do espaço conforme o contrato da API em arquitetura.md.
  */
-function formatarEspacoParaResposta(espaco, incluirDetalhes = false) {
+function formatarEspacoParaResposta(
+  espaco,
+  incluirDetalhes = false,
+  usuarioAutenticado = null
+) {
   const statusTempoReal = calcularStatusTempoReal(espaco);
 
   const base = {
@@ -195,9 +264,9 @@ function formatarEspacoParaResposta(espaco, incluirDetalhes = false) {
   };
 
   if (incluirDetalhes) {
-    base.reservasAtivas = (espaco.reservas || []).filter(
-      (r) => r.status === 'ATIVA' || r.status === 'EM_ANDAMENTO'
-    );
+    base.reservasAtivas = (espaco.reservas || [])
+      .filter((r) => r.status === 'ATIVA' || r.status === 'EM_ANDAMENTO')
+      .map((r) => sanitizarReservaParaExibicao(r, usuarioAutenticado));
     base.avaliacoesRecentes = espaco.avaliacoes || [];
   }
 
@@ -224,7 +293,7 @@ function parseFiltroBooleano(valor, nomeCampo) {
  * Lista todos os espaços aplicando os filtros inteligentes (RN02), ordenação (RN08)
  * e calculando o Semáforo em Tempo Real (RN01) após expirar reservas vencidas (RN06).
  */
-async function listarEspacos(filtros = {}) {
+async function listarEspacos(filtros = {}, usuarioAutenticado = null) {
   const where = {};
 
   const temTomadas = parseFiltroBooleano(filtros.temTomadas, 'temTomadas');
@@ -313,7 +382,9 @@ async function listarEspacos(filtros = {}) {
     orderBy: { id: 'asc' },
   });
 
-  let resultado = espacos.map((espaco) => formatarEspacoParaResposta(espaco, true));
+  let resultado = espacos.map((espaco) =>
+    formatarEspacoParaResposta(espaco, true, usuarioAutenticado)
+  );
 
   // Filtro pelo nível de silêncio considera tanto o padrão quanto o nível atual em tempo real
   if (filtros.nivelSilencio) {
@@ -355,7 +426,7 @@ async function listarEspacos(filtros = {}) {
 /**
  * Busca os detalhes completos de um espaço específico pelo ID.
  */
-async function buscarEspacoPorId(id) {
+async function buscarEspacoPorId(id, usuarioAutenticado = null) {
   const idNumerico = Number(id);
   if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
     throw criarErroDominio('ID do espaço inválido. Informe um número inteiro positivo.', 400);
@@ -383,7 +454,7 @@ async function buscarEspacoPorId(id) {
     throw criarErroDominio(`Espaço com ID ${idNumerico} não encontrado.`, 404);
   }
 
-  return formatarEspacoParaResposta(espaco, true);
+  return formatarEspacoParaResposta(espaco, true, usuarioAutenticado);
 }
 
 /**
@@ -404,12 +475,26 @@ async function criarEspaco(dados = {}) {
     horarioFuncionamento,
   } = dados;
 
-  if (!nome || String(nome).trim().length < 3) {
-    throw criarErroDominio('O nome do espaço é obrigatório (mínimo de 3 caracteres).', 400);
+  const nomeLimpo = String(nome || '').trim();
+  if (nomeLimpo.length < 3 || nomeLimpo.length > 120) {
+    throw criarErroDominio(
+      'O nome do espaço é obrigatório e deve ter entre 3 e 120 caracteres.',
+      400
+    );
   }
 
-  if (!endereco || String(endereco).trim().length < 5) {
-    throw criarErroDominio('O endereço do espaço é obrigatório.', 400);
+  const enderecoLimpo = String(endereco || '').trim();
+  if (enderecoLimpo.length < 5 || enderecoLimpo.length > 200) {
+    throw criarErroDominio(
+      'O endereço do espaço é obrigatório e deve ter entre 5 e 200 caracteres.',
+      400
+    );
+  }
+
+  const descricaoLimpa =
+    descricao && String(descricao).trim() !== '' ? String(descricao).trim() : null;
+  if (descricaoLimpa && descricaoLimpa.length > 500) {
+    throw criarErroDominio('A descrição do espaço deve ter no máximo 500 caracteres.', 400);
   }
 
   const tipoUpper = String(tipo || '').toUpperCase().trim();
@@ -429,33 +514,36 @@ async function criarEspaco(dados = {}) {
   }
 
   const capacidadeInt = Number(capacidadeTotal);
-  if (!Number.isInteger(capacidadeInt) || capacidadeInt <= 0) {
+  if (!Number.isInteger(capacidadeInt) || capacidadeInt < 1 || capacidadeInt > 500) {
     throw criarErroDominio(
-      'A capacidadeTotal deve ser um número inteiro maior que zero.',
+      'A capacidadeTotal deve ser um número inteiro entre 1 e 500.',
       400
     );
   }
 
-  if (!horarioFuncionamento || String(horarioFuncionamento).trim() === '') {
-    throw criarErroDominio('O horário de funcionamento é obrigatório.', 400);
+  const horarioLimpo = String(horarioFuncionamento || '').trim();
+  if (horarioLimpo === '' || horarioLimpo.length > 80) {
+    throw criarErroDominio(
+      'O horário de funcionamento é obrigatório (máximo de 80 caracteres).',
+      400
+    );
   }
+
+  const valorConsumoValidado = parseValorConsumoMinimo(consumoMinimo, valorConsumoMinimo);
 
   const novoEspaco = await prisma.espaco.create({
     data: {
-      nome: String(nome).trim(),
+      nome: nomeLimpo,
       tipo: tipoUpper,
-      endereco: String(endereco).trim(),
-      descricao: descricao ? String(descricao).trim() : null,
+      endereco: enderecoLimpo,
+      descricao: descricaoLimpa,
       capacidadeTotal: capacidadeInt,
       temTomadas: Boolean(temTomadas),
       wifiRapido: Boolean(wifiRapido),
       nivelSilencioPadrao: silencioUpper,
       consumoMinimo: Boolean(consumoMinimo),
-      valorConsumoMinimo:
-        Boolean(consumoMinimo) && valorConsumoMinimo !== null && valorConsumoMinimo !== ''
-          ? Number(valorConsumoMinimo)
-          : null,
-      horarioFuncionamento: String(horarioFuncionamento).trim(),
+      valorConsumoMinimo: valorConsumoValidado,
+      horarioFuncionamento: horarioLimpo,
     },
     include: {
       reservas: true,
@@ -495,24 +583,30 @@ async function atualizarEspaco(id, dados = {}) {
   const dataAtualizacao = {};
 
   if (dados.nome !== undefined) {
-    if (!dados.nome || String(dados.nome).trim().length < 3) {
-      throw criarErroDominio('O nome do espaço deve ter no mínimo 3 caracteres.', 400);
+    const nomeLimpo = String(dados.nome || '').trim();
+    if (nomeLimpo.length < 3 || nomeLimpo.length > 120) {
+      throw criarErroDominio('O nome do espaço deve ter entre 3 e 120 caracteres.', 400);
     }
-    dataAtualizacao.nome = String(dados.nome).trim();
+    dataAtualizacao.nome = nomeLimpo;
   }
 
   if (dados.endereco !== undefined) {
-    if (!dados.endereco || String(dados.endereco).trim().length < 5) {
-      throw criarErroDominio('O endereço do espaço deve ter no mínimo 5 caracteres.', 400);
+    const enderecoLimpo = String(dados.endereco || '').trim();
+    if (enderecoLimpo.length < 5 || enderecoLimpo.length > 200) {
+      throw criarErroDominio('O endereço do espaço deve ter entre 5 e 200 caracteres.', 400);
     }
-    dataAtualizacao.endereco = String(dados.endereco).trim();
+    dataAtualizacao.endereco = enderecoLimpo;
   }
 
   if (dados.descricao !== undefined) {
-    dataAtualizacao.descricao =
+    const descricaoLimpa =
       dados.descricao && String(dados.descricao).trim() !== ''
         ? String(dados.descricao).trim()
         : null;
+    if (descricaoLimpa && descricaoLimpa.length > 500) {
+      throw criarErroDominio('A descrição do espaço deve ter no máximo 500 caracteres.', 400);
+    }
+    dataAtualizacao.descricao = descricaoLimpa;
   }
 
   if (dados.tipo !== undefined) {
@@ -539,8 +633,8 @@ async function atualizarEspaco(id, dados = {}) {
 
   if (dados.capacidadeTotal !== undefined) {
     const capacidadeInt = Number(dados.capacidadeTotal);
-    if (!Number.isInteger(capacidadeInt) || capacidadeInt <= 0) {
-      throw criarErroDominio('A capacidadeTotal deve ser um número inteiro maior que zero.', 400);
+    if (!Number.isInteger(capacidadeInt) || capacidadeInt < 1 || capacidadeInt > 500) {
+      throw criarErroDominio('A capacidadeTotal deve ser um número inteiro entre 1 e 500.', 400);
     }
 
     const ocupadosAgora = (espacoAtual.reservas || []).length;
@@ -555,10 +649,14 @@ async function atualizarEspaco(id, dados = {}) {
   }
 
   if (dados.horarioFuncionamento !== undefined) {
-    if (!dados.horarioFuncionamento || String(dados.horarioFuncionamento).trim() === '') {
-      throw criarErroDominio('O horário de funcionamento não pode ficar vazio.', 400);
+    const horarioLimpo = String(dados.horarioFuncionamento || '').trim();
+    if (horarioLimpo === '' || horarioLimpo.length > 80) {
+      throw criarErroDominio(
+        'O horário de funcionamento não pode ficar vazio (máximo de 80 caracteres).',
+        400
+      );
     }
-    dataAtualizacao.horarioFuncionamento = String(dados.horarioFuncionamento).trim();
+    dataAtualizacao.horarioFuncionamento = horarioLimpo;
   }
 
   if (dados.temTomadas !== undefined) {
@@ -582,10 +680,10 @@ async function atualizarEspaco(id, dados = {}) {
         ? dataAtualizacao.consumoMinimo
         : espacoAtual.consumoMinimo;
 
-    dataAtualizacao.valorConsumoMinimo =
-      exigeConsumo && dados.valorConsumoMinimo !== null && dados.valorConsumoMinimo !== ''
-        ? Number(dados.valorConsumoMinimo)
-        : null;
+    dataAtualizacao.valorConsumoMinimo = parseValorConsumoMinimo(
+      exigeConsumo,
+      dados.valorConsumoMinimo
+    );
   }
 
   if (Object.keys(dataAtualizacao).length === 0) {
@@ -715,6 +813,10 @@ async function criarAvaliacaoCrowdsourcing(espacoId, dados = {}, usuarioAutentic
       ? String(autor).trim()
       : usuarioAutenticado?.nome || 'Estudante Anônimo';
 
+  if (autorResolvido.length > 120) {
+    throw criarErroDominio('O nome do autor deve ter no máximo 120 caracteres.', 400);
+  }
+
   const novaAvaliacao = await prisma.avaliacaoCrowdsourcing.create({
     data: {
       espacoId: idNumerico,
@@ -727,7 +829,7 @@ async function criarAvaliacaoCrowdsourcing(espacoId, dados = {}, usuarioAutentic
     },
   });
 
-  const espacoAtualizado = await buscarEspacoPorId(idNumerico);
+  const espacoAtualizado = await buscarEspacoPorId(idNumerico, usuarioAutenticado);
 
   return {
     avaliacao: novaAvaliacao,
@@ -737,6 +839,9 @@ async function criarAvaliacaoCrowdsourcing(espacoId, dados = {}, usuarioAutentic
 
 module.exports = {
   criarErroDominio,
+  mascararEmail,
+  sanitizarReservaParaExibicao,
+  parseValorConsumoMinimo,
   reconciliarReservasExpiradas,
   classificarSemaforo,
   calcularStatusTempoReal,

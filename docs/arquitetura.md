@@ -141,7 +141,7 @@ erDiagram
 - `Reserva.espacoId` referencia `Espaco.id` com política `onDelete: Cascade`.
 - `AvaliacaoCrowdsourcing.espacoId` referencia `Espaco.id` com política `onDelete: Cascade`.
 - `Reserva.usuarioId` e `AvaliacaoCrowdsourcing.usuarioId` referenciam `Usuario.id` com política `onDelete: SetNull` (preservando histórico e compatibilidade retroativa com testes sem autenticação).
-- Índices de busca no Prisma: `@@index([espacoId, status])` em `Reserva`, `@@index([espacoId, criadoEm])` em `AvaliacaoCrowdsourcing` e `@unique` em `Usuario.email`.
+- Índices de busca no Prisma: `@@index([espacoId, status])` em `Reserva`, `@@index([espacoId, criadoEm])` em `AvaliacaoCrowdsourcing`, `@unique` em `Usuario.email` e índice único parcial no PostgreSQL (`idx_reservas_assento_ativo_unico`) impedindo duplicidade concorrente de `(espacoId, LOWER(TRIM(identificadorAssento)))` enquanto `status IN ('ATIVA', 'EM_ANDAMENTO')`.
 - **Contas Pré-Populadas pelo `prisma/seed.js` (e Fallback em Memória):**
 
 | Nome | E-mail | Senha Inicial (Seed) | Papel |
@@ -170,8 +170,10 @@ erDiagram
 - `POSTGRES_DB=waze_espacos_db`
 - `DB_PORT=5432`
 - `DATABASE_URL="postgresql://postgres:postgres@localhost:5432/waze_espacos_db?schema=public"`
-- `AUTH_SECRET="spotstudy_waze_dev_secret_2026"` *(Parte 2 — Chave HMAC-SHA256 para assinatura de tokens)*
+- `AUTH_SECRET="spotstudy_waze_dev_secret_2026"` *(Parte 2 — Chave HMAC-SHA256 obrigatória com ≥ 32 caracteres em `NODE_ENV=production`)*
 - `AUTH_EXPIRACAO_HORAS=24` *(Parte 2 — Tempo de validade do token de sessão)*
+- `CORS_ORIGIN=""` *(Opcional — Lista de origens permitidas separadas por vírgula; vazio permite todas em dev)*
+- `AUTH_RATE_LIMIT_MAX=30` *(Opcional — Limite de tentativas por IP a cada 15 minutos nas rotas `/api/auth/login` e `/registro`)*
 
 ---
 
@@ -372,7 +374,7 @@ Autentica um usuário (`USUARIO` ou `ADMIN`) com e-mail e senha, retornando toke
   }
 }
 ```
-- **Códigos HTTP:** `200 OK` | `400 Bad Request` | `401 Unauthorized` | `500 Internal Server Error`.
+- **Códigos HTTP:** `200 OK` | `400 Bad Request` | `401 Unauthorized` | `429 Too Many Requests` | `500 Internal Server Error`.
 
 #### `POST /api/auth/registro`
 Registra uma nova conta de estudante/profissional com papel estrito `"USUARIO"`, retornando a sessão autenticada imediatamente.
@@ -384,7 +386,7 @@ Registra uma nova conta de estudante/profissional com papel estrito `"USUARIO"`,
   "senha": "Aluno@123"
 }
 ```
-- **Códigos HTTP:** `201 Created` | `400 Bad Request` (e-mail inválido ou senha `< 6` caracteres) | `409 Conflict` (e-mail já cadastrado) | `500 Internal Server Error`.
+- **Códigos HTTP:** `201 Created` | `400 Bad Request` (e-mail inválido ou senha `< 6` caracteres) | `409 Conflict` (e-mail já cadastrado) | `429 Too Many Requests` | `500 Internal Server Error`.
 
 #### `GET /api/auth/me`
 Valida o token `Authorization: Bearer <token>` atual e retorna o perfil autenticado.

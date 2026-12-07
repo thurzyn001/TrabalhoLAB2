@@ -3,7 +3,18 @@ const crypto = require('crypto');
 const COMPRIMENTO_CHAVE_SCRYPT = 64;
 
 function obterSegredoAuth() {
-  return process.env.AUTH_SECRET || 'spotstudy_waze_dev_secret_2026';
+  const segredoEnv = process.env.AUTH_SECRET ? String(process.env.AUTH_SECRET).trim() : '';
+
+  if (process.env.NODE_ENV === 'production') {
+    if (!segredoEnv || segredoEnv.length < 32) {
+      throw new Error(
+        'Configuração insegura: defina AUTH_SECRET com pelo menos 32 caracteres em NODE_ENV=production.'
+      );
+    }
+    return segredoEnv;
+  }
+
+  return segredoEnv || 'spotstudy_waze_dev_secret_2026';
 }
 
 function obterExpiracaoSegundos() {
@@ -133,6 +144,7 @@ function verificarTokenAcesso(token) {
 }
 
 module.exports = {
+  obterSegredoAuth,
   gerarHashSenha,
   verificarSenha,
   gerarTokenAcesso,

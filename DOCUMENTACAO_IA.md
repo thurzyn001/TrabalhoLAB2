@@ -156,6 +156,7 @@ A adoção rigorosa do **Spec-Driven Development (SDD)** com bloqueio de fase (*
 | **7. Governança de Agentes (`AGENTS.md`)** | Regras de SDD, camadas, paridade Prisma/Fallback, prevenção XSS (`escaparHtml`), `.env`, anonimização e testes (`npm test`) formalizadas para a Parte 2. | ✅ Aprovado |
 | **8. Autenticação & RBAC Nativo (`RN05`)** | Hashing `crypto.scrypt` + `timingSafeEqual`, tokens `HMAC-SHA256`, omissão total de `senhaHash`, bloqueio de auto-promoção a `ADMIN` e códigos `401`/`403`/`409`. | ✅ Aprovado |
 | **9. Expiração, CRUD e Anonimização** | Reconciliação automática de reservas vencidas (`RN06`), integridade de capacidade no `PATCH /api/espacos/:id` (`CA08`) e ausência total de nomes/locais reais. | ✅ Aprovado |
+| **10. Hardening ACID, Privacidade, A11y e CI** | Transação ACID interativa + lock `FOR UPDATE` + índice único parcial (`CA10`), *rate limiting* `429`, mascaramento de e-mail e RBAC `403` em reservas sem titular (`CA11`), validações numéricas (`CA12`), painel Admin de usuários, A11y/Dark Mode, `npm run check` e CI (`.github/workflows/ci.yml`). | ✅ Aprovado |
 
 ---
 
@@ -173,6 +174,7 @@ A adoção rigorosa do **Spec-Driven Development (SDD)** com bloqueio de fase (*
 - **[Aprovada & Concluída] Etapa 2.0 (Setup & Governança):** Provisionamento do banco PostgreSQL 16 + Migration Inicial (`20261024042125_init`) e criação do contrato de regras [`AGENTS.md`](./AGENTS.md) para guiar as melhorias da Parte 2.
 - **[Aprovada & Concluída] Fase 6 (Especificação SDD & Anonimização):** Atualização de [`docs/SPEC.md`](./docs/SPEC.md), [`docs/arquitetura.md`](./docs/arquitetura.md) e [`docs/TASKS.md`](./docs/TASKS.md) e higienização integral de nomes/locais reais em todo o projeto.
 - **[Aprovada & Concluída] Fases 7 a 10 (Implementação Completa & Testes E2E):** Migration `20261206180109_add_usuarios_auth_parte2`, Seed de Usuários/Admins, Autenticação RBAC nativa, Expiração Automática, CRUD de Espaços, Mapa Visual de Assentos, Recomendação Inteligente, Favoritos, Modo Escuro e **`22/22` testes aprovados** (PostgreSQL + Fallback em Memória).
+- **[Aprovada & Concluída] Fase 11 (Hardening, Atomicidade ACID, A11y & CI — `TASK-33` a `TASK-37`):** Implementação das 10 melhorias identificadas na auditoria do repositório, migration `20261206233000_add_unique_active_seat_index`, painel administrativo de usuários, testes isolados com limpeza automática (**`28/28` testes aprovados** no PostgreSQL 16 e no Fallback em Memória) e pipeline de CI no GitHub Actions.
 
 ---
 
@@ -331,3 +333,40 @@ Correção imediata de uma brecha de autorização encontrada em teste manual pe
 
 #### Artefatos Atualizados
 - Padronizados os títulos, cabeçalhos e descrições para **SpotStudy** (removendo menções antigas a `MVP Nº 20` e `Waze`) em [`README.md`](./README.md), [`AGENTS.md`](./AGENTS.md), [`docs/SPEC.md`](./docs/SPEC.md), [`docs/arquitetura.md`](./docs/arquitetura.md), [`docs/TASKS.md`](./docs/TASKS.md), [`DOCUMENTACAO_IA.md`](./DOCUMENTACAO_IA.md), [`package.json`](./package.json), [`prisma/schema.prisma`](./prisma/schema.prisma), [`prisma/seed.js`](./prisma/seed.js), [`src/app.js`](./src/app.js), [`src/server.js`](./src/server.js), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js), preservando os identificadores técnicos de banco/Docker (`waze_espacos_db` / `pgdata_waze_estudo`) para manter compatibilidade com o banco já provisionado.
+
+---
+
+### 📌 Interação #15 — Auditoria Completa do Repositório (Lista das 10 Melhorias)
+
+#### Prompt Exato Utilizado na Conversa
+> `"revise o código e os artefatos neste repositorio e crie uma lista de 10 melhorias"`
+
+#### Contexto e Objetivo
+Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transações, concorrência, segurança HTTP, privacidade/RBAC, validação de dados, resiliência do fallback, acessibilidade/UX do frontend, automação de testes/CI e consistência documental) gerando um plano priorizado de 10 melhorias concretas antes de alterar o código.
+
+---
+
+### 📌 Interação #16 — FASE 11 (Hardening): Implementação das 10 Melhorias, Testes Isolados e CI
+
+#### Prompt Exato Utilizado na Conversa
+> `"Implemente todas, atualizando ou criando a documentaçao e testes necessarios, execute os testes e crie o commit"`
+
+#### Artefatos Criados / Modificados na Fase 11
+1. **Especificação SDD (`Spec-First`):**
+   - [`docs/SPEC.md`](./docs/SPEC.md), [`docs/arquitetura.md`](./docs/arquitetura.md), [`docs/TASKS.md`](./docs/TASKS.md), [`README.md`](./README.md) e [`docs/kanban-prints/README.md`](./docs/kanban-prints/README.md) — Inclusão dos critérios `CA10`–`CA12`, requisitos `RNF02`–`RNF06`, cards `TASK-33`–`TASK-37`, índice parcial único e novos códigos `429`/`409`.
+2. **Transações ACID Reais, Lock de Concorrência, Índice Único e Reconexão Automática:**
+   - [`prisma/migrations/20261206233000_add_unique_active_seat_index/migration.sql`](./prisma/migrations/20261206233000_add_unique_active_seat_index/migration.sql) — Índice parcial único `idx_reservas_assento_ativo_unico` impedindo dois registros ativos (`ATIVA`/`EM_ANDAMENTO`) para o mesmo assento normalizado no mesmo espaço.
+   - [`src/lib/prisma.js`](./src/lib/prisma.js) e [`src/lib/memoria-fallback.js`](./src/lib/memoria-fallback.js) — `$transaction(async (tx) => ...)` ACID real no PostgreSQL, transações serializadas com fila/mutex e rollback por `structuredClone` no motor em memória, detecção `P2002` de unicidade de assento e reconexão automática ao PostgreSQL a cada 5s.
+   - [`src/services/reserva.service.js`](./src/services/reserva.service.js) — Lock pessimista `SELECT id FROM espacos WHERE id = ... FOR UPDATE` dentro de `$transaction` na criação de reservas (`CA10`) e check-out colaborativo atômico com callback transacional.
+3. **Hardening de Segurança, Privacidade e Validação Estrita:**
+   - [`src/middlewares/seguranca.middleware.js`](./src/middlewares/seguranca.middleware.js) — Headers defensivos (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) e *rate limiter* nativo em memória (`429 Too Many Requests`) nas rotas de login e cadastro.
+   - [`src/lib/seguranca.js`](./src/lib/seguranca.js), [`src/app.js`](./src/app.js), [`src/routes/auth.routes.js`](./src/routes/auth.routes.js), [`src/controllers/espaco.controller.js`](./src/controllers/espaco.controller.js), [`src/routes/espaco.routes.js`](./src/routes/espaco.routes.js), [`src/services/auth.service.js`](./src/services/auth.service.js), [`src/services/espaco.service.js`](./src/services/espaco.service.js) e [`.env.example`](./.env.example) — Fail-fast para `AUTH_SECRET` (`>= 32` chars) em produção, omissão de `detalhes` em erros `500` em produção, limite de payload `100kb`, CORS configurável via `CORS_ORIGIN`, `modoPersistencia` transparente em `/api/health`, validação rigorosa de `valorConsumoMinimo`/`capacidadeTotal`/tamanhos de strings, mascaramento de e-mails para terceiros e restrição `403` para reservas sem titular (`usuarioId: null`).
+4. **Frontend (Painel Admin de Usuários, A11y, Confirmação Estilizada e Contraste Dark Mode):**
+   - [`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js) — Modal `👥 Usuários` (`GET /api/auth/usuarios`) visível para `ADMIN`, modal estilizado de confirmação substituindo `window.confirm()`, acessibilidade (`role="dialog"`, `aria-modal`, `aria-live="polite"`, fechamento por `Esc`/backdrop e foco), alternador de visibilidade de senha (`👁️`/`🙈`), badge de modo de persistência (`PostgreSQL` vs `Fallback Memória`), renomeação `#banner-recomendacao` e contraste WCAG AA no modo escuro.
+5. **Scripts, Verificador de Sintaxe, Testes Isolados e CI:**
+   - [`package.json`](./package.json), [`src/tests/check-syntax.js`](./src/tests/check-syntax.js), [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) e [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — Correção de `db:setup` (`prisma migrate deploy && prisma db seed`), criação de `npm run check`, limpeza automática dos dados temporários de teste no bloco `finally`, ampliação para **`28/28` testes aprovados** (incluindo corrida concorrente `CA10`, privacidade/RBAC `CA11`, validação `CA12`, rollback ACID e rate limit `429`) e pipeline CI no GitHub Actions.
+
+#### Pontos Auditados no Code Review Humano (Fase 11)
+- **Serialização de Transações no Fallback em Memória:** Durante a revisão de `src/lib/memoria-fallback.js`, adicionou-se uma fila *mutex* (`filaTransacao`) ao redor do *snapshot* `structuredClone`, impedindo que duas transações concorrentes no modo offline restaurem um *snapshot* antigo e desfaçam um commit paralelo já confirmado.
+- **Prevenção de Deadlock Inter-Espaços:** A reconciliação de reservas expiradas dentro da transação de `criarReserva` foi restringida ao `espacoId` bloqueado via `FOR UPDATE`, evitando disputa de locks entre reservas simultâneas de espaços diferentes.
+- **Exportação e Fail-Fast de `obterSegredoAuth`:** A própria suíte `API 24` detectou inicialmente a ausência de exportação de `obterSegredoAuth` em `src/lib/seguranca.js`, prontamente corrigida e validada junto à aprovação integral de `28/28` testes tanto no PostgreSQL 16 quanto no fallback em memória.

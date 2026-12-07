@@ -5,6 +5,7 @@ const espacoService = require('../services/espaco.service');
  */
 function tratarErroController(res, erro, contextoPadrao) {
   const statusCode = erro.statusCode || 500;
+  const emProducao = process.env.NODE_ENV === 'production';
 
   if (statusCode >= 500) {
     console.error(`[ERRO 500 - ${contextoPadrao}]:`, erro);
@@ -16,7 +17,7 @@ function tratarErroController(res, erro, contextoPadrao) {
       statusCode === 500
         ? `Erro interno ao ${contextoPadrao}.`
         : erro.mensagem || erro.message,
-    detalhes: statusCode === 500 ? erro.message : undefined,
+    detalhes: statusCode === 500 && !emProducao ? erro.message : undefined,
   });
 }
 
@@ -37,7 +38,7 @@ async function listarEspacos(req, res) {
       ordenarPor: req.query.ordenarPor,
     };
 
-    const espacos = await espacoService.listarEspacos(filtros);
+    const espacos = await espacoService.listarEspacos(filtros, req.usuario || null);
     return res.status(200).json(espacos);
   } catch (erro) {
     return tratarErroController(res, erro, 'listar espaços de estudo');
@@ -51,7 +52,7 @@ async function listarEspacos(req, res) {
 async function buscarEspacoPorId(req, res) {
   try {
     const { id } = req.params;
-    const espaco = await espacoService.buscarEspacoPorId(id);
+    const espaco = await espacoService.buscarEspacoPorId(id, req.usuario || null);
     return res.status(200).json(espaco);
   } catch (erro) {
     return tratarErroController(res, erro, 'buscar detalhes do espaço');

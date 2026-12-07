@@ -1,6 +1,8 @@
 const assert = require('assert');
 const app = require('../app');
 const prisma = require('../lib/prisma');
+const { obterSegredoAuth } = require('../lib/seguranca');
+const { criarRateLimiter } = require('../middlewares/seguranca.middleware');
 const {
   classificarSemaforo,
   calcularStatusTempoReal,
@@ -98,6 +100,12 @@ async function main() {
   const servidorTeste = app.listen(0);
   const porta = servidorTeste.address().port;
   const baseUrl = `http://localhost:${porta}`;
+
+  // Rastreamento de registros temporários para limpeza automática no finally (isolamento de banco)
+  const avaliacoesTemporariasIds = [];
+  const reservasTemporariasIds = [];
+  const espacosTemporariosIds = [];
+  const usuariosTemporariosIds = [];
 
   try {
     await executarTeste('API 01 — GET /api/health retorna 200 OK', async () => {
@@ -197,6 +205,7 @@ async function main() {
       assert.strictEqual(body.reserva.duracaoHoras, 3);
       assert.ok(body.reserva.tempoRestanteMinutos > 0, 'Deve calcular tempoRestanteMinutos');
       idReservaCriada = body.reserva.id;
+      reservasTemporariasIds.push(idReservaCriada);
     });
 
     await executarTeste('API 06 — UC04 & RN05: Check-in exige login (401 sem token) e altera status para EM_ANDAMENTO (200 OK com token)', async () => {
@@ -241,6 +250,7 @@ async function main() {
       const body = await res.json();
       assert.strictEqual(body.reserva.status, 'CONCLUIDA');
       assert.ok(body.avaliacaoCriada, 'Avaliação crowdsourcing deve ser criada no check-out');
+      avaliacoesTemporariasIds.push(body.avaliacaoCriada.id);
     });
 
     await executarTeste('API 08 — GET /api/espacos/999999 retorna 404 Not Found', async () => {
@@ -313,6 +323,7 @@ async function main() {
       const body = await res.json();
       assert.strictEqual(body.usuario.papel, 'USUARIO', 'Deve forçar papel USUARIO');
       tokenNovoUsuario = body.token;
+      usuariosTemporariosIds.push(body.usuario.id);
 
       const resDuplicado = await fetch(`${baseUrl}/api/auth/registro`, {
         method: 'POST',
@@ -371,6 +382,7 @@ async function main() {
       const criado = await resAdmin.json();
       assert.strictEqual(criado.nome, 'Sala Silenciosa Experimental');
       idEspacoCriadoAdmin = criado.id;
+      espacosTemporariosIds.push(idEspacoCriadoAdmin);
     });
 
     await executarTeste('API 13 — CA08 & RN07: PATCH /api/espacos/:id edita espaço (200) e bloqueia capacidade menor que reservas ativas (400)', async () => {
@@ -445,6 +457,7 @@ async function main() {
       assert.strictEqual(resCriar.status, 201);
       const criada = await resCriar.json();
       const idReservaProtegida = criada.reserva.id;
+      reservasTemporariasIds.push(idReservaProtegida);
 
       // Outro estudante autenticado tenta cancelar a reserva alheia -> 403 Forbidden
       const resOutroUsuario = await fetch(
@@ -485,6 +498,7 @@ async function main() {
           dataHoraCheckIn: passadoInicio,
         },
       });
+      reservasTemporariasIds.push(reservaVencida.id);
 
       // Ao tentar reservar o mesmo assento autenticado, a reconciliação automática conclui a vencida e libera a vaga
       const resNovaReserva = await fetch(`${baseUrl}/api/reservas`, {
@@ -503,6 +517,7 @@ async function main() {
       });
       assert.strictEqual(resNovaReserva.status, 201);
       const novaBody = await resNovaReserva.json();
+      reservasTemporariasIds.push(novaBody.reserva.id);
 
       const verificacaoVencida = await prisma.reserva.findUnique({
         where: { id: reservaVencida.id },
@@ -535,13 +550,263 @@ async function main() {
         );
       }
     });
+
+    // ------------------------------------------------------------------------
+    // 4. TESTES DE HARDENING, CONCORRÊNCIA, PRIVACIDADE E TRANSAÇÕES (FASE 11)
+    // ------------------------------------------------------------------------
+
+    await executarTeste('API 19 — Healthcheck expõe modoPersistencia e headers defensivos de segurança HTTP', async () => {
+      const res = await fetch(`${baseUrl}/api/health`);
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.headers.get('x-content-type-options'), 'nosniff');
+      assert.strictEqual(res.headers.get('x-frame-options'), 'DENY');
+      assert.strictEqual(res.headers.get('x-powered-by'), null);
+
+      const body = await res.json();
+      assert.ok(
+        body.modoPersistencia === 'POSTGRESQL' ||
+          body.modoPersistencia === 'MEMORIA_SEED_FALLBACK',
+        `modoPersistencia inesperado: ${body.modoPersistencia}`
+      );
+      assert.ok(
+        body.bancoDeDados === 'CONECTADO' || body.bancoDeDados === 'FALLBACK_MEMORIA',
+        `bancoDeDados inesperado: ${body.bancoDeDados}`
+      );
+    });
+
+    await executarTeste('API 20 — CA10: Duas reservas simultâneas no mesmo assento aprovam apenas 1 (201) e rejeitam 1 (409)', async () => {
+      const assentoConcorrente = `Bancada Concorrente CA10 - ${Date.now()}`;
+      const requisitar = (token) =>
+        fetch(`${baseUrl}/api/reservas`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            espacoId: 5,
+            identificadorAssento: assentoConcorrente,
+            duracaoHoras: 2,
+          }),
+        });
+
+      const [r1, r2] = await Promise.all([
+        requisitar(tokenEstudante01),
+        requisitar(tokenNovoUsuario),
+      ]);
+
+      const [b1, b2] = await Promise.all([r1.json(), r2.json()]);
+      const statusLista = [r1.status, r2.status].sort((a, b) => a - b);
+
+      assert.deepStrictEqual(
+        statusLista,
+        [201, 409],
+        `Esperado [201, 409] em corrida no mesmo assento, recebido [${statusLista.join(', ')}]`
+      );
+
+      if (r1.status === 201 && b1?.reserva?.id) reservasTemporariasIds.push(b1.reserva.id);
+      if (r2.status === 201 && b2?.reserva?.id) reservasTemporariasIds.push(b2.reserva.id);
+    });
+
+    await executarTeste('API 21 — CA11: E-mails mascarados para visitantes e bloqueio 403 para USUARIO em reserva sem titular', async () => {
+      const resPublica = await fetch(`${baseUrl}/api/reservas?status=ATIVAS_AGORA`);
+      assert.strictEqual(resPublica.status, 200);
+      const listaPublica = await resPublica.json();
+      assert.ok(listaPublica.length > 0);
+      listaPublica.forEach((r) => {
+        assert.ok(
+          r.emailUsuario.includes('***@'),
+          `E-mail deveria estar mascarado para visitante: ${r.emailUsuario}`
+        );
+      });
+
+      const resAdmin = await fetch(`${baseUrl}/api/reservas?status=ATIVAS_AGORA`, {
+        headers: { Authorization: `Bearer ${tokenAdmin}` },
+      });
+      assert.strictEqual(resAdmin.status, 200);
+      const listaAdmin = await resAdmin.json();
+      const temEmailCompleto = listaAdmin.some(
+        (r) => r.emailUsuario === 'estudante01@spotstudy.local'
+      );
+      assert.ok(temEmailCompleto, 'ADMIN deve visualizar e-mails completos');
+
+      const reservaSemTitular = await prisma.reserva.create({
+        data: {
+          espacoId: 5,
+          usuarioId: null,
+          nomeUsuario: 'Estudante Sem Titular CA11',
+          emailUsuario: 'semtitular@spotstudy.local',
+          identificadorAssento: `Bancada Sem Titular CA11 - ${Date.now()}`,
+          duracaoHoras: 2,
+          status: 'ATIVA',
+          dataHoraInicio: new Date(),
+          dataHoraFimPrevista: new Date(Date.now() + 2 * 60 * 60 * 1000),
+        },
+      });
+      reservasTemporariasIds.push(reservaSemTitular.id);
+
+      const resBloqueioUsuario = await fetch(
+        `${baseUrl}/api/reservas/${reservaSemTitular.id}/cancelar`,
+        {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${tokenNovoUsuario}` },
+        }
+      );
+      assert.strictEqual(resBloqueioUsuario.status, 403);
+    });
+
+    await executarTeste('API 22 — CA12: Validação estrita rejeita valorConsumoMinimo negativo/NaN e capacidade > 500 (400)', async () => {
+      const basePayload = {
+        nome: 'Espaço Validação Numérica',
+        tipo: 'CAFETERIA',
+        endereco: 'Rua das Validações, 99 - Centro',
+        capacidadeTotal: 10,
+        horarioFuncionamento: '08:00 às 20:00',
+        consumoMinimo: true,
+      };
+
+      const resNegativo = await fetch(`${baseUrl}/api/espacos`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tokenAdmin}`,
+        },
+        body: JSON.stringify({ ...basePayload, valorConsumoMinimo: -15 }),
+      });
+      assert.strictEqual(resNegativo.status, 400);
+
+      const resNaN = await fetch(`${baseUrl}/api/espacos`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tokenAdmin}`,
+        },
+        body: JSON.stringify({ ...basePayload, valorConsumoMinimo: 'invalido' }),
+      });
+      assert.strictEqual(resNaN.status, 400);
+
+      const resCapExcessiva = await fetch(`${baseUrl}/api/espacos`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tokenAdmin}`,
+        },
+        body: JSON.stringify({ ...basePayload, capacidadeTotal: 999, valorConsumoMinimo: 10 }),
+      });
+      assert.strictEqual(resCapExcessiva.status, 400);
+    });
+
+    await executarTeste('API 23 — Transação ACID real executa rollback integral ao lançar exceção', async () => {
+      const marcadorUnico = `ROLLBACK_TEST_${Date.now()}`;
+      let capturouErro = false;
+
+      try {
+        await prisma.$transaction(async (tx) => {
+          await tx.avaliacaoCrowdsourcing.create({
+            data: {
+              espacoId: 1,
+              autor: 'Teste Rollback ACID',
+              nivelBarulhoReportado: 'SILENCIOSO',
+              percepcaoLotacao: 'VAZIO',
+              tomadasDisponiveis: true,
+              comentario: marcadorUnico,
+            },
+          });
+          throw new Error('ROLLBACK_SIMULADO');
+        });
+      } catch (erro) {
+        if (erro.message === 'ROLLBACK_SIMULADO') {
+          capturouErro = true;
+        } else {
+          throw erro;
+        }
+      }
+
+      assert.strictEqual(capturouErro, true, 'Transação deveria propagar exceção de rollback');
+
+      const avaliacoes = await prisma.avaliacaoCrowdsourcing.findMany({
+        where: { espacoId: 1 },
+        take: 30,
+      });
+      const vazou = avaliacoes.some((av) => av.comentario === marcadorUnico);
+      assert.strictEqual(vazou, false, 'Registro inserido antes do erro não pode persistir');
+    });
+
+    await executarTeste('API 24 — CA12: Rate limiter bloqueia excesso com 429 e AUTH_SECRET exige 32+ chars em produção', () => {
+      const limiter = criarRateLimiter({ janelaMs: 60000, maxRequisicoes: 2 });
+      let chamadasNext = 0;
+      let statusRecebido = 200;
+      let corpoRecebido = null;
+
+      const reqMock = { ip: '127.0.0.1', headers: {} };
+      const resMock = {
+        setHeader() {},
+        status(code) {
+          statusRecebido = code;
+          return {
+            json(payload) {
+              corpoRecebido = payload;
+            },
+          };
+        },
+      };
+
+      limiter(reqMock, resMock, () => {
+        chamadasNext += 1;
+      });
+      limiter(reqMock, resMock, () => {
+        chamadasNext += 1;
+      });
+      limiter(reqMock, resMock, () => {
+        chamadasNext += 1;
+      });
+
+      assert.strictEqual(chamadasNext, 2, 'Deve permitir exatamente 2 requisições na janela');
+      assert.strictEqual(statusRecebido, 429, 'Terceira requisição deve retornar 429');
+      assert.strictEqual(corpoRecebido?.erro, true);
+
+      // Fail-fast de AUTH_SECRET em NODE_ENV=production
+      const nodeEnvAnterior = process.env.NODE_ENV;
+      const secretAnterior = process.env.AUTH_SECRET;
+      try {
+        process.env.NODE_ENV = 'production';
+        process.env.AUTH_SECRET = 'curto_demais';
+        assert.throws(
+          () => obterSegredoAuth(),
+          /AUTH_SECRET/,
+          'Produção sem segredo >= 32 caracteres deve lançar erro fatal'
+        );
+
+        process.env.AUTH_SECRET = 'segredo_producao_valido_com_mais_de_trinta_e_dois_caracteres_1234';
+        assert.strictEqual(obterSegredoAuth(), process.env.AUTH_SECRET);
+      } finally {
+        if (nodeEnvAnterior === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = nodeEnvAnterior;
+        if (secretAnterior === undefined) delete process.env.AUTH_SECRET;
+        else process.env.AUTH_SECRET = secretAnterior;
+      }
+    });
   } finally {
+    // Limpeza determinística dos dados temporários criados pela suíte E2E (ordem segura de FKs)
+    for (const id of avaliacoesTemporariasIds) {
+      await prisma.avaliacaoCrowdsourcing.delete({ where: { id } }).catch(() => {});
+    }
+    for (const id of reservasTemporariasIds) {
+      await prisma.reserva.delete({ where: { id } }).catch(() => {});
+    }
+    for (const id of espacosTemporariosIds) {
+      await prisma.espaco.delete({ where: { id } }).catch(() => {});
+    }
+    for (const id of usuariosTemporariosIds) {
+      await prisma.usuario.delete({ where: { id } }).catch(() => {});
+    }
+
     servidorTeste.close();
     await prisma.$disconnect();
   }
 
   console.log(
-    `\n🎉 Resumo Final: ${testesPassaram}/${totalTestes} testes (Domínio + API E2E Parte 1 & Parte 2) aprovados com sucesso!`
+    `\n🎉 Resumo Final: ${testesPassaram}/${totalTestes} testes (Domínio + API E2E + Hardening) aprovados com sucesso!`
   );
   console.log('==================================================================');
 }

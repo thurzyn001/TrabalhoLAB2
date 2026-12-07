@@ -11,7 +11,7 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/styles.css?v=2" />
+  <link rel="stylesheet" href="/css/styles.css?v=3" />
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
@@ -60,7 +60,12 @@
           <span id="contador-nav-reservas" class="px-1.5 py-0.5 text-[11px] rounded-full bg-emerald-500 text-slate-950 font-bold">0</span>
         </a>
 
-        <!-- Botão Administrativo: Visível apenas para ADMIN -->
+        <!-- Botões Administrativos: Visíveis apenas para ADMIN -->
+        <button id="btn-abrir-usuarios" type="button" title="Visualizar contas cadastradas (ADMIN)" class="hidden px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition shadow-sm items-center gap-1.5 whitespace-nowrap shrink-0">
+          <span>👥</span>
+          <span class="hidden md:inline">Usuários</span>
+        </button>
+
         <button id="btn-abrir-novo-espaco" type="button" class="hidden px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-sm items-center gap-1.5 whitespace-nowrap shrink-0">
           <span>➕</span>
           <span class="hidden md:inline">Novo Espaço</span>
@@ -169,8 +174,8 @@
       </div>
     </section>
 
-    <!-- BANNER DINÂMICO: RECOMENDAÇÃO WAZE AGORA (RN08) -->
-    <section id="banner-recomendacao-waze" class="hidden bg-gradient-to-r from-emerald-900 via-slate-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 border border-emerald-500/30 shadow-md"></section>
+    <!-- BANNER DINÂMICO: RECOMENDAÇÃO AGORA (RN08) -->
+    <section id="banner-recomendacao" class="hidden bg-gradient-to-r from-emerald-900 via-slate-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 border border-emerald-500/30 shadow-md"></section>
 
     <!-- 2. BARRA DE FILTROS INTELIGENTES E ORDENAÇÃO (RN02 & RN08) -->
     <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
@@ -389,15 +394,15 @@
   <!-- ====================================================================
        MODAL 0: LOGIN E CADASTRO DE CONTA (RN05 - USUARIO & ADMIN)
        ==================================================================== -->
-  <div id="modal-auth" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="modal-auth" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-auth" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Controle de Acesso (RN05)</span>
-          <h3 class="text-lg font-extrabold text-slate-900">🔐 Sua Conta SpotStudy</h3>
+          <h3 id="titulo-modal-auth" class="text-lg font-extrabold text-slate-900">🔐 Sua Conta SpotStudy</h3>
           <p class="text-xs text-slate-500 mt-0.5">Entre como estudante/profissional ou administrador de espaços</p>
         </div>
-        <button type="button" data-close-modal="modal-auth" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-auth" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
       </div>
 
       <!-- Abas Login / Cadastro -->
@@ -425,13 +430,24 @@
 
         <div>
           <label for="login-senha" class="block text-xs font-bold text-slate-700 mb-1">Senha *</label>
-          <input
-            type="password"
-            id="login-senha"
-            required
-            placeholder="••••••••"
-            class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none"
-          />
+          <div class="relative">
+            <input
+              type="password"
+              id="login-senha"
+              required
+              placeholder="••••••••"
+              class="w-full pl-3 pr-10 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+            <button
+              type="button"
+              data-toggle-senha="login-senha"
+              aria-label="Mostrar ou ocultar senha"
+              title="Mostrar ou ocultar senha"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-slate-700 text-sm"
+            >
+              👁️
+            </button>
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -471,14 +487,25 @@
 
         <div>
           <label for="registro-senha" class="block text-xs font-bold text-slate-700 mb-1">Senha (mín. 6 caracteres) *</label>
-          <input
-            type="password"
-            id="registro-senha"
-            required
-            minlength="6"
-            placeholder="Mínimo de 6 caracteres"
-            class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none"
-          />
+          <div class="relative">
+            <input
+              type="password"
+              id="registro-senha"
+              required
+              minlength="6"
+              placeholder="Mínimo de 6 caracteres"
+              class="w-full pl-3 pr-10 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+            <button
+              type="button"
+              data-toggle-senha="registro-senha"
+              aria-label="Mostrar ou ocultar senha"
+              title="Mostrar ou ocultar senha"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-slate-700 text-sm"
+            >
+              👁️
+            </button>
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -496,15 +523,15 @@
   <!-- ====================================================================
        MODAL 1: RESERVA RÁPIDA COM MAPA VISUAL DE ASSENTOS (RN03 & RN07)
        ==================================================================== -->
-  <div id="modal-reserva" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="modal-reserva" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-reserva" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Reserva Rápida & Mapa de Bancadas</span>
-          <h3 class="text-lg font-extrabold text-slate-900">🪑 Garantir Meu Lugar</h3>
+          <h3 id="titulo-modal-reserva" class="text-lg font-extrabold text-slate-900">🪑 Garantir Meu Lugar</h3>
           <p id="modal-reserva-nome-espaco" class="text-xs text-slate-500 font-medium mt-0.5"></p>
         </div>
-        <button type="button" data-close-modal="modal-reserva" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-reserva" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
       </div>
 
       <form id="form-reserva" class="space-y-4 mt-4">
@@ -600,15 +627,15 @@
   <!-- ====================================================================
        MODAL 2: CHECK-OUT RÁPIDO + CROWDSOURCING COLABORATIVO (RN04)
        ==================================================================== -->
-  <div id="modal-checkout" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="modal-checkout" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-checkout" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Check-out Colaborativo (RN04)</span>
-          <h3 class="text-lg font-extrabold text-slate-900">👋 Liberar Meu Assento</h3>
+          <h3 id="titulo-modal-checkout" class="text-lg font-extrabold text-slate-900">👋 Liberar Meu Assento</h3>
           <p id="modal-checkout-resumo" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
-        <button type="button" data-close-modal="modal-checkout" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-checkout" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
       </div>
 
       <form id="form-checkout" class="space-y-4 mt-4">
@@ -667,15 +694,15 @@
   <!-- ====================================================================
        MODAL 3: RELATO COLABORATIVO AVULSO (CROWDSOURCING)
        ==================================================================== -->
-  <div id="modal-crowdsourcing" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="modal-crowdsourcing" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-crowd" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Crowdsourcing em Tempo Real</span>
-          <h3 class="text-lg font-extrabold text-slate-900">📢 Reportar Status do Local</h3>
+          <h3 id="titulo-modal-crowd" class="text-lg font-extrabold text-slate-900">📢 Reportar Status do Local</h3>
           <p id="modal-crowd-nome-espaco" class="text-xs text-slate-500 font-medium mt-0.5"></p>
         </div>
-        <button type="button" data-close-modal="modal-crowdsourcing" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-crowdsourcing" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
       </div>
 
       <form id="form-crowdsourcing" class="space-y-4 mt-4">
@@ -740,7 +767,7 @@
   <!-- ====================================================================
        MODAL 4: DETALHES DO ESPAÇO & HISTÓRICO DE CROWDSOURCING
        ==================================================================== -->
-  <div id="modal-detalhes" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="modal-detalhes" role="dialog" aria-modal="true" aria-labelledby="detalhes-nome" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 p-6 border-b border-slate-100">
         <div>
@@ -748,7 +775,7 @@
           <h3 id="detalhes-nome" class="text-xl font-extrabold text-slate-900"></h3>
           <p id="detalhes-endereco" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
-        <button type="button" data-close-modal="modal-detalhes" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-detalhes" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
       </div>
 
       <div id="detalhes-corpo" class="p-6 overflow-y-auto space-y-5 text-sm"></div>
@@ -758,14 +785,14 @@
   <!-- ====================================================================
        MODAL 5: CADASTRAR OU EDITAR ESPAÇO PARCEIRO (ADMIN - POST / PATCH)
        ==================================================================== -->
-  <div id="modal-novo-espaco" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="modal-novo-espaco" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-espaco" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Gestão Administrativa (ADMIN)</span>
           <h3 id="titulo-modal-espaco" class="text-lg font-extrabold text-slate-900">🏛️ Cadastrar Espaço de Estudo</h3>
         </div>
-        <button type="button" data-close-modal="modal-novo-espaco" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-novo-espaco" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
       </div>
 
       <form id="form-novo-espaco" class="space-y-3.5 mt-4">
@@ -846,9 +873,53 @@
   </div>
 
   <!-- ====================================================================
+       MODAL 6: GESTÃO DE USUÁRIOS CADASTRADOS (ADMIN - GET /api/auth/usuarios)
+       ==================================================================== -->
+  <div id="modal-usuarios" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-usuarios" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 modal-content-animate">
+      <div class="flex items-start justify-between gap-3 p-6 border-b border-slate-100">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Gestão Administrativa (ADMIN)</span>
+          <h3 id="titulo-modal-usuarios" class="text-lg font-extrabold text-slate-900">👥 Contas Cadastradas</h3>
+          <p id="subtitulo-modal-usuarios" class="text-xs text-slate-500 mt-0.5">Lista de usuários e administradores registrados na plataforma</p>
+        </div>
+        <button type="button" data-close-modal="modal-usuarios" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <div id="lista-usuarios-admin" class="p-6 overflow-y-auto space-y-2.5 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 7: CONFIRMAÇÃO DE AÇÃO CRÍTICA (SUBSTITUI window.confirm)
+       ==================================================================== -->
+  <div id="modal-confirmacao" role="dialog" aria-modal="true" aria-labelledby="confirmacao-titulo" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 modal-content-animate space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Confirmação Necessária</span>
+          <h3 id="confirmacao-titulo" class="text-lg font-extrabold text-slate-900 mt-0.5">Confirmar ação</h3>
+        </div>
+        <button type="button" id="btn-confirmacao-fechar" aria-label="Fechar confirmação" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <p id="confirmacao-mensagem" class="text-xs text-slate-600 leading-relaxed"></p>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" id="btn-confirmacao-cancelar" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+          Cancelar
+        </button>
+        <button type="button" id="btn-confirmacao-ok" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
        CONTAINER DE TOASTS (FEEDBACK VISUAL DE AÇÕES)
        ==================================================================== -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+  <div id="toast-container" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
   <!-- ====================================================================
        FOOTER
@@ -861,6 +932,6 @@
   </footer>
 
   <!-- Script Principal Frontend (Fetch API) -->
-  <script src="/js/app.js?v=2"></script>
+  <script src="/js/app.js?v=3"></script>
 </body>
 </html>

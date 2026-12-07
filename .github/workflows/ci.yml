@@ -1,0 +1,35 @@
+name: CI — SpotStudy
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verificacao-e-testes:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar Prisma Client
+        run: npm run prisma:generate
+
+      - name: Verificar sintaxe JavaScript (Backend e Frontend)
+        run: npm run check
+
+      - name: Executar suíte de testes automatizados (Modo Determinístico)
+        env:
+          DB_PORT: '59999'
+        run: npm test

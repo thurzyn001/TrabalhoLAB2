@@ -46,6 +46,16 @@ function formatarDataHora(isoString) {
   });
 }
 
+function formatarDataCompleta(isoString) {
+  if (!isoString) return '--';
+  const data = new Date(isoString);
+  return data.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
 function formatarTempoRestante(minutos) {
   const min = Number(minutos || 0);
   if (min <= 0) return 'Expirando agora';
@@ -272,6 +282,7 @@ function atualizarInterfaceAutenticacao() {
   const badgePapel = document.getElementById('badge-papel-usuario');
   const nomeUsuarioEl = document.getElementById('nome-usuario-logado');
   const btnNovoEspaco = document.getElementById('btn-abrir-novo-espaco');
+  const btnUsuarios = document.getElementById('btn-abrir-usuarios');
   const containerFiltroMinhas = document.getElementById('container-filtro-minhas');
 
   if (estadoGlobal.usuario && estadoGlobal.token) {
@@ -296,15 +307,16 @@ function atualizarInterfaceAutenticacao() {
       }
     }
 
-    if (btnNovoEspaco) {
+    const botoesAdmin = [btnNovoEspaco, btnUsuarios].filter(Boolean);
+    botoesAdmin.forEach((btnAdmin) => {
       if (ehAdminLogado()) {
-        btnNovoEspaco.classList.remove('hidden');
-        btnNovoEspaco.classList.add('flex');
+        btnAdmin.classList.remove('hidden');
+        btnAdmin.classList.add('flex');
       } else {
-        btnNovoEspaco.classList.add('hidden');
-        btnNovoEspaco.classList.remove('flex');
+        btnAdmin.classList.add('hidden');
+        btnAdmin.classList.remove('flex');
       }
-    }
+    });
 
     containerFiltroMinhas?.classList.remove('hidden');
     containerFiltroMinhas?.classList.add('inline-flex');
@@ -314,6 +326,8 @@ function atualizarInterfaceAutenticacao() {
     areaLogado?.classList.remove('flex');
     btnNovoEspaco?.classList.add('hidden');
     btnNovoEspaco?.classList.remove('flex');
+    btnUsuarios?.classList.add('hidden');
+    btnUsuarios?.classList.remove('flex');
     containerFiltroMinhas?.classList.add('hidden');
     containerFiltroMinhas?.classList.remove('inline-flex');
   }
@@ -365,10 +379,15 @@ async function verificarHealthApi() {
   try {
     const saude = await requisitarApi('/api/health');
     if (dot && texto) {
-      const statusTexto = `API & PostgreSQL Online (${saude.status})`;
-      dot.className = 'w-2 h-2 shrink-0 rounded-full bg-emerald-400';
+      const emPostgres = saude.modoPersistencia === 'POSTGRESQL';
+      const statusTexto = emPostgres
+        ? 'API • PostgreSQL Online'
+        : 'API • Modo Memória (Fallback)';
+      dot.className = emPostgres
+        ? 'w-2 h-2 shrink-0 rounded-full bg-emerald-400'
+        : 'w-2 h-2 shrink-0 rounded-full bg-amber-400 animate-pulse';
       texto.textContent = statusTexto;
-      if (badge) badge.title = statusTexto;
+      if (badge) badge.title = `${statusTexto} (${saude.bancoDeDados || saude.status})`;
     }
     if (badgeSync) {
       badgeSync.textContent = `● Atualizado às ${formatarDataHora(new Date().toISOString())}`;
@@ -405,7 +424,7 @@ function configurarAutoSync(ativo) {
 }
 
 // ----------------------------------------------------------------------------
-// LISTAGEM DE ESPAÇOS, RECOMENDAÇÃO WAZE, FAVORITOS E SEMÁFORO
+// LISTAGEM DE ESPAÇOS, RECOMENDAÇÃO INTELIGENTE, FAVORITOS E SEMÁFORO
 // ----------------------------------------------------------------------------
 
 function obterQueryParamsFiltros() {
@@ -478,8 +497,8 @@ function formatarRotuloSilencio(nivel) {
   return mapa[nivel] || { icone: '🔊', texto: nivel, classe: 'bg-slate-100 text-slate-700 border-slate-200' };
 }
 
-function renderizarRecomendacaoWaze(espacosVisiveis) {
-  const bannerEl = document.getElementById('banner-recomendacao-waze');
+function renderizarRecomendacao(espacosVisiveis) {
+  const bannerEl = document.getElementById('banner-recomendacao');
   if (!bannerEl) return;
 
   const comVagas = (espacosVisiveis || []).filter(
@@ -761,7 +780,7 @@ function renderizarListaEspacosNaTela() {
     subtituloEl.textContent = `Exibindo ${espacosFiltrados.length} espaço(s) monitorado(s) em tempo real`;
   }
 
-  renderizarRecomendacaoWaze(espacosFiltrados);
+  renderizarRecomendacao(espacosFiltrados);
 
   if (espacosFiltrados.length === 0) {
     if (gridEl) gridEl.innerHTML = '';
@@ -835,7 +854,7 @@ function obterBadgeStatusReserva(status) {
 function usuarioAtualPodeGerenciarReserva(reserva) {
   if (!estadoGlobal.usuario || !estadoGlobal.token) return false;
   if (estadoGlobal.usuario.papel === 'ADMIN') return true;
-  if (reserva.usuarioId === null || reserva.usuarioId === undefined) return true;
+  if (reserva.usuarioId === null || reserva.usuarioId === undefined) return false;
   return Number(estadoGlobal.usuario.id) === Number(reserva.usuarioId);
 }
 
@@ -901,13 +920,17 @@ function renderizarCardReserva(reserva) {
     } else {
       const textoBloqueio = !estadoGlobal.usuario
         ? '🔒 Faça login para realizar check-in ou check-out'
-        : '🔒 Vinculada a outro usuário';
+        : reserva.usuarioId === null || reserva.usuarioId === undefined
+          ? '🔒 Gerenciada pela administração'
+          : '🔒 Vinculada a outro usuário';
       rodapeAcoesHtml = `
         <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500">
           <span>${textoBloqueio}</span>
-          <button type="button" data-acao="solicitar-login-reserva" class="font-bold text-indigo-600 hover:underline">
-            Entrar
-          </button>
+          ${
+            !estadoGlobal.usuario
+              ? `<button type="button" data-acao="solicitar-login-reserva" class="font-bold text-indigo-600 hover:underline">Entrar</button>`
+              : ''
+          }
         </div>
       `;
     }
@@ -1027,14 +1050,133 @@ function atualizarMetricasResumo() {
 // MAPA VISUAL DE ASSENTOS E MODAIS INTERATIVOS
 // ----------------------------------------------------------------------------
 
+let elementoFocoAnterior = null;
+let resolverConfirmacaoAtual = null;
+
 function abrirModal(idModal) {
   const modal = document.getElementById(idModal);
-  if (modal) modal.classList.remove('hidden');
+  if (!modal) return;
+  elementoFocoAnterior = document.activeElement;
+  modal.classList.remove('hidden');
+  const focavel = modal.querySelector(
+    'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])'
+  );
+  if (focavel && typeof focavel.focus === 'function') {
+    setTimeout(() => focavel.focus(), 20);
+  }
 }
 
 function fecharModal(idModal) {
   const modal = document.getElementById(idModal);
-  if (modal) modal.classList.add('hidden');
+  if (!modal) return;
+  modal.classList.add('hidden');
+
+  if (idModal === 'modal-auth') {
+    ['login-senha', 'registro-senha'].forEach((campoId) => {
+      const campo = document.getElementById(campoId);
+      if (campo) campo.type = 'password';
+      const btn = document.querySelector(`[data-toggle-senha="${campoId}"]`);
+      if (btn) btn.textContent = '👁️';
+    });
+  }
+
+  if (idModal === 'modal-confirmacao' && resolverConfirmacaoAtual) {
+    const resolver = resolverConfirmacaoAtual;
+    resolverConfirmacaoAtual = null;
+    resolver(false);
+  }
+
+  if (elementoFocoAnterior && typeof elementoFocoAnterior.focus === 'function') {
+    elementoFocoAnterior.focus();
+    elementoFocoAnterior = null;
+  }
+}
+
+function solicitarConfirmacaoModal({
+  titulo = 'Confirmar ação',
+  mensagem = 'Deseja continuar?',
+  textoBotao = 'Confirmar',
+} = {}) {
+  const tituloEl = document.getElementById('confirmacao-titulo');
+  const msgEl = document.getElementById('confirmacao-mensagem');
+  const btnOk = document.getElementById('btn-confirmacao-ok');
+
+  if (tituloEl) tituloEl.textContent = titulo;
+  if (msgEl) msgEl.textContent = mensagem;
+  if (btnOk) btnOk.textContent = textoBotao;
+
+  abrirModal('modal-confirmacao');
+
+  return new Promise((resolve) => {
+    resolverConfirmacaoAtual = resolve;
+  });
+}
+
+function finalizarConfirmacaoModal(confirmado) {
+  const resolver = resolverConfirmacaoAtual;
+  resolverConfirmacaoAtual = null;
+  fecharModal('modal-confirmacao');
+  if (resolver) resolver(confirmado);
+}
+
+async function abrirModalUsuarios() {
+  if (!ehAdminLogado()) {
+    exibirToast('Acesso restrito a administradores.', 'erro');
+    return;
+  }
+
+  const listaEl = document.getElementById('lista-usuarios-admin');
+  const subtituloEl = document.getElementById('subtitulo-modal-usuarios');
+
+  if (listaEl) {
+    listaEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-500">Carregando contas cadastradas...</div>`;
+  }
+  abrirModal('modal-usuarios');
+
+  try {
+    const usuarios = await requisitarApi('/api/auth/usuarios');
+    if (subtituloEl) {
+      subtituloEl.textContent = `${usuarios.length} conta(s) registrada(s) na plataforma`;
+    }
+
+    if (!listaEl) return;
+
+    if (usuarios.length === 0) {
+      listaEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">Nenhuma conta cadastrada.</div>`;
+      return;
+    }
+
+    listaEl.innerHTML = usuarios
+      .map((u) => {
+        const ehAdmin = u.papel === 'ADMIN';
+        const badgePapel = ehAdmin
+          ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-50 text-indigo-800 border border-indigo-200">🛡️ ADMIN</span>`
+          : `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200">🎓 USUÁRIO</span>`;
+
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="space-y-0.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <strong class="text-slate-900">${escaparHtml(u.nome)}</strong>
+                ${badgePapel}
+              </div>
+              <p class="text-slate-500">${escaparHtml(u.email)}</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] text-slate-500 shrink-0">
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-700">
+                🪑 ${Number(u.totalReservas || 0)} reserva(s)
+              </span>
+              <span>Desde ${formatarDataCompleta(u.criadoEm)}</span>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  } catch (erro) {
+    if (listaEl) {
+      listaEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 text-xs">${escaparHtml(erro.message)}</div>`;
+    }
+  }
 }
 
 function gerarMapaVisualAssentos(espaco) {
@@ -1214,9 +1356,11 @@ async function excluirEspacoConfirmado(espacoId, botao) {
   const espaco = estadoGlobal.espacos.find((e) => e.id === Number(espacoId));
   if (!espaco) return;
 
-  const confirmar = window.confirm(
-    `Deseja realmente remover o espaço "${espaco.nome}" e todas as reservas associadas?`
-  );
+  const confirmar = await solicitarConfirmacaoModal({
+    titulo: 'Excluir Espaço Parceiro',
+    mensagem: `Deseja realmente remover o espaço "${espaco.nome}" e todas as reservas e relatos associados? Esta ação não poderá ser desfeita.`,
+    textoBotao: '🗑️ Excluir Espaço',
+  });
   if (!confirmar) return;
 
   try {
@@ -1437,8 +1581,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Clique no banner de Recomendação Waze
-  document.getElementById('banner-recomendacao-waze')?.addEventListener('click', (evento) => {
+  // Clique no banner de Recomendação Inteligente
+  document.getElementById('banner-recomendacao')?.addEventListener('click', (evento) => {
     const botao = evento.target.closest('button[data-recomendacao-espaco-id]');
     if (!botao) return;
     configurarModalReserva(botao.dataset.recomendacaoEspacoId);
@@ -1499,9 +1643,36 @@ document.addEventListener('DOMContentLoaded', async () => {
     carregarReservas()
   );
 
-  // Abrir modal de novo espaço (ADMIN)
+  // Abrir modal de novo espaço e painel de usuários (ADMIN)
   document.getElementById('btn-abrir-novo-espaco')?.addEventListener('click', () => {
     abrirModalCadastroEspaco();
+  });
+
+  document.getElementById('btn-abrir-usuarios')?.addEventListener('click', () => {
+    abrirModalUsuarios();
+  });
+
+  // Botões do modal de confirmação estilizado
+  document.getElementById('btn-confirmacao-ok')?.addEventListener('click', () => {
+    finalizarConfirmacaoModal(true);
+  });
+  document.getElementById('btn-confirmacao-cancelar')?.addEventListener('click', () => {
+    finalizarConfirmacaoModal(false);
+  });
+  document.getElementById('btn-confirmacao-fechar')?.addEventListener('click', () => {
+    finalizarConfirmacaoModal(false);
+  });
+
+  // Mostrar / ocultar senha nos formulários de autenticação
+  document.querySelectorAll('[data-toggle-senha]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const alvoId = btn.getAttribute('data-toggle-senha');
+      const input = document.getElementById(alvoId);
+      if (!input) return;
+      const mostrar = input.type === 'password';
+      input.type = mostrar ? 'text' : 'password';
+      btn.textContent = mostrar ? '🙈' : '👁️';
+    });
   });
 
   // Fechar modais via atributo data-close-modal
@@ -1509,6 +1680,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.addEventListener('click', () => {
       fecharModal(btn.getAttribute('data-close-modal'));
     });
+  });
+
+  // Acessibilidade: fechar modal ao clicar no backdrop (overlay)
+  document.querySelectorAll('[role="dialog"]').forEach((modal) => {
+    modal.addEventListener('click', (evento) => {
+      if (evento.target === modal) {
+        fecharModal(modal.id);
+      }
+    });
+  });
+
+  // Acessibilidade: fechar modal aberto ao pressionar tecla Escape
+  document.addEventListener('keydown', (evento) => {
+    if (evento.key !== 'Escape') return;
+    const modaisAbertos = Array.from(document.querySelectorAll('[role="dialog"]')).filter(
+      (m) => !m.classList.contains('hidden')
+    );
+    if (modaisAbertos.length > 0) {
+      const ultimoAberto = modaisAbertos[modaisAbertos.length - 1];
+      fecharModal(ultimoAberto.id);
+    }
   });
 
   // Delegação de eventos nos Cards de Espaços

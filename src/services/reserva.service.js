@@ -1,6 +1,7 @@
 const prisma = require('../lib/prisma');
 const {
   criarErroDominio,
+  sanitizarReservaParaExibicao,
   reconciliarReservasExpiradas,
   buscarEspacoPorId,
   NIVEIS_SILENCIO_VALIDOS,
@@ -31,8 +32,10 @@ function enriquecerReservaComTempoRestante(reserva) {
 }
 
 /**
- * Garante que apenas usuários autenticados realizem check-in, check-out ou cancelamento,
- * e que reservas vinculadas a um titular só possam ser alteradas por ele ou por um ADMIN (RN05.3).
+ * Garante que apenas usuários autenticados realizem check-in, check-out ou cancelamento:
+ * - ADMIN pode gerenciar qualquer reserva;
+ * - Reservas sem titular vinculado (usuarioId null) só podem ser gerenciadas por ADMIN;
+ * - Reservas vinculadas só podem ser alteradas pelo titular ou por ADMIN (RN05.3 / CA11).
  */
 function validarPermissaoMutacaoReserva(reserva, usuarioAutenticado) {
   if (!usuarioAutenticado) {
@@ -42,12 +45,18 @@ function validarPermissaoMutacaoReserva(reserva, usuarioAutenticado) {
     );
   }
 
-  if (
-    reserva.usuarioId !== null &&
-    reserva.usuarioId !== undefined &&
-    usuarioAutenticado.papel !== 'ADMIN' &&
-    Number(usuarioAutenticado.id) !== Number(reserva.usuarioId)
-  ) {
+  if (usuarioAutenticado.papel === 'ADMIN') {
+    return;
+  }
+
+  if (reserva.usuarioId === null || reserva.usuarioId === undefined) {
+    throw criarErroDominio(
+      'Acesso negado: reservas sem titular vinculado só podem ser gerenciadas por administradores.',
+      403
+    );
+  }
+
+  if (Number(usuarioAutenticado.id) !== Number(reserva.usuarioId)) {
     throw criarErroDominio(
       'Acesso negado: você só pode realizar check-in, check-out ou cancelamento nas suas próprias reservas.',
       403
@@ -119,12 +128,15 @@ async function listarReservas(filtros = {}, usuarioAutenticado = null) {
     take: 50,
   });
 
-  return reservas.map(enriquecerReservaComTempoRestante);
+  return reservas.map((r) =>
+    sanitizarReservaParaExibicao(enriquecerReservaComTempoRestante(r), usuarioAutenticado)
+  );
 }
 
 /**
- * Cria uma nova Reserva Rápida de Assento/Bancada (RN03 & RN05):
+ * Cria uma nova Reserva Rápida de Assento/Bancada (RN03, RN05 & CA10):
  * - Bloco estrito de 2, 3 ou 4 horas;
+ * - Lock transacional no espaço (FOR UPDATE) + índice parcial único de assento ativo;
  * - Expiração automática prévia de reservas vencidas (RN06);
  * - Bloqueia overbooking se o espaço estiver 100% ocupado;
  * - Bloqueia colisão no mesmo identificadorAssento no mesmo espaço.
@@ -136,8 +148,6 @@ async function criarReserva(dados = {}, usuarioAutenticado = null) {
       401
     );
   }
-
-  await reconciliarReservasExpiradas();
 
   const {
     espacoId,
@@ -162,17 +172,24 @@ async function criarReserva(dados = {}, usuarioAutenticado = null) {
       ? String(emailUsuario).trim()
       : usuarioAutenticado?.email || '';
 
-  if (!nomeResolvido || nomeResolvido.length < 2) {
-    throw criarErroDominio('O nome do estudante/profissional é obrigatório.', 400);
-  }
-
-  if (!emailResolvido || emailResolvido.length < 3) {
-    throw criarErroDominio('O e-mail ou matrícula do usuário é obrigatório.', 400);
-  }
-
-  if (!identificadorAssento || String(identificadorAssento).trim().length < 2) {
+  if (!nomeResolvido || nomeResolvido.length < 2 || nomeResolvido.length > 120) {
     throw criarErroDominio(
-      'A identificação do assento/posição na bancada é obrigatória (ex: Bancada A - Assento 04).',
+      'O nome do estudante/profissional é obrigatório (entre 2 e 120 caracteres).',
+      400
+    );
+  }
+
+  if (!emailResolvido || emailResolvido.length < 3 || emailResolvido.length > 160) {
+    throw criarErroDominio(
+      'O e-mail ou matrícula do usuário é obrigatório (entre 3 e 160 caracteres).',
+      400
+    );
+  }
+
+  const assentoLimpo = String(identificadorAssento || '').trim();
+  if (assentoLimpo.length < 2 || assentoLimpo.length > 80) {
+    throw criarErroDominio(
+      'A identificação do assento/posição na bancada é obrigatória (entre 2 e 80 caracteres, ex: Bancada A - Assento 04).',
       400
     );
   }
@@ -185,75 +202,96 @@ async function criarReserva(dados = {}, usuarioAutenticado = null) {
     );
   }
 
-  const espaco = await prisma.espaco.findUnique({
-    where: { id: espacoIdNum },
-    include: {
-      reservas: {
-        where: {
-          status: { in: ['ATIVA', 'EM_ANDAMENTO'] },
+  let novaReserva;
+  try {
+    novaReserva = await prisma.$transaction(async (tx) => {
+      // Lock pessimista por linha no espaço no PostgreSQL para serializar reservas concorrentes (CA10)
+      await tx.$queryRaw`SELECT id FROM espacos WHERE id = ${espacoIdNum} FOR UPDATE`;
+
+      await reconciliarReservasExpiradas(tx, espacoIdNum);
+
+      const espaco = await tx.espaco.findUnique({
+        where: { id: espacoIdNum },
+        include: {
+          reservas: {
+            where: {
+              status: { in: ['ATIVA', 'EM_ANDAMENTO'] },
+            },
+          },
         },
-      },
-    },
-  });
+      });
 
-  if (!espaco) {
-    throw criarErroDominio(`Espaço com ID ${espacoIdNum} não encontrado.`, 404);
-  }
+      if (!espaco) {
+        throw criarErroDominio(`Espaço com ID ${espacoIdNum} não encontrado.`, 404);
+      }
 
-  const reservasAtivas = espaco.reservas || [];
+      const reservasAtivas = espaco.reservas || [];
 
-  // Regra CA03: Bloqueio de Lotação Máxima (Overbooking Zero)
-  if (reservasAtivas.length >= espaco.capacidadeTotal) {
-    throw criarErroDominio(
-      `O espaço '${espaco.nome}' atingiu 100% da capacidade (${espaco.capacidadeTotal} assentos ocupados). Não há vagas disponíveis no momento.`,
-      400
-    );
-  }
+      // Regra CA03: Bloqueio de Lotação Máxima (Overbooking Zero)
+      if (reservasAtivas.length >= espaco.capacidadeTotal) {
+        throw criarErroDominio(
+          `O espaço '${espaco.nome}' atingiu 100% da capacidade (${espaco.capacidadeTotal} assentos ocupados). Não há vagas disponíveis no momento.`,
+          400
+        );
+      }
 
-  // Verifica se o assento específico já está reservado/ocupado neste espaço
-  const assentoNormalizado = String(identificadorAssento).trim().toLowerCase();
-  const assentoEmUso = reservasAtivas.some(
-    (r) => r.identificadorAssento.trim().toLowerCase() === assentoNormalizado
-  );
+      // Verifica se o assento específico já está reservado/ocupado neste espaço
+      const assentoNormalizado = assentoLimpo.toLowerCase();
+      const assentoEmUso = reservasAtivas.some(
+        (r) => r.identificadorAssento.trim().toLowerCase() === assentoNormalizado
+      );
 
-  if (assentoEmUso) {
-    throw criarErroDominio(
-      `O assento/posição '${String(identificadorAssento).trim()}' já está ocupado ou reservado neste espaço. Escolha outra posição.`,
-      400
-    );
-  }
+      if (assentoEmUso) {
+        throw criarErroDominio(
+          `O assento/posição '${assentoLimpo}' já está ocupado ou reservado neste espaço. Escolha outra posição.`,
+          409
+        );
+      }
 
-  const agora = new Date();
-  const dataHoraFimPrevista = new Date(agora.getTime() + duracaoInt * 60 * 60 * 1000);
+      const agora = new Date();
+      const dataHoraFimPrevista = new Date(agora.getTime() + duracaoInt * 60 * 60 * 1000);
 
-  const novaReserva = await prisma.reserva.create({
-    data: {
-      espacoId: espacoIdNum,
-      usuarioId: usuarioAutenticado?.id ? Number(usuarioAutenticado.id) : null,
-      nomeUsuario: nomeResolvido,
-      emailUsuario: emailResolvido,
-      identificadorAssento: String(identificadorAssento).trim(),
-      duracaoHoras: duracaoInt,
-      status: 'ATIVA',
-      dataHoraInicio: agora,
-      dataHoraFimPrevista,
-    },
-    include: {
-      espaco: {
-        select: {
-          id: true,
-          nome: true,
-          tipo: true,
+      return tx.reserva.create({
+        data: {
+          espacoId: espacoIdNum,
+          usuarioId: usuarioAutenticado?.id ? Number(usuarioAutenticado.id) : null,
+          nomeUsuario: nomeResolvido,
+          emailUsuario: emailResolvido,
+          identificadorAssento: assentoLimpo,
+          duracaoHoras: duracaoInt,
+          status: 'ATIVA',
+          dataHoraInicio: agora,
+          dataHoraFimPrevista,
         },
-      },
-    },
-  });
+        include: {
+          espaco: {
+            select: {
+              id: true,
+              nome: true,
+              tipo: true,
+            },
+          },
+        },
+      });
+    });
+  } catch (erro) {
+    if (erro?.code === 'P2002') {
+      throw criarErroDominio(
+        `O assento/posição '${assentoLimpo}' acabou de ser reservado por outro usuário.`,
+        409
+      );
+    }
+    throw erro;
+  }
 
-  const espacoAtualizado = await buscarEspacoPorId(espacoIdNum);
+  const espacoAtualizado = await buscarEspacoPorId(espacoIdNum, usuarioAutenticado);
 
   return {
     mensagem: 'Reserva de assento garantida com sucesso!',
-    reserva: enriquecerReservaComTempoRestante(novaReserva),
+    reserva: sanitizarReservaParaExibicao(
+      enriquecerReservaComTempoRestante(novaReserva),
+      usuarioAutenticado
+    ),
     espacoAtualizado,
   };
 }
@@ -299,11 +337,14 @@ async function realizarCheckIn(reservaId, usuarioAutenticado = null) {
     },
   });
 
-  const espacoAtualizado = await buscarEspacoPorId(reserva.espacoId);
+  const espacoAtualizado = await buscarEspacoPorId(reserva.espacoId, usuarioAutenticado);
 
   return {
     mensagem: 'Check-in realizado com sucesso! Bons estudos/trabalho.',
-    reserva: enriquecerReservaComTempoRestante(reservaAtualizada),
+    reserva: sanitizarReservaParaExibicao(
+      enriquecerReservaComTempoRestante(reservaAtualizada),
+      usuarioAutenticado
+    ),
     espacoAtualizado,
   };
 }
@@ -391,8 +432,8 @@ async function realizarCheckOut(reservaId, corpoRequisicao = {}, usuarioAutentic
   let avaliacaoCriada = null;
 
   if (dadosAvaliacaoValidados) {
-    const resultadoTransacao = await prisma.$transaction([
-      prisma.reserva.update({
+    const [reservaTransacao, avaliacaoTransacao] = await prisma.$transaction(async (tx) => {
+      const atualizada = await tx.reserva.update({
         where: { id: idNum },
         data: {
           status: 'CONCLUIDA',
@@ -402,14 +443,15 @@ async function realizarCheckOut(reservaId, corpoRequisicao = {}, usuarioAutentic
         include: {
           espaco: { select: { id: true, nome: true, tipo: true } },
         },
-      }),
-      prisma.avaliacaoCrowdsourcing.create({
+      });
+      const criada = await tx.avaliacaoCrowdsourcing.create({
         data: dadosAvaliacaoValidados,
-      }),
-    ]);
+      });
+      return [atualizada, criada];
+    });
 
-    reservaConcluida = resultadoTransacao[0];
-    avaliacaoCriada = resultadoTransacao[1];
+    reservaConcluida = reservaTransacao;
+    avaliacaoCriada = avaliacaoTransacao;
   } else {
     reservaConcluida = await prisma.reserva.update({
       where: { id: idNum },
@@ -424,13 +466,16 @@ async function realizarCheckOut(reservaId, corpoRequisicao = {}, usuarioAutentic
     });
   }
 
-  const espacoAtualizado = await buscarEspacoPorId(reserva.espacoId);
+  const espacoAtualizado = await buscarEspacoPorId(reserva.espacoId, usuarioAutenticado);
 
   return {
     mensagem: avaliacaoCriada
       ? 'Check-out concluído e relato colaborativo registrado! A vaga foi liberada.'
       : 'Check-out concluído com sucesso! A vaga foi liberada.',
-    reserva: enriquecerReservaComTempoRestante(reservaConcluida),
+    reserva: sanitizarReservaParaExibicao(
+      enriquecerReservaComTempoRestante(reservaConcluida),
+      usuarioAutenticado
+    ),
     avaliacaoCriada,
     espacoAtualizado,
   };
@@ -472,11 +517,14 @@ async function cancelarReserva(reservaId, usuarioAutenticado = null) {
     },
   });
 
-  const espacoAtualizado = await buscarEspacoPorId(reserva.espacoId);
+  const espacoAtualizado = await buscarEspacoPorId(reserva.espacoId, usuarioAutenticado);
 
   return {
     mensagem: 'Reserva cancelada com sucesso. O assento foi liberado.',
-    reserva: enriquecerReservaComTempoRestante(reservaCancelada),
+    reserva: sanitizarReservaParaExibicao(
+      enriquecerReservaComTempoRestante(reservaCancelada),
+      usuarioAutenticado
+    ),
     espacoAtualizado,
   };
 }

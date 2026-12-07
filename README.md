@@ -29,9 +29,9 @@ Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou 
 4. **🤝 Atualização Colaborativa (Crowdsourcing):**
    - Ao realizar check-out ou enviar um relato avulso, o estudante avalia o nível de barulho real e a percepção de lotação naquele instante, mantendo o painel vivo sem depender de sensores físicos caros.
 5. **🔐 Autenticação com Login/Senha e Controle de Acesso (`USUARIO` & `ADMIN`) — *[Parte 2]*:**
-   - Hashing criptográfico nativo (`crypto.scrypt` + `timingSafeEqual`), sessão via token `HMAC-SHA256`, contas pré-populadas no Seed e gestão administrativa exclusiva (`POST`, `PATCH`, `DELETE /api/espacos`).
-6. **⏱️ Expiração Automática, Mapa Visual de Assentos, Recomendação e Modo Escuro:**
-   - Reconciliação automática de reservas vencidas, seletor visual interativo de posições livres/ocupadas no modal de reserva, card *"Recomendação Agora"*, ordenação inteligente, favoritos (`⭐`), *Auto-Sync* (`30s`) e alternância de **Modo Escuro / Claro**.
+   - Hashing criptográfico nativo (`crypto.scrypt` + `timingSafeEqual`), sessão via token `HMAC-SHA256`, *rate limiting* contra força bruta (`429`), mascaramento de e-mails para terceiros, contas pré-populadas no Seed e gestão administrativa exclusiva (`POST`, `PATCH`, `DELETE /api/espacos` e painel visual de `GET /api/auth/usuarios`).
+6. **⏱️ Expiração Automática, Mapa Visual de Assentos, Atomicidade ACID e Modo Escuro:**
+   - Reconciliação automática de reservas vencidas, proteção transacional contra *overbooking* concorrente (`FOR UPDATE` + índice único parcial), seletor visual interativo de posições livres/ocupadas, card *"Recomendação Agora"*, ordenação inteligente, favoritos (`⭐`), *Auto-Sync* (`30s`), acessibilidade em modais (`Esc`/ARIA) e **Modo Escuro / Claro**.
 
 ---
 
@@ -53,6 +53,9 @@ Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou 
 
 ```text
 TrabalhoLAB2/
+├── .github/
+│   └── workflows/
+│       └── ci.yml           # Pipeline de CI (Node 22, Prisma Generate, Syntax Check e Testes E2E)
 ├── docs/
 │   ├── kanban-prints/       # Prints da evolução do quadro de tarefas no GitHub Projects
 │   ├── arquitetura.md       # Especificação técnica, MER do banco de dados e contratos da API
@@ -60,15 +63,19 @@ TrabalhoLAB2/
 │   └── TASKS.md             # Plano de execução incremental em fases e cards do Kanban
 ├── src/
 │   ├── controllers/         # Controladores HTTP com tratamento try/catch e status semânticos
+│   ├── middlewares/         # Autenticação JWT/RBAC, headers de segurança e rate limiting
 │   ├── routes/              # Definição das rotas RESTful da aplicação
-│   ├── services/            # Regras de negócio, cálculo do semáforo e validações
-│   ├── lib/                 # Instância singleton do Prisma Client
-│   ├── app.js               # Configuração do Express e middlewares
-│   └── server.js            # Inicialização do servidor HTTP
-├── public/                  # Frontend Web (HTML5, CSS3/Tailwind e scripts Fetch API)
+│   ├── services/            # Regras de negócio, cálculo do semáforo, transações ACID e validações
+│   ├── lib/                 # Singleton Prisma (reconexão automática), fallback em memória e criptografia
+│   ├── tests/               # Suíte automatizada de domínio/API E2E e verificador de sintaxe
+│   ├── app.js               # Configuração do Express, CORS, headers defensivos e middlewares
+│   └── server.js            # Inicialização do servidor HTTP com graceful shutdown
+├── public/                  # Frontend Web (HTML5, CSS3/Tailwind, Modo Escuro e Fetch API)
 ├── prisma/
-│   ├── schema.prisma        # Modelagem relacional 1:N (Espaco, Reserva, AvaliacaoCrowdsourcing)
-│   └── seed.js              # População inicial do banco de dados para testes
+│   ├── migrations/          # Migrations SQL versionadas (inclui índice único parcial de assentos)
+│   ├── schema.prisma        # Modelagem relacional 1:N (Usuario, Espaco, Reserva, AvaliacaoCrowdsourcing)
+│   └── seed.js              # População inicial idempotente do banco de dados
+├── AGENTS.md                # Contrato obrigatório de engenharia para Agentes de IA
 ├── .env.example             # Modelo de variáveis de ambiente seguras
 ├── .gitignore               # Arquivos ignorados pelo Git
 ├── docker-compose.yml       # Orquestração do container PostgreSQL com volume nomeado
@@ -82,7 +89,7 @@ TrabalhoLAB2/
 
 - 📄 **[Especificação Funcional (`docs/SPEC.md`)](./docs/SPEC.md):** Personas, regras de negócio do semáforo, casos de uso e critérios de aceitação.
 - 🏗️ **[Arquitetura e Contratos da API (`docs/arquitetura.md`)](./docs/arquitetura.md):** Diagrama de camadas, MER do banco de dados e payloads JSON de todos os endpoints.
-- 📋 **[Plano de Tarefas e Kanban (`docs/TASKS.md`)](./docs/TASKS.md):** Cronograma dividido em fases (Fase 0 a Fase 5) e cards para o GitHub Projects.
+- 📋 **[Plano de Tarefas e Kanban (`docs/TASKS.md`)](./docs/TASKS.md):** Cronograma dividido em fases (Fase 0 a Fase 11) e cards (`TASK-01` a `TASK-37`) para o GitHub Projects.
 - 🤖 **[Relatório Analítico de IA e Code Review (`DOCUMENTACAO_IA.md`)](./DOCUMENTACAO_IA.md):** Histórico de prompts, decisões arquiteturais e auditoria técnica realizada pela dupla.
 
 ---
@@ -98,8 +105,6 @@ Certifique-se de ter instalado em sua máquina:
 ---
 
 ## 🚀 Guia Passo a Passo de Execução Local
-
-> *Nota: Os comandos executáveis abaixo entram em vigor a partir da aprovação para a **Fase 1** do cronograma de desenvolvimento.*
 
 ### 1. Clonar o repositório e instalar dependências
 ```bash
@@ -123,6 +128,8 @@ DB_PORT=5432
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/waze_espacos_db?schema=public"
 AUTH_SECRET="spotstudy_waze_dev_secret_2026"
 AUTH_EXPIRACAO_HORAS=24
+CORS_ORIGIN=""
+AUTH_RATE_LIMIT_MAX=30
 ```
 
 ### 3. Subir o Banco de Dados PostgreSQL via Docker Compose (ou PostgreSQL 16 local)
@@ -135,8 +142,9 @@ docker compose up -d
 npm run db:setup
 ```
 
-### 5. Iniciar o Servidor em Modo de Desenvolvimento (Nodemon) e Validar Testes
+### 5. Verificar Sintaxe, Validar Testes Automatizados e Iniciar o Servidor
 ```bash
+npm run check
 npm test
 npm run dev
 ```
@@ -160,9 +168,9 @@ Acesse a aplicação no navegador em: **`http://localhost:3000`**
 
 | Método | Rota | Descrição | Status HTTP Esperados |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | Verifica status da API e conexão com o banco | `200`, `500` |
-| `POST` | `/api/auth/login` | Autentica usuário (`USUARIO` ou `ADMIN`) e gera token | `200`, `400`, `401`, `500` |
-| `POST` | `/api/auth/registro` | Registra nova conta de estudante (`papel: USUARIO`) | `201`, `400`, `409`, `500` |
+| `GET` | `/api/health` | Verifica status da API, conexão e `modoPersistencia` | `200`, `500` |
+| `POST` | `/api/auth/login` | Autentica usuário (`USUARIO` ou `ADMIN`) e gera token | `200`, `400`, `401`, `429`, `500` |
+| `POST` | `/api/auth/registro` | Registra nova conta de estudante (`papel: USUARIO`) | `201`, `400`, `409`, `429`, `500` |
 | `GET` | `/api/auth/me` | Retorna o perfil autenticado pelo token Bearer | `200`, `401`, `500` |
 | `GET` | `/api/auth/usuarios` | Lista usuários cadastrados (exclusivo `ADMIN`) | `200`, `401`, `403`, `500` |
 | `GET` | `/api/espacos` | Lista espaços com Semáforo, filtros e ordenação | `200`, `400`, `500` |
@@ -170,8 +178,8 @@ Acesse a aplicação no navegador em: **`http://localhost:3000`**
 | `POST` | `/api/espacos` | Cadastra novo espaço parceiro (exclusivo `ADMIN`) | `201`, `400`, `401`, `403`, `500` |
 | `PATCH` | `/api/espacos/:id` | Atualiza dados/capacidade de um espaço (`ADMIN`) | `200`, `400`, `401`, `403`, `404`, `500` |
 | `DELETE` | `/api/espacos/:id` | Remove espaço parceiro da plataforma (`ADMIN`) | `200`, `400`, `401`, `403`, `404`, `500` |
-| `GET` | `/api/reservas` | Lista reservas com tempo restante e filtro `apenasMinhas` | `200`, `400`, `401`, `500` |
-| `POST` | `/api/reservas` | Cria reserva rápida de assento (bloco de 2 a 4h) | `201`, `400`, `404`, `500` |
+| `GET` | `/api/reservas` | Lista reservas com tempo restante e e-mail mascarado p/ terceiros | `200`, `400`, `401`, `500` |
+| `POST` | `/api/reservas` | Cria reserva rápida de assento (bloco de 2 a 4h, exige login) | `201`, `400`, `401`, `404`, `409`, `500` |
 | `PATCH` | `/api/reservas/:id/checkin` | Realiza Check-in na bancada/assento reservado | `200`, `400`, `401`, `403`, `404`, `500` |
 | `PATCH` | `/api/reservas/:id/checkout` | Realiza Check-out (libera vaga + avaliação opcional) | `200`, `400`, `401`, `403`, `404`, `500` |
 | `PATCH` | `/api/reservas/:id/cancelar` | Cancela uma reserva ativa e libera o assento | `200`, `400`, `401`, `403`, `404`, `500` |

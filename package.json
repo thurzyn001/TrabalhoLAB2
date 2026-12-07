@@ -1,5 +1,5 @@
 {
-  "name": "waze-espacos-estudo-coworking",
+  "name": "spotstudy-espacos-estudo",
   "version": "1.0.0",
   "description": "SpotStudy - Plataforma de Espaços de Estudo e Coworking em Tempo Real (Laboratório de Programação)",
   "main": "src/server.js",
@@ -9,18 +9,19 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
+    "check": "node src/tests/check-syntax.js",
     "test": "node src/tests/validacao-criterios.test.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio",
-    "db:setup": "prisma migrate dev --name init && prisma db seed"
+    "db:setup": "prisma migrate deploy && prisma db seed"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
   },
   "keywords": [
-    "waze-estudo",
+    "spotstudy",
     "coworking",
     "lotacao-tempo-real",
     "crowdsourcing",

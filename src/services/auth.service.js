@@ -34,17 +34,17 @@ function sanitizarUsuarioPublico(usuario) {
 async function registrarUsuario(dados = {}) {
   const { nome, email, senha } = dados;
 
-  if (!nome || String(nome).trim().length < 2) {
-    throw criarErroDominio('O nome do usuário é obrigatório (mínimo de 2 caracteres).', 400);
+  if (!nome || String(nome).trim().length < 2 || String(nome).trim().length > 120) {
+    throw criarErroDominio('O nome do usuário é obrigatório (entre 2 e 120 caracteres).', 400);
   }
 
   const emailNormalizado = String(email || '').trim().toLowerCase();
-  if (!emailNormalizado || !REGEX_EMAIL_SIMPLES.test(emailNormalizado)) {
-    throw criarErroDominio('Informe um endereço de e-mail válido.', 400);
+  if (!emailNormalizado || emailNormalizado.length > 160 || !REGEX_EMAIL_SIMPLES.test(emailNormalizado)) {
+    throw criarErroDominio('Informe um endereço de e-mail válido (até 160 caracteres).', 400);
   }
 
-  if (!senha || String(senha).length < 6) {
-    throw criarErroDominio('A senha deve possuir pelo menos 6 caracteres.', 400);
+  if (!senha || String(senha).length < 6 || String(senha).length > 128) {
+    throw criarErroDominio('A senha deve possuir entre 6 e 128 caracteres.', 400);
   }
 
   const existente = await prisma.usuario.findUnique({

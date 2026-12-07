@@ -3,28 +3,51 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const prisma = require('./lib/prisma');
+const { aplicarHeadersSeguranca } = require('./middlewares/seguranca.middleware');
 const authRoutes = require('./routes/auth.routes');
 const espacoRoutes = require('./routes/espaco.routes');
 const reservaRoutes = require('./routes/reserva.routes');
 
 const app = express();
+const emProducao = process.env.NODE_ENV === 'production';
 
-// Middlewares Globais
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Desabilita assinatura X-Powered-By e aplica headers defensivos
+app.disable('x-powered-by');
+app.use(aplicarHeadersSeguranca);
+
+// Configuração de CORS parametrizável por ambiente (CORS_ORIGIN)
+const origensConfiguradas = String(process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors(
+    origensConfiguradas.length > 0
+      ? { origin: origensConfiguradas }
+      : undefined
+  )
+);
+
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // Servir arquivos estáticos do Frontend (pasta public/)
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// Rota de Healthcheck da API e Conexão com o Banco de Dados
+// Rota de Healthcheck da API e Transparência do Modo de Persistência (RNF02)
 app.get('/api/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
+    const modoPersistencia = prisma.obterModoConexao();
     return res.status(200).json({
       status: 'OK',
       servico: 'SpotStudy API',
-      bancoDeDados: 'CONECTADO',
+      bancoDeDados:
+        modoPersistencia === 'MEMORIA_SEED_FALLBACK'
+          ? 'FALLBACK_MEMORIA'
+          : 'CONECTADO',
+      modoPersistencia,
       timestamp: new Date().toISOString(),
     });
   } catch (erro) {
@@ -33,8 +56,9 @@ app.get('/api/health', async (req, res) => {
       status: 'DEGRADED',
       servico: 'SpotStudy API',
       bancoDeDados: 'DESCONECTADO',
-      mensagem: 'Não foi possível conectar ao banco PostgreSQL. Verifique se o container Docker está ativo.',
-      detalhes: erro.message,
+      mensagem:
+        'Não foi possível conectar ao banco PostgreSQL. Verifique se o serviço está ativo.',
+      detalhes: emProducao ? undefined : erro.message,
     });
   }
 });
@@ -65,7 +89,7 @@ app.use((err, req, res, next) => {
   return res.status(500).json({
     erro: true,
     mensagem: 'Erro interno inesperado no servidor.',
-    detalhes: err.message,
+    detalhes: emProducao ? undefined : err.message,
   });
 });
 

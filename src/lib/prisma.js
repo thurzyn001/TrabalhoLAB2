@@ -3,11 +3,12 @@ const { PrismaClient } = require('@prisma/client');
 const { criarBancoEmMemoria } = require('./memoria-fallback');
 
 /**
- * Instância singleton do PrismaClient com detecção ultrarrápida (200ms):
- * - Quando o container PostgreSQL (Docker) está ativo na porta 5432, executa 100% no PostgreSQL real.
- * - Caso a porta 5432 não esteja aberta (ex: máquina aguardando reinício do Windows para ativar
- *   a virtualização do WSL 2 / Docker), chaveia instantaneamente (sem travar 30s) para o motor
- *   em memória pré-populado com o Seed oficial.
+ * Instância singleton do PrismaClient com detecção ultrarrápida (250ms),
+ * reconexão automática periódica (a cada 5s) e suporte a transações ACID reais:
+ * - Quando o PostgreSQL (:5432) está acessível, executa 100% no banco real
+ *   (inclusive com prismaReal.$transaction interativa com BEGIN/COMMIT/ROLLBACK).
+ * - Quando o PostgreSQL está indisponível, chaveia instantaneamente para o motor
+ *   em memória com rollback por snapshot e tenta reconectar automaticamente.
  */
 const globalForPrisma = globalThis;
 
@@ -67,7 +68,16 @@ async function bancoPostgresEstaAcessivel() {
     return false;
   }
 
-  return !usandoFallback;
+  // Reconexão automática caso o PostgreSQL volte a ficar online
+  if (usandoFallback) {
+    usandoFallback = false;
+    avisoExibido = false;
+    console.info(
+      `✅ [RECONEXÃO ATIVA]: PostgreSQL (:${porta}) disponível novamente. Operando no banco real.`
+    );
+  }
+
+  return true;
 }
 
 function ehErroConexaoBanco(erro) {
@@ -87,10 +97,12 @@ function ehErroConexaoBanco(erro) {
 
 function ativarAvisoFallback() {
   usandoFallback = true;
+  portaPostgresAberta = false;
+  ultimaVerificacaoTcp = Date.now();
   if (!avisoExibido) {
     avisoExibido = true;
     console.warn(
-      '⚠️ [MODO RESILIENTE ATIVO]: Container PostgreSQL (:5432) offline. ' +
+      '⚠️ [MODO RESILIENTE ATIVO]: PostgreSQL offline. ' +
         'Operando instantaneamente com o banco em memória pré-populado (Seed Oficial)!'
     );
   }
@@ -143,8 +155,30 @@ const prisma = {
     }
   },
 
-  async $transaction(operacoes) {
-    return Promise.all(operacoes);
+  /**
+   * Executa transação ACID real:
+   * - Callback interativo `async (tx) => ...` (recomendado): utiliza `prismaReal.$transaction(fn)`
+   *   no PostgreSQL ou transação com snapshot + rollback completo no motor em memória.
+   * - Array de Promises (compatibilidade legada): executa com Promise.all.
+   */
+  async $transaction(fnOuOperacoes, opcoes) {
+    if (typeof fnOuOperacoes === 'function') {
+      const acessivel = await bancoPostgresEstaAcessivel();
+      if (!acessivel) {
+        return memoriaFallback.$transaction(fnOuOperacoes);
+      }
+      try {
+        return await prismaReal.$transaction(fnOuOperacoes, opcoes);
+      } catch (erro) {
+        if (ehErroConexaoBanco(erro)) {
+          ativarAvisoFallback();
+          return memoriaFallback.$transaction(fnOuOperacoes);
+        }
+        throw erro;
+      }
+    }
+
+    return Promise.all(fnOuOperacoes);
   },
 
   async $disconnect() {
@@ -154,7 +188,7 @@ const prisma = {
   },
 
   obterModoConexao() {
-    return usandoFallback ? 'MEMORIA_SEED_FALLBACK' : 'POSTGRESQL_DOCKER';
+    return usandoFallback ? 'MEMORIA_SEED_FALLBACK' : 'POSTGRESQL';
   },
 };
 

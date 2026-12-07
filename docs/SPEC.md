@@ -96,9 +96,10 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
    - Senhas nunca são armazenadas ou trafegadas em texto puro após o recebimento: utiliza-se derivação criptográfica com *salt* aleatório (`crypto.scrypt` nativo do Node.js + comparação em tempo constante `timingSafeEqual`).
    - A autenticação bem-sucedida emite um **Token Bearer assinado (`HMAC-SHA256`)** com expiração configurável via `.env`.
    - O auto-cadastro (`POST /api/auth/registro`) cria exclusivamente contas com papel `USUARIO`, bloqueando qualquer tentativa de escalonamento de privilégio via payload.
-3. **Autenticação Obrigatória e Proteção de Propriedade nas Reservas:**
+3. **Autenticação Obrigatória, Privacidade e Proteção de Propriedade nas Reservas:**
    - A criação e as mutações de reservas (`POST /api/reservas`, `PATCH /api/reservas/:id/checkin`, `checkout` e `cancelar`) exigem sessão autenticada válida (`401 Unauthorized` para usuários deslogados).
-   - Quando uma reserva estiver vinculada a um `usuarioId`, outro usuário com papel `USUARIO` não pode alterá-la (`403 Forbidden`), cabendo essa ação apenas ao titular ou a um `ADMIN`.
+   - Reservas vinculadas a um `usuarioId` só podem ser alteradas pelo próprio titular ou por um `ADMIN` (`403 Forbidden`). Reservas legadas/seed sem `usuarioId` só podem ser administradas por `ADMIN` (`403 Forbidden` para `USUARIO` comum).
+   - **Privacidade de E-mails:** Nas listagens públicas (`GET /api/reservas` e `GET /api/espacos/:id`), `emailUsuario` é mascarado (`es***@spotstudy.local`) para visitantes e terceiros, sendo exibido por completo apenas ao próprio titular e a administradores (`ADMIN`).
 4. **Seed Obrigatório de Contas:**
    - O script `prisma/seed.js` (e o motor de contingência em memória) deve provisionar contas prontas de demonstração tanto de `ADMIN` quanto de `USUARIO`.
 
@@ -244,13 +245,25 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 - **Dado** que o cliente envie `?corSemaforo=AZUL` ou `?ordenarPor=ALEATORIO` em `GET /api/espacos`,
 - **Então** a API deve rejeitar a consulta com `400 Bad Request` e mensagem clara listando os valores permitidos.
 
+### CA10 — Integridade Transacional e Proteção contra Concorrência (*Overbooking Zero*) — *[Refinamento]*
+- **Dado** duas requisições concorrentes de `POST /api/reservas` tentando reservar o mesmo assento simultaneamente no mesmo espaço,
+- **Então** apenas uma delas deve ser confirmada (`201 Created`) e a outra deve ser rejeitada (`400 Bad Request` ou `409 Conflict`), preservada por transação ACID e índice único parcial no PostgreSQL.
+
+### CA11 — Privacidade de E-mails e Proteção de Reservas sem Titular — *[Refinamento]*
+- **Dado** uma consulta de reservas feita por um visitante ou por outro estudante comum,
+- **Então** o campo `emailUsuario` de terceiros deve ser retornado mascarado, e tentativas de um `USUARIO` comum alterar reserva sem titular (`usuarioId: null`) devem retornar `403 Forbidden`.
+
+### CA12 — Validação de Valores Numéricos, Headers de Segurança e *Rate Limiting* — *[Refinamento]*
+- **Dado** um `POST` ou `PATCH /api/espacos` com `valorConsumoMinimo` negativo ou inválido (`NaN`), **Então** a API deve retornar `400 Bad Request`.
+- **Dado** excesso de tentativas nas rotas `/api/auth/login` ou `/api/auth/registro` a partir do mesmo IP dentro da janela configurada, **Então** a API deve responder `429 Too Many Requests`.
+
 ---
 
 ## 6. Requisitos Não-Funcionais (RNF)
 
 - **RNF01 — Runtime Backend:** Node.js versão LTS (entre `22.x` e `24.x`) com Express e `nodemon` para hot-reload em desenvolvimento.
-- **RNF02 — Persistência e Containerização:** Banco de dados PostgreSQL (`15` ou `16`) executando em container Docker orquestrado via `docker-compose.yml`, com volume nomeado para persistência e credenciais isoladas em arquivo `.env`.
-- **RNF03 — ORM e Integridade Referencial:** Prisma ORM gerenciando o schema e as migrações, garantindo chaves estrangeiras (`1:N`) entre `Espaco -> Reserva`, `Espaco -> AvaliacaoCrowdsourcing` e vínculo opcional `Usuario -> Reserva / AvaliacaoCrowdsourcing`.
-- **RNF04 — Arquitetura e Tratamento de Erros:** Separação estrita em camadas (`routes`, `controllers`, `services`, `middlewares`), com blocos `try/catch` em todos os controllers e códigos HTTP semânticos (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`).
-- **RNF05 — Usabilidade e Responsividade:** Interface web responsiva (Mobile-First e Desktop) consumindo a API via `Fetch API` nativa.
-- **RNF06 — Segurança Criptográfica Nativa:** Hashing de senhas com `crypto.scrypt` + *salt* aleatório de 16 bytes, comparação `timingSafeEqual` e tokens assinados via `HMAC-SHA256` utilizando segredo em `.env` (`AUTH_SECRET`), sem expor `senhaHash` em nenhum endpoint JSON.
+- **RNF02 — Persistência, Reconexão e Containerização:** Banco de dados PostgreSQL (`15` ou `16`) executando em container Docker (`docker-compose.yml` com volume nomeado) ou serviço local, com fallback resiliente em memória capaz de reconectar automaticamente e transparência de `modoPersistencia` em `/api/health`.
+- **RNF03 — ORM, Atomicidade e Integridade Referencial:** Prisma ORM gerenciando o schema, transações ACID reais (`$transaction` interativa), índice único parcial de assentos ativos e chaves estrangeiras (`1:N`) entre `Espaco -> Reserva`, `Espaco -> AvaliacaoCrowdsourcing` e vínculo opcional `Usuario -> Reserva / AvaliacaoCrowdsourcing`.
+- **RNF04 — Arquitetura e Tratamento de Erros:** Separação estrita em camadas (`routes`, `middlewares`, `controllers`, `services`), blocos `try/catch` em todos os controllers, códigos HTTP semânticos (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `429`, `500`) e omissão de detalhes internos em `NODE_ENV=production`.
+- **RNF05 — Usabilidade, Acessibilidade (A11y) e Responsividade:** Interface web responsiva (Mobile-First e Desktop) consumindo a API via `Fetch API` nativa, com suporte a Modo Escuro de alto contraste, fechamento de modais por `Escape`/backdrop e atributos ARIA semânticos.
+- **RNF06 — Segurança Criptográfica Nativa e Proteção HTTP:** Hashing de senhas com `crypto.scrypt` + *salt* aleatório de 16 bytes, comparação `timingSafeEqual`, tokens assinados via `HMAC-SHA256` (`AUTH_SECRET` obrigatório em produção), headers defensivos (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) e *rate limiting* nativo em autenticação.

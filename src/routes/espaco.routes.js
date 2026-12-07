@@ -9,8 +9,8 @@ const {
 const router = express.Router();
 
 // Consulta pública de Espaços de Estudo e Coworking (/api/espacos)
-router.get('/', espacoController.listarEspacos);
-router.get('/:id', espacoController.buscarEspacoPorId);
+router.get('/', autenticarOpcional, espacoController.listarEspacos);
+router.get('/:id', autenticarOpcional, espacoController.buscarEspacoPorId);
 
 // Gestão administrativa de Espaços (Exclusivo ADMIN - RN05 / RN07)
 router.post('/', exigirAutenticacao, exigirAdmin, espacoController.criarEspaco);
