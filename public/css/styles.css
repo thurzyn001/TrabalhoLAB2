@@ -497,8 +497,44 @@ html.dark .text-slate-800 {
 
 /* Preserva texto escuro de alto contraste sobre botões sólidos brilhantes */
 html.dark .bg-emerald-500.text-slate-950,
+html.dark .bg-amber-400.text-slate-950,
+html.dark .bg-amber-400\/95.text-slate-950,
 html.dark .bg-amber-500.text-slate-950 {
   color: #020617 !important;
+}
+
+/* Botões Curtir/Seguir sobre a capa no perfil do estabelecimento (alto contraste claro & escuro) */
+.btn-capa-neutro {
+  background-color: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(6px);
+}
+
+.btn-capa-neutro:hover {
+  background-color: #ffffff;
+}
+
+html.dark .btn-capa-neutro {
+  background-color: rgba(15, 23, 42, 0.9) !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+html.dark .btn-capa-neutro:hover {
+  background-color: rgba(30, 41, 59, 0.96) !important;
+}
+
+.btn-capa-curtido {
+  background-color: #f43f5e !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(254, 205, 211, 0.55) !important;
+}
+
+.btn-capa-seguindo {
+  background-color: #fbbf24 !important;
+  color: #020617 !important;
+  border: 1px solid rgba(254, 243, 199, 0.7) !important;
 }
 
 html.dark .text-slate-700,

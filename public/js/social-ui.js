@@ -835,11 +835,11 @@
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" data-detalhes-acao="curtir-espaco" data-espaco-id="${espaco.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                  social.euCurti ? 'bg-rose-500 text-white' : 'bg-white/95 text-slate-800 hover:bg-white'
+                <button type="button" data-detalhes-acao="curtir-espaco" data-espaco-id="${espaco.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm transition ${
+                  social.euCurti ? 'btn-capa-curtido' : 'btn-capa-neutro'
                 }">${app.icone(social.euCurti ? 'heartFilled' : 'heart', 'w-3.5 h-3.5')} <span>${social.euCurti ? 'Curtido' : 'Curtir'}</span></button>
-                <button type="button" data-detalhes-acao="seguir-espaco" data-espaco-id="${espaco.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                  social.euSigo ? 'bg-amber-400 text-slate-950' : 'bg-white/95 text-slate-800 hover:bg-white'
+                <button type="button" data-detalhes-acao="seguir-espaco" data-espaco-id="${espaco.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm transition ${
+                  social.euSigo ? 'btn-capa-seguindo' : 'btn-capa-neutro'
                 }">${app.icone(social.euSigo ? 'starFilled' : 'star', 'w-3.5 h-3.5')} <span>${social.euSigo ? 'Seguindo' : 'Seguir'}</span></button>
                 ${
                   ehAdmin

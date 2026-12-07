@@ -447,6 +447,8 @@ function atualizarInterfaceAutenticacao() {
   const btnUsuarios = document.getElementById('btn-abrir-usuarios');
   const btnNotificacoes = document.getElementById('btn-abrir-notificacoes');
   const containerFiltroMinhas = document.getElementById('container-filtro-minhas');
+  const secaoReservas = document.getElementById('secao-reservas');
+  const linkFooterReservas = document.getElementById('link-footer-reservas');
   const bannerSuspensao = document.getElementById('banner-conta-suspensa');
   const textoSuspensao = document.getElementById('texto-banner-suspensao');
 
@@ -456,6 +458,8 @@ function atualizarInterfaceAutenticacao() {
     areaLogado?.classList.add('flex');
     btnNotificacoes?.classList.remove('hidden');
     btnNotificacoes?.classList.add('inline-flex');
+    secaoReservas?.classList.remove('hidden');
+    linkFooterReservas?.classList.remove('hidden');
 
     if (nomeUsuarioEl) {
       nomeUsuarioEl.textContent = estadoGlobal.usuario.nome;
@@ -524,6 +528,8 @@ function atualizarInterfaceAutenticacao() {
     areaLogado?.classList.remove('flex');
     btnNotificacoes?.classList.add('hidden');
     btnNotificacoes?.classList.remove('inline-flex');
+    secaoReservas?.classList.add('hidden');
+    linkFooterReservas?.classList.add('hidden');
     btnNovoEspaco?.classList.add('hidden');
     btnNovoEspaco?.classList.remove('flex');
     btnUsuarios?.classList.add('hidden');
