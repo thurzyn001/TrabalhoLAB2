@@ -88,14 +88,15 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 
 ---
 
-### RN05 — Autenticação por Login/Senha e Controle de Acesso Baseado em Papel (`USUARIO` e `ADMIN`) — *[Parte 2]*
+### RN05 — Autenticação por Login/Senha e Controle de Acesso Baseado em Papel (`USUARIO`, `DONO` e `ADMIN`) — *[Parte 2]*
 1. **Perfis de Acesso (`PapelUsuario`):**
    - `USUARIO` (Estudante / Profissional): Pode criar conta própria, autenticar-se, realizar reservas rápidas vinculadas à sua conta, enviar relatos colaborativos com identidade preenchida automaticamente e gerenciar suas próprias reservas.
-   - `ADMIN` (Administrador / Gestor Parceiro): Possui todas as permissões de `USUARIO` e detém exclusividade sobre a **gestão administrativa de espaços** (criar, editar e excluir espaços parceiros), visualização de todas as reservas da plataforma e consulta da lista de usuários cadastrados.
+   - `DONO` (Dono / Gestor de Loja ou Estabelecimento): Pode se cadastrar diretamente no registro público informando e-mail de login, e-mail de contato público da loja, senha e dados iniciais do estabelecimento. Sua conta inicia em estado `PENDENTE` até ser **verificada/aprovada por um `ADMIN`**. Após verificação, pode criar, editar e excluir **os próprios estabelecimentos** (`donoId === usuario.id`) e publicar comunicados oficiais neles.
+   - `ADMIN` (Administrador da Plataforma): Possui todas as permissões de `USUARIO` e detém gestão global sobre qualquer espaço parceiro (criar, editar, excluir, suspender, banir e reativar), verificação de contas `DONO`, visualização de todas as reservas sem censura e moderação de contas.
 2. **Segurança de Senhas e Sessão:**
    - Senhas nunca são armazenadas ou trafegadas em texto puro após o recebimento: utiliza-se derivação criptográfica com *salt* aleatório (`crypto.scrypt` nativo do Node.js + comparação em tempo constante `timingSafeEqual`).
    - A autenticação bem-sucedida emite um **Token Bearer assinado (`HMAC-SHA256`)** com expiração configurável via `.env`.
-   - O auto-cadastro (`POST /api/auth/registro`) cria exclusivamente contas com papel `USUARIO`, bloqueando qualquer tentativa de escalonamento de privilégio via payload.
+   - O auto-cadastro (`POST /api/auth/registro`) aceita apenas conta pessoal (`USUARIO`, padrão) ou conta de loja (`DONO`, iniciando com `statusVerificacao = 'PENDENTE'`), bloqueando qualquer tentativa de auto-promoção para `ADMIN` via payload.
 3. **Autenticação Obrigatória, Privacidade Estrita e Proteção de Propriedade nas Reservas:**
    - A criação e as mutações de reservas (`POST /api/reservas`, `PATCH /api/reservas/:id/checkin`, `checkout` e `cancelar`) exigem sessão autenticada válida (`401 Unauthorized` para usuários deslogados).
    - **Privacidade Estrita na Listagem (`GET /api/reservas`):**
@@ -119,9 +120,10 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 
 ---
 
-### RN07 — Gestão Completa de Espaços (`CRUD`) e Seletor Visual de Assentos — *[Parte 2]*
-1. **Edição e Exclusão de Espaços (`ADMIN`):**
-   - Administradores podem atualizar dados cadastrais, infraestrutura e `capacidadeTotal` de um espaço (`PATCH /api/espacos/:id`) ou removê-lo (`DELETE /api/espacos/:id`).
+### RN07 — Gestão Completa de Espaços (`CRUD`) por Donos Verificados e Admins + Seletor Visual de Assentos — *[Parte 2]*
+1. **Criação, Edição e Exclusão de Espaços (`ADMIN` e `DONO` Verificado):**
+   - Administradores podem criar, atualizar ou remover qualquer espaço da plataforma (`POST`, `PATCH` e `DELETE /api/espacos/:id`).
+   - Donos de estabelecimento (`DONO`) com `statusVerificacao === 'APROVADO'` e conta `ATIVA` podem criar novos locais vinculados à própria conta (`donoId`) e editar ou excluir **exclusivamente os próprios locais** (recebendo `403 Forbidden` em locais de terceiros ou enquanto estiverem com verificação `PENDENTE`/`REJEITADO`).
    - **Regra de Integridade na Redução de Capacidade:** Não é permitido reduzir `capacidadeTotal` para um valor menor que a quantidade de reservas ativas (`ATIVA` ou `EM_ANDAMENTO`) naquele instante (`400 Bad Request`).
 2. **Mapa / Seletor Visual de Assentos no Modal de Reserva:**
    - Ao abrir o modal de Reserva Rápida de um espaço, a interface gera e exibe um mapa visual de assentos compatível com a `capacidadeTotal` do local, marcando em vermelho bloqueado os assentos já ocupados (`reservasAtivas`) e em verde selecionável as posições livres, preenchendo o `identificadorAssento` com um clique.
@@ -173,7 +175,22 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 2. **Feed de Atividades da Rede (`GET /api/feed`):** consolida cronologicamente avisos e comunicados oficiais dos estabelecimentos seguidos e relatos publicados por amigos e pessoas seguidas.
 3. **Estatísticas e Badges Automáticos:** calcula métricas reais (`horasEstudadas`, `totalAvisos`, `likesRecebidos`, `espacosVisitados`, `totalAmigos`) e concede selos SVG automáticos no perfil.
 4. **Presença Opt-in ("Estudando agora"):** exibe check-in ativo no perfil e contador discreto *"X amigos estudando aqui agora"* nos espaços respeitando rigorosamente `visibilidadePresenca` (`NINGUEM` | `AMIGOS` | `PUBLICO`).
-5. **Comunicados Oficiais (`ComunicadoEspaco`):** administradores podem publicar e fixar avisos oficiais no perfil dos estabelecimentos, notificando seguidores automaticamente.
+5. **Comunicados Oficiais (`ComunicadoEspaco`):** administradores e donos verificados (nos próprios estabelecimentos) podem publicar e fixar avisos oficiais no perfil dos estabelecimentos, notificando seguidores automaticamente.
+
+---
+
+### RN13 — Cadastro de Lojas/Estabelecimentos, Verificação Administrativa, Moderação de Locais e Código de Regras — *[Parte 2 / Ecossistema]*
+1. **Cadastro de Loja / Dono de Estabelecimento:**
+   - Na tela de entrada (com convite *"Ainda não possui conta? Registre-se aqui"*) e no menu hambúrguer, é possível criar tanto uma **Conta Pessoal (`USUARIO`)** quanto uma **Conta de Loja/Estabelecimento (`DONO`)** informando nome do responsável, e-mail de login, e-mail de contato público da loja, senha e (opcionalmente) os dados do primeiro estabelecimento.
+   - Toda conta `DONO` nasce com `statusVerificacao = 'PENDENTE'` e seu estabelecimento inicial (se informado) nasce com `statusModeracao = 'PENDENTE_VERIFICACAO'` (oculto do catálogo público até aprovação). Administradores recebem notificação automática de nova verificação pendente.
+2. **Aprovação e Rejeição pelo `ADMIN`:**
+   - O `ADMIN` revisa solicitações em `GET /api/admin/verificacoes` e pode **Aprovar** (`POST /api/admin/verificacoes/:usuarioId/aprovar`, ativando a conta `DONO` e liberando seus locais pendentes para `ATIVO`) ou **Rejeitar** (`POST /api/admin/verificacoes/:usuarioId/rejeitar` com motivo obrigatório), notificando o dono automaticamente.
+3. **Suspensão e Banimento de Estabelecimentos (`StatusEspaco` & `RegistroModeracaoEspaco`):**
+   - Cada estabelecimento possui `statusModeracao`: `PENDENTE_VERIFICACAO`, `ATIVO`, `SUSPENSO` (com prazo `suspensoAte` reconciliado automaticamente ao vencer) ou `BANIDO`, com histórico auditável em `RegistroModeracaoEspaco`.
+   - **Estabelecimento `SUSPENSO`:** exibe alerta de suspensão com motivo e prazo, bloqueia novas reservas (`403 Forbidden`) e bloqueia publicação de comunicados/edição pelo dono até o término da suspensão.
+   - **Estabelecimento `BANIDO`:** é removido imediatamente do catálogo público, cancela reservas `ATIVA` pendentes (notificando os titulares), bloqueia novas reservas/avaliações (`403 Forbidden`) e impede alterações pelo dono até eventual reativação exclusiva por `ADMIN`.
+4. **Menu Hambúrguer Unificado e Seção de Regras:**
+   - O menu hambúrguer à esquerda reúne: (a) **Barra de Pesquisa e Filtros**, (b) **Regras da Plataforma** detalhadas separadamente para **Usuários** e **Estabelecimentos/Donos** (incluindo critérios de suspensão e banimento), e (c) atalhos contextuais de **Cadastro de Loja/Conta**, **Meus Estabelecimentos (`DONO`)** e **Verificação & Moderação de Estabelecimentos e Contas (`ADMIN`)**.
 
 ---
 
@@ -321,6 +338,14 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 ### CA17 — Etapa 3: Notificações, Feed da Rede, Comunicados, Badges e Presença Opt-in — *[Parte 2 / Social]*
 - **Dado** um `ADMIN` publicando um comunicado oficial em um espaço seguido por um estudante, **Então** o estudante deve receber uma notificação não lida e ver o comunicado no `GET /api/feed`.
 - **Dado** um usuário com `visibilidadePresenca = 'AMIGOS'` e reserva `EM_ANDAMENTO`, **Então** seus amigos devem visualizar sua presença ativa no espaço, enquanto não-amigos não devem vê-la.
+
+### CA18 — Cadastro de Dono de Loja, Verificação por Admin e Gestão pelo Proprietário — *[Parte 2 / Ecossistema]*
+- **Dado** um novo cadastro via `POST /api/auth/registro` com `tipoConta = 'ESTABELECIMENTO'`, `emailContato` e dados iniciais da loja, **Então** a conta deve ser criada com papel `DONO` e `statusVerificacao = 'PENDENTE'` (`201`), a loja deve iniciar como `PENDENTE_VERIFICACAO` (oculta no catálogo público) e o dono não pode criar/editar locais ativos antes da aprovação (`403`).
+- **Dado** que um `ADMIN` aprova a verificação (`POST /api/admin/verificacoes/:usuarioId/aprovar`), **Então** a conta `DONO` passa para `APROVADO`, sua loja fica `ATIVO` no catálogo público e o dono pode editar e excluir o próprio espaço (`200`), continuando bloqueado em espaços de terceiros (`403`).
+
+### CA19 — Suspensão e Banimento de Estabelecimentos por Quebra de Regras — *[Parte 2 / Ecossistema]*
+- **Dado** um estabelecimento suspenso por `ADMIN` (`POST /api/admin/espacos/:id/suspender`), **Quando** um estudante tentar reservar um assento nesse local, **Então** a API deve rejeitar com `403 Forbidden` informando o motivo e o prazo da suspensão.
+- **Dado** um estabelecimento banido por `ADMIN` (`POST /api/admin/espacos/:id/banir`), **Então** ele deve desaparecer da listagem pública (`GET /api/espacos`), cancelar reservas `ATIVA` pendentes, bloquear novas reservas (`403`) e poder ser reativado por `ADMIN` (`POST /api/admin/espacos/:id/reativar`), registrando o histórico completo em `GET /api/admin/espacos/:id/moderacao`.
 
 ---
 

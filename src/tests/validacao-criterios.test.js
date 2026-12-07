@@ -1338,6 +1338,298 @@ async function main() {
       assert.strictEqual(bPerfilVisitante.presencaAtual, null, 'Visitante não deve ver presença restrita a AMIGOS');
     });
 
+    await executarTeste('API 33 — CA18: Cadastro de dono de loja (PENDENTE), verificação Admin e CRUD exclusivo do proprietário', async () => {
+      const sufixo = Date.now();
+      // 1. Dono registra conta de estabelecimento com e-mail de contato + primeira loja
+      const rRegLoja = await fetch(`${baseUrl}/api/auth/registro`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipoConta: 'ESTABELECIMENTO',
+          nome: 'Gestor Loja Teste E2E',
+          email: `dono.e2e.${sufixo}@spotstudy.local`,
+          emailContato: `contato.e2e.${sufixo}@spotstudy.local`,
+          senha: 'Loja@123',
+          estabelecimento: {
+            nome: `Cafeteria E2E ${sufixo}`,
+            tipo: 'CAFETERIA',
+            endereco: 'Rua das Acácias, 900 - Setor E2E',
+            capacidadeTotal: 10,
+            horarioFuncionamento: '08:00 às 20:00',
+            descricao: 'Estabelecimento criado no teste E2E para verificação administrativa.',
+          },
+        }),
+      });
+      assert.strictEqual(rRegLoja.status, 201);
+      const bRegLoja = await rRegLoja.json();
+      assert.strictEqual(bRegLoja.usuario.papel, 'DONO');
+      assert.strictEqual(bRegLoja.usuario.statusVerificacao, 'PENDENTE');
+      assert.strictEqual(bRegLoja.usuario.emailContato, `contato.e2e.${sufixo}@spotstudy.local`);
+      assert.ok(bRegLoja.espacoPendente?.id);
+      assert.strictEqual(bRegLoja.espacoPendente.statusModeracao, 'PENDENTE_VERIFICACAO');
+
+      const tokenDono = bRegLoja.token;
+      const donoId = bRegLoja.usuario.id;
+      const lojaInicialId = bRegLoja.espacoPendente.id;
+      usuariosTemporariosIds.push(donoId);
+      espacosTemporariosIds.push(lojaInicialId);
+
+      // 2. Loja pendente NÃO aparece no catálogo público, mas aparece em ?apenasMeus=true
+      const rPublicoAntes = await fetch(`${baseUrl}/api/espacos`);
+      const listaPublicaAntes = await rPublicoAntes.json();
+      assert.ok(
+        !listaPublicaAntes.some((e) => e.id === lojaInicialId),
+        'Loja pendente de verificação não deve aparecer no catálogo público'
+      );
+
+      const rMeusAntes = await fetch(`${baseUrl}/api/espacos?apenasMeus=true`, {
+        headers: { Authorization: `Bearer ${tokenDono}` },
+      });
+      const listaMeusAntes = await rMeusAntes.json();
+      assert.ok(listaMeusAntes.some((e) => e.id === lojaInicialId));
+
+      // 3. Dono pendente NÃO consegue criar/editar locais (403) e estudante NÃO consegue reservar (403)
+      const rCriarPendente = await fetch(`${baseUrl}/api/espacos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenDono}` },
+        body: JSON.stringify({
+          nome: 'Tentativa Antes de Aprovar',
+          tipo: 'COWORKING',
+          endereco: 'Av. Teste, 100',
+          capacidadeTotal: 8,
+          horarioFuncionamento: '09:00 às 18:00',
+        }),
+      });
+      assert.strictEqual(rCriarPendente.status, 403);
+
+      const rReservaPendente = await fetch(`${baseUrl}/api/reservas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialA}` },
+        body: JSON.stringify({
+          espacoId: lojaInicialId,
+          identificadorAssento: 'Mesa Pendente 01',
+          duracaoHoras: 2,
+        }),
+      });
+      assert.strictEqual(rReservaPendente.status, 403);
+
+      // 4. ADMIN consulta verificações pendentes e aprova o dono
+      const rVerifs = await fetch(`${baseUrl}/api/admin/verificacoes`, {
+        headers: { Authorization: `Bearer ${tokenAdmin}` },
+      });
+      assert.strictEqual(rVerifs.status, 200);
+      const bVerifs = await rVerifs.json();
+      assert.ok(bVerifs.verificacoes.some((v) => v.id === donoId && v.statusVerificacao === 'PENDENTE'));
+
+      const rAprovar = await fetch(`${baseUrl}/api/admin/verificacoes/${donoId}/aprovar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({ observacao: 'Cadastro verificado no teste E2E.' }),
+      });
+      assert.strictEqual(rAprovar.status, 200);
+      const bAprovar = await rAprovar.json();
+      assert.strictEqual(bAprovar.usuario.statusVerificacao, 'APROVADO');
+      assert.ok(bAprovar.espacosAtivados >= 1);
+
+      // 5. Loja agora aparece no catálogo público; dono pode editar e publicar comunicado no próprio local
+      const rPublicoDepois = await fetch(`${baseUrl}/api/espacos`);
+      const listaPublicaDepois = await rPublicoDepois.json();
+      assert.ok(
+        listaPublicaDepois.some((e) => e.id === lojaInicialId && e.statusModeracao === 'ATIVO'),
+        'Loja deve aparecer ativa no catálogo público após aprovação do Admin'
+      );
+
+      const rEditarProprio = await fetch(`${baseUrl}/api/espacos/${lojaInicialId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenDono}` },
+        body: JSON.stringify({
+          capacidadeTotal: 15,
+          emailContato: `atendimento.e2e.${sufixo}@spotstudy.local`,
+        }),
+      });
+      assert.strictEqual(rEditarProprio.status, 200);
+      const bEditado = await rEditarProprio.json();
+      assert.strictEqual(bEditado.capacidadeTotal, 15);
+      assert.strictEqual(bEditado.emailContato, `atendimento.e2e.${sufixo}@spotstudy.local`);
+
+      const rComDono = await fetch(`${baseUrl}/api/espacos/${lojaInicialId}/comunicados`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenDono}` },
+        body: JSON.stringify({
+          titulo: 'Inauguração verificada',
+          conteudo: 'Tomadas USB-C disponíveis em todas as mesas.',
+        }),
+      });
+      assert.strictEqual(rComDono.status, 201);
+
+      // 6. Dono NÃO pode editar nem excluir espaço de terceiros (espaço 1 -> 403)
+      const rEditTerceiro = await fetch(`${baseUrl}/api/espacos/1`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenDono}` },
+        body: JSON.stringify({ nome: 'Tentativa Invasão' }),
+      });
+      assert.strictEqual(rEditTerceiro.status, 403);
+
+      const rDelTerceiro = await fetch(`${baseUrl}/api/espacos/1`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${tokenDono}` },
+      });
+      assert.strictEqual(rDelTerceiro.status, 403);
+
+      // 7. Dono verificado pode excluir seu próprio estabelecimento (200)
+      const rDelProprio = await fetch(`${baseUrl}/api/espacos/${lojaInicialId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${tokenDono}` },
+      });
+      assert.strictEqual(rDelProprio.status, 200);
+    });
+
+    await executarTeste('API 34 — CA19: Suspensão e banimento de estabelecimentos, cancelamento de reservas, reativação e recusa de verificação', async () => {
+      const sufixo = Date.now();
+      // Cria dono aprovado e estabelecimento próprio para testar moderação de estabelecimento
+      const rRegDono = await fetch(`${baseUrl}/api/auth/registro`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipoConta: 'ESTABELECIMENTO',
+          nome: 'Gestor Moderação E2E',
+          email: `dono.mod.${sufixo}@spotstudy.local`,
+          emailContato: `mod.loja.${sufixo}@spotstudy.local`,
+          senha: 'Loja@123',
+          estabelecimento: {
+            nome: `Espaço Moderação ${sufixo}`,
+            tipo: 'COWORKING',
+            endereco: 'Av. Central, 777 - Bloco Mod',
+            capacidadeTotal: 8,
+            horarioFuncionamento: '09:00 às 21:00',
+          },
+        }),
+      });
+      assert.strictEqual(rRegDono.status, 201);
+      const bRegDono = await rRegDono.json();
+      const donoId = bRegDono.usuario.id;
+      const tokenDono = bRegDono.token;
+      const espacoModId = bRegDono.espacoPendente.id;
+      usuariosTemporariosIds.push(donoId);
+      espacosTemporariosIds.push(espacoModId);
+
+      // ADMIN aprova dono -> espaço fica ATIVO
+      const rAprov = await fetch(`${baseUrl}/api/admin/verificacoes/${donoId}/aprovar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({}),
+      });
+      assert.strictEqual(rAprov.status, 200);
+
+      // Estudante cria reserva ATIVA no espaço antes da punição
+      const rResAntes = await fetch(`${baseUrl}/api/reservas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialA}` },
+        body: JSON.stringify({
+          espacoId: espacoModId,
+          identificadorAssento: `Estação Mod ${sufixo}`,
+          duracaoHoras: 2,
+        }),
+      });
+      assert.strictEqual(rResAntes.status, 201);
+      const resAntesId = (await rResAntes.json()).reserva.id;
+      reservasTemporariasIds.push(resAntesId);
+
+      // 1. ADMIN suspende o estabelecimento temporariamente -> bloqueia novas reservas e edição do dono (403)
+      const rSuspEsp = await fetch(`${baseUrl}/api/admin/espacos/${espacoModId}/suspender`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({
+          duracaoHoras: 48,
+          motivo: 'Infraestrutura divergente da anunciada no perfil.',
+        }),
+      });
+      assert.strictEqual(rSuspEsp.status, 200);
+
+      const rResSusp = await fetch(`${baseUrl}/api/reservas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialB}` },
+        body: JSON.stringify({
+          espacoId: espacoModId,
+          identificadorAssento: `Estação Bloqueada ${sufixo}`,
+          duracaoHoras: 2,
+        }),
+      });
+      assert.strictEqual(rResSusp.status, 403);
+
+      const rEditSusp = await fetch(`${baseUrl}/api/espacos/${espacoModId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenDono}` },
+        body: JSON.stringify({ nome: 'Tentativa Edit Suspenso' }),
+      });
+      assert.strictEqual(rEditSusp.status, 403);
+
+      // 2. ADMIN bane o estabelecimento -> desaparece do catálogo público, cancela reserva ATIVA e bloqueia acesso público (404)
+      const rBanEsp = await fetch(`${baseUrl}/api/admin/espacos/${espacoModId}/banir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({
+          motivo: 'Reincidência grave em descumprimento de reservas confirmadas.',
+        }),
+      });
+      assert.strictEqual(rBanEsp.status, 200);
+      const bBanEsp = await rBanEsp.json();
+      assert.ok(bBanEsp.reservasCanceladas >= 1, 'Banimento deve cancelar reservas ATIVA pendentes');
+
+      const rPublicoBan = await fetch(`${baseUrl}/api/espacos`);
+      const listaBan = await rPublicoBan.json();
+      assert.ok(!listaBan.some((e) => e.id === espacoModId), 'Estabelecimento banido não deve aparecer no catálogo público');
+
+      const rDetalheVisitanteBan = await fetch(`${baseUrl}/api/espacos/${espacoModId}`);
+      assert.strictEqual(rDetalheVisitanteBan.status, 404);
+
+      const rAdminEspacos = await fetch(`${baseUrl}/api/admin/espacos`, {
+        headers: { Authorization: `Bearer ${tokenAdmin}` },
+      });
+      assert.strictEqual(rAdminEspacos.status, 200);
+      const bAdminEsp = await rAdminEspacos.json();
+      assert.ok(bAdminEsp.espacos.some((e) => e.id === espacoModId && e.statusModeracao === 'BANIDO'));
+
+      // 3. ADMIN reativa o estabelecimento e confere histórico completo (SUSPENSAO, BANIMENTO, REATIVACAO)
+      const rReativEsp = await fetch(`${baseUrl}/api/admin/espacos/${espacoModId}/reativar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({ motivo: 'Adequação comprovada após vistoria.' }),
+      });
+      assert.strictEqual(rReativEsp.status, 200);
+
+      const rHistEsp = await fetch(`${baseUrl}/api/admin/espacos/${espacoModId}/moderacao`, {
+        headers: { Authorization: `Bearer ${tokenAdmin}` },
+      });
+      assert.strictEqual(rHistEsp.status, 200);
+      const bHistEsp = await rHistEsp.json();
+      assert.ok(bHistEsp.registros.length >= 3, 'Histórico deve conter SUSPENSAO, BANIMENTO e REATIVACAO');
+
+      // 4. Recusa de verificação de outro dono pendente
+      const rRegRej = await fetch(`${baseUrl}/api/auth/registro`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipoConta: 'ESTABELECIMENTO',
+          nome: 'Gestor Recusado E2E',
+          email: `dono.rej.${sufixo}@spotstudy.local`,
+          emailContato: `rej.${sufixo}@spotstudy.local`,
+          senha: 'Loja@123',
+        }),
+      });
+      assert.strictEqual(rRegRej.status, 201);
+      const donoRejId = (await rRegRej.json()).usuario.id;
+      usuariosTemporariosIds.push(donoRejId);
+
+      const rRej = await fetch(`${baseUrl}/api/admin/verificacoes/${donoRejId}/rejeitar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({ motivo: 'Endereço comercial incompleto para validação.' }),
+      });
+      assert.strictEqual(rRej.status, 200);
+      assert.strictEqual((await rRej.json()).usuario.statusVerificacao, 'REJEITADO');
+    });
+
     // Limpeza dos comunicados e uploads temporários criados nos novos testes
     for (const idCom of comunicadosTemporariosIds) {
       await prisma.comunicadoEspaco.delete({ where: { id: idCom } }).catch(() => {});

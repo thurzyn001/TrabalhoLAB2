@@ -86,7 +86,7 @@ Requisição HTTP ──► Routes ──► Controllers (try/catch) ──► S
 - **Regra de Ouro da Paridade Prisma ↔ Fallback em Memória:**
   - Sempre que adicionar novos campos, relacionamentos, filtros `where` ou métodos Prisma em `prisma/schema.prisma`, você **deve**:
     1. Gerar/aplicar a migration correspondente (`npx prisma migrate dev --name <descricao>`);
-    2. Atualizar `prisma/seed.js` mantendo a limpeza idempotente na ordem correta das chaves estrangeiras (`notificacao` $\rightarrow$ `registroModeracao` $\rightarrow$ `comunicadoEspaco` $\rightarrow$ `curtidaAvaliacao` $\rightarrow$ `curtidaPerfilUsuario` $\rightarrow$ `curtidaEspaco` $\rightarrow$ `seguidorUsuario` $\rightarrow$ `seguidorEspaco` $\rightarrow$ `amizade` $\rightarrow$ `avaliacaoCrowdsourcing` $\rightarrow$ `reserva` $\rightarrow$ `espaco` $\rightarrow$ `usuario`);
+    2. Atualizar `prisma/seed.js` mantendo a limpeza idempotente na ordem correta das chaves estrangeiras (`notificacao` $\rightarrow$ `registroModeracaoEspaco` $\rightarrow$ `registroModeracao` $\rightarrow$ `comunicadoEspaco` $\rightarrow$ `curtidaAvaliacao` $\rightarrow$ `curtidaPerfilUsuario` $\rightarrow$ `curtidaEspaco` $\rightarrow$ `seguidorUsuario` $\rightarrow$ `seguidorEspaco` $\rightarrow$ `amizade` $\rightarrow$ `avaliacaoCrowdsourcing` $\rightarrow$ `reserva` $\rightarrow$ `espaco` $\rightarrow$ `usuario`);
     3. Atualizar `src/lib/memoria-fallback.js` e `src/lib/prisma.js` para suportar as mesmas operações e manter o funcionamento offline e dos testes determinísticos.
 
 ---

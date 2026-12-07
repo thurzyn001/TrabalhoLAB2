@@ -245,14 +245,15 @@ Lista todos os espaços cadastrados com cálculo em tempo real do **Semáforo Vi
 Retorna os detalhes completos de um espaço específico, incluindo suas reservas ativas (assentos ocupados no momento) e os últimos 10 relatos de crowdsourcing.
 - **Códigos HTTP:** `200 OK` | `400 Bad Request` (ID inválido) | `404 Not Found` (Espaço não encontrado) | `500 Internal Server Error`.
 
-#### `POST /api/espacos` *(Protegido — Exclusivo `ADMIN`)*
-Cadastra um novo espaço parceiro na plataforma. Exige cabeçalho `Authorization: Bearer <token>` de usuário com papel `ADMIN`.
+#### `POST /api/espacos` *(Protegido — `ADMIN` ou `DONO` Verificado)*
+Cadastra um novo espaço parceiro na plataforma. Exige cabeçalho `Authorization: Bearer <token>` de usuário `ADMIN` ou `DONO` com `statusVerificacao === 'APROVADO'` e conta `ATIVA`.
 - **Request Body (`application/json`):**
 ```json
 {
   "nome": "Café & Código Estação",
   "tipo": "CAFETERIA",
   "endereco": "Rua dos Ipês, 210 - Setor Central",
+  "emailContato": "contato@cafecodigo.spotstudy.local",
   "descricao": "Cafeteria especializada com bancada para notebooks nos fundos.",
   "capacidadeTotal": 12,
   "temTomadas": true,
@@ -265,12 +266,12 @@ Cadastra um novo espaço parceiro na plataforma. Exige cabeçalho `Authorization
 ```
 - **Códigos HTTP:** `201 Created` | `400 Bad Request` | `401 Unauthorized` | `403 Forbidden` | `500 Internal Server Error`.
 
-#### `PATCH /api/espacos/:id` *(Parte 2 — Protegido `ADMIN`)*
-Atualiza parcialmente os dados, infraestrutura ou `capacidadeTotal` de um espaço existente.
-- **Regra de Domínio:** Rejeita com `400 Bad Request` se a nova `capacidadeTotal` for menor que o total de reservas ativas (`ATIVA` ou `EM_ANDAMENTO`) no momento.
+#### `PATCH /api/espacos/:id` *(Parte 2 — Protegido `ADMIN` ou `DONO` Proprietário Verificado)*
+Atualiza parcialmente os dados, e-mail de contato, infraestrutura, mídia ou `capacidadeTotal` de um espaço existente.
+- **Regra de Domínio:** Rejeita com `400 Bad Request` se a nova `capacidadeTotal` for menor que o total de reservas ativas (`ATIVA` ou `EM_ANDAMENTO`) no momento, e com `403 Forbidden` se um `DONO` tentar alterar espaço de terceiro ou suspenso/banido.
 - **Códigos HTTP:** `200 OK` | `400 Bad Request` | `401 Unauthorized` | `403 Forbidden` | `404 Not Found` | `500 Internal Server Error`.
 
-#### `DELETE /api/espacos/:id` *(Parte 2 — Protegido `ADMIN`)*
+#### `DELETE /api/espacos/:id` *(Parte 2 — Protegido `ADMIN` ou `DONO` Proprietário Verificado)*
 Remove um espaço parceiro (e seus vínculos em cascata) da plataforma.
 - **Códigos HTTP:** `200 OK` | `400 Bad Request` | `401 Unauthorized` | `403 Forbidden` | `404 Not Found` | `500 Internal Server Error`.
 
@@ -377,10 +378,11 @@ Autentica um usuário (`USUARIO` ou `ADMIN`) com e-mail e senha, retornando toke
 - **Códigos HTTP:** `200 OK` | `400 Bad Request` | `401 Unauthorized` | `429 Too Many Requests` | `500 Internal Server Error`.
 
 #### `POST /api/auth/registro`
-Registra uma nova conta de estudante/profissional com papel estrito `"USUARIO"`, retornando a sessão autenticada imediatamente.
+Registra uma nova conta pessoal (`USUARIO`, padrão) ou de dono de loja/estabelecimento (`tipoConta: "ESTABELECIMENTO"` -> papel `DONO` com `statusVerificacao: "PENDENTE"`, `emailContato` e cadastro opcional da primeira loja em `PENDENTE_VERIFICACAO`). Bloqueia sempre auto-promoção para `ADMIN`.
 - **Request Body (`application/json`):**
 ```json
 {
+  "tipoConta": "USUARIO",
   "nome": "Estudante Novo 01",
   "email": "estudante.novo@spotstudy.local",
   "senha": "Aluno@123"
@@ -417,8 +419,10 @@ Lista os usuários cadastrados na plataforma (omitindo `senhaHash`), exibindo **
 - **Etapa 3 — Notificações e Feed (`/api/notificacoes` e `/api/feed`):**
   - `GET /api/notificacoes`, `PATCH /api/notificacoes/:id/lida`, `PATCH /api/notificacoes/ler-todas`;
   - `GET /api/feed` *(Autenticado)* — linha do tempo unificada com avisos e comunicados de estabelecimentos seguidos e atividades de amigos/pessoas seguidas.
-- **Moderação Administrativa (`/api/admin/usuarios` — Exclusivo `ADMIN`):**
-  - `POST /api/admin/usuarios/:id/suspender`, `POST /api/admin/usuarios/:id/banir`, `POST /api/admin/usuarios/:id/reativar` e `GET /api/admin/usuarios/:id/moderacao`.
+- **Moderação Administrativa e Verificações (`/api/admin/*` — Exclusivo `ADMIN`):**
+  - Contas: `POST /api/admin/usuarios/:id/suspender`, `POST /api/admin/usuarios/:id/banir`, `POST /api/admin/usuarios/:id/reativar` e `GET /api/admin/usuarios/:id/moderacao`;
+  - Verificação de Donos de Loja: `GET /api/admin/verificacoes`, `POST /api/admin/verificacoes/:usuarioId/aprovar` e `POST /api/admin/verificacoes/:usuarioId/rejeitar`;
+  - Moderação de Estabelecimentos: `GET /api/admin/espacos`, `POST /api/admin/espacos/:id/suspender`, `POST /api/admin/espacos/:id/banir`, `POST /api/admin/espacos/:id/reativar` e `GET /api/admin/espacos/:id/moderacao`.
 
 ---
 

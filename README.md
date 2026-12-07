@@ -92,7 +92,7 @@ TrabalhoLAB2/
 
 - **[Especificação Funcional (`docs/SPEC.md`)](./docs/SPEC.md):** Personas, regras de negócio do semáforo, casos de uso e critérios de aceitação.
 - **[Arquitetura e Contratos da API (`docs/arquitetura.md`)](./docs/arquitetura.md):** Diagrama de camadas, MER do banco de dados e payloads JSON de todos os endpoints.
-- **[Plano de Tarefas e Kanban (`docs/TASKS.md`)](./docs/TASKS.md):** Cronograma dividido em fases (Fase 0 a Fase 12) e cards (`TASK-01` a `TASK-44`) para o GitHub Projects.
+- **[Plano de Tarefas e Kanban (`docs/TASKS.md`)](./docs/TASKS.md):** Cronograma dividido em fases (Fase 0 a Fase 13) e cards (`TASK-01` a `TASK-49`) para o GitHub Projects.
 - **[Relatório Analítico de IA e Code Review (`DOCUMENTACAO_IA.md`)](./DOCUMENTACAO_IA.md):** Histórico de prompts, decisões arquiteturais e auditoria técnica realizada pela dupla.
 
 ---
@@ -161,6 +161,8 @@ Acesse a aplicação no navegador em: **`http://localhost:3000`**
 | :--- | :--- | :--- | :--- |
 | **`ADMIN`** | Administrador Principal | `admin@spotstudy.local` | `Admin@123` |
 | **`ADMIN`** | Gestor de Espaços | `gestor@spotstudy.local` | `Admin@123` |
+| **`DONO` (`APROVADO`)** | Gestor Café & Código | `dono01@spotstudy.local` | `Dono@123` |
+| **`DONO` (`PENDENTE`)** | Gestor Livraria Horizonte | `pendente.loja@spotstudy.local` | `Dono@123` |
 | **`USUARIO`** | Estudante Demo 01 | `estudante01@spotstudy.local` | `Aluno@123` |
 | **`USUARIO`** | Estudante Demo 02 | `estudante02@spotstudy.local` | `Aluno@123` |
 | **`USUARIO`** | Profissional Remoto 01 | `remoto01@spotstudy.local` | `Aluno@123` |
@@ -172,15 +174,22 @@ Acesse a aplicação no navegador em: **`http://localhost:3000`**
 | Método | Rota | Descrição | Status HTTP Esperados |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | Verifica status da API, conexão e `modoPersistencia` | `200`, `500` |
-| `POST` | `/api/auth/login` | Autentica usuário (`USUARIO` ou `ADMIN`) e gera token | `200`, `400`, `401`, `429`, `500` |
-| `POST` | `/api/auth/registro` | Registra nova conta de estudante (`papel: USUARIO`) | `201`, `400`, `409`, `429`, `500` |
-| `GET` | `/api/auth/me` | Retorna o perfil autenticado pelo token Bearer | `200`, `401`, `500` |
-| `GET` | `/api/auth/usuarios` | Lista usuários cadastrados (exclusivo `ADMIN`) | `200`, `401`, `403`, `500` |
-| `GET` | `/api/espacos` | Lista espaços com Semáforo, filtros e ordenação | `200`, `400`, `500` |
+| `POST` | `/api/auth/login` | Autentica usuário (`USUARIO`, `DONO` ou `ADMIN`) e gera token | `200`, `400`, `401`, `403`, `429`, `500` |
+| `POST` | `/api/auth/registro` | Registra conta pessoal (`USUARIO`) ou de loja/dono (`DONO` pendente) | `201`, `400`, `409`, `429`, `500` |
+| `GET` | `/api/auth/me` | Retorna o perfil autenticado pelo token Bearer | `200`, `401`, `403`, `500` |
+| `GET` | `/api/auth/usuarios` | Lista usuários cadastrados sem censura (exclusivo `ADMIN`) | `200`, `401`, `403`, `500` |
+| `GET` | `/api/espacos` | Lista espaços com status em tempo real, filtros e ordenação | `200`, `400`, `500` |
 | `GET` | `/api/espacos/:id` | Detalhes de um espaço, assentos ocupados e relatos | `200`, `400`, `404`, `500` |
-| `POST` | `/api/espacos` | Cadastra novo espaço parceiro (exclusivo `ADMIN`) | `201`, `400`, `401`, `403`, `500` |
-| `PATCH` | `/api/espacos/:id` | Atualiza dados/capacidade de um espaço (`ADMIN`) | `200`, `400`, `401`, `403`, `404`, `500` |
-| `DELETE` | `/api/espacos/:id` | Remove espaço parceiro da plataforma (`ADMIN`) | `200`, `400`, `401`, `403`, `404`, `500` |
+| `POST` | `/api/espacos` | Cadastra novo espaço (`ADMIN` ou `DONO` verificado) | `201`, `400`, `401`, `403`, `500` |
+| `PATCH` | `/api/espacos/:id` | Atualiza dados/capacidade de um espaço (`ADMIN` ou `DONO` do local) | `200`, `400`, `401`, `403`, `404`, `500` |
+| `DELETE` | `/api/espacos/:id` | Remove espaço da plataforma (`ADMIN` ou `DONO` do local) | `200`, `400`, `401`, `403`, `404`, `500` |
+| `GET` | `/api/admin/verificacoes` | Lista contas `DONO` pendentes/aprovadas/recusadas (`ADMIN`) | `200`, `401`, `403`, `500` |
+| `POST` | `/api/admin/verificacoes/:id/aprovar` | Aprova conta `DONO` e publica seus locais pendentes (`ADMIN`) | `200`, `400`, `403`, `404`, `500` |
+| `POST` | `/api/admin/verificacoes/:id/rejeitar` | Recusa verificação de conta `DONO` com motivo (`ADMIN`) | `200`, `400`, `403`, `404`, `500` |
+| `GET` | `/api/admin/espacos` | Lista todos os estabelecimentos e status de moderação (`ADMIN`) | `200`, `401`, `403`, `500` |
+| `POST` | `/api/admin/espacos/:id/suspender` | Suspende estabelecimento temporariamente (`ADMIN`) | `200`, `400`, `403`, `404`, `500` |
+| `POST` | `/api/admin/espacos/:id/banir` | Bane estabelecimento e cancela reservas `ATIVA` (`ADMIN`) | `200`, `400`, `403`, `404`, `500` |
+| `POST` | `/api/admin/espacos/:id/reativar` | Reativa estabelecimento suspenso ou banido (`ADMIN`) | `200`, `400`, `403`, `404`, `500` |
 | `GET` | `/api/reservas` | Lista reservas com tempo restante e e-mail mascarado p/ terceiros | `200`, `400`, `401`, `500` |
 | `POST` | `/api/reservas` | Cria reserva rápida de assento (bloco de 2 a 4h, exige login) | `201`, `400`, `401`, `404`, `409`, `500` |
 | `PATCH` | `/api/reservas/:id/checkin` | Realiza Check-in na bancada/assento reservado | `200`, `400`, `401`, `403`, `404`, `500` |
