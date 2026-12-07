@@ -1,4 +1,5 @@
 const assert = require('assert');
+const { removerArquivoUploadLocal } = require('../services/upload.service');
 const app = require('../app');
 const prisma = require('../lib/prisma');
 const { obterSegredoAuth } = require('../lib/seguranca');
@@ -608,27 +609,53 @@ async function main() {
       if (r2.status === 201 && b2?.reserva?.id) reservasTemporariasIds.push(b2.reserva.id);
     });
 
-    await executarTeste('API 21 — CA11: E-mails mascarados para visitantes e bloqueio 403 para USUARIO em reserva sem titular', async () => {
+    await executarTeste('API 21 — CA13: Reservas privadas (visitante vazio, USUARIO só vê as próprias, ADMIN vê todas sem censura) e 403 sem titular', async () => {
+      // Visitante deslogado não vê reservas de terceiros
       const resPublica = await fetch(`${baseUrl}/api/reservas?status=ATIVAS_AGORA`);
       assert.strictEqual(resPublica.status, 200);
       const listaPublica = await resPublica.json();
-      assert.ok(listaPublica.length > 0);
-      listaPublica.forEach((r) => {
-        assert.ok(
-          r.emailUsuario.includes('***@'),
-          `E-mail deveria estar mascarado para visitante: ${r.emailUsuario}`
+      assert.strictEqual(listaPublica.length, 0, 'Visitante deslogado não deve ver reservas de terceiros');
+
+      // USUARIO comum vê exclusivamente suas próprias reservas
+      const resUsuario = await fetch(`${baseUrl}/api/reservas?status=ATIVAS_AGORA`, {
+        headers: { Authorization: `Bearer ${tokenEstudante01}` },
+      });
+      assert.strictEqual(resUsuario.status, 200);
+      const listaUsuario = await resUsuario.json();
+      assert.ok(listaUsuario.length > 0, 'Estudante 01 deve visualizar sua reserva ativa');
+      listaUsuario.forEach((r) => {
+        assert.strictEqual(
+          r.emailUsuario,
+          'estudante01@spotstudy.local',
+          'USUARIO comum só deve enxergar suas próprias reservas'
         );
       });
 
+      // ADMIN vê todas as reservas com e-mail completo sem censura
       const resAdmin = await fetch(`${baseUrl}/api/reservas?status=ATIVAS_AGORA`, {
         headers: { Authorization: `Bearer ${tokenAdmin}` },
       });
       assert.strictEqual(resAdmin.status, 200);
       const listaAdmin = await resAdmin.json();
+      assert.ok(listaAdmin.length >= 2, 'ADMIN deve enxergar reservas de múltiplos usuários');
       const temEmailCompleto = listaAdmin.some(
         (r) => r.emailUsuario === 'estudante01@spotstudy.local'
       );
-      assert.ok(temEmailCompleto, 'ADMIN deve visualizar e-mails completos');
+      assert.ok(temEmailCompleto, 'ADMIN deve visualizar e-mails completos sem censura');
+      assert.ok(
+        listaAdmin.every((r) => !String(r.emailUsuario).includes('***@')),
+        'ADMIN não deve ver e-mails censurados'
+      );
+
+      // No detalhe do espaço, visitantes não veem nome/e-mail de terceiros nos assentos ocupados
+      const resEspacoPublico = await fetch(`${baseUrl}/api/espacos/1`);
+      assert.strictEqual(resEspacoPublico.status, 200);
+      const bodyEspacoPublico = await resEspacoPublico.json();
+      assert.ok(bodyEspacoPublico.reservasAtivas.length > 0);
+      bodyEspacoPublico.reservasAtivas.forEach((r) => {
+        assert.strictEqual(r.emailUsuario, undefined, 'Visitante não deve ver e-mail em reservasAtivas');
+        assert.strictEqual(r.nomeUsuario, undefined, 'Visitante não deve ver nome de terceiro em reservasAtivas');
+      });
 
       const reservaSemTitular = await prisma.reserva.create({
         data: {
@@ -877,6 +904,447 @@ async function main() {
       assert.strictEqual(bodyCheckoutDireto.reserva.status, 'CONCLUIDA');
       assert.strictEqual(bodyCheckoutDireto.avaliacaoCriada, null);
     });
+
+    // ========================================================================
+    // TESTES DA EVOLUÇÃO SOCIAL, MODERAÇÃO, PERFIS, UPLOADS E ETAPA 3 (CA14–CA17)
+    // ========================================================================
+    const uploadsTemporarios = [];
+    const comunicadosTemporariosIds = [];
+    let usuarioSocialA = null;
+    let tokenSocialA = null;
+    let usuarioSocialB = null;
+    let tokenSocialB = null;
+
+    await executarTeste('API 26 — CA14: Moderação (Suspensão temporária bloqueia escrita, Banimento bloqueia login/token, Reativação e proteção de auto-ban)', async () => {
+      const emailMod = `moderacao.e2e.${Date.now()}@spotstudy.local`;
+      const regMod = await fetch(`${baseUrl}/api/auth/registro`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome: 'Usuário Teste Moderação', email: emailMod, senha: 'User@123' }),
+      });
+      assert.strictEqual(regMod.status, 201);
+      const bodyRegMod = await regMod.json();
+      const idMod = bodyRegMod.usuario.id;
+      const tokenMod = bodyRegMod.token;
+      usuariosTemporariosIds.push(idMod);
+
+      // ADMIN suspende usuário por 24h
+      const resSusp = await fetch(`${baseUrl}/api/admin/usuarios/${idMod}/suspender`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({ duracaoHoras: 24, motivo: 'Spam em relatos colaborativos.' }),
+      });
+      assert.strictEqual(resSusp.status, 200);
+      assert.strictEqual((await resSusp.json()).usuario.statusConta, 'SUSPENSA');
+
+      // Usuário suspenso não pode criar reserva nem curtir espaço -> 403
+      const resBloqReserva = await fetch(`${baseUrl}/api/reservas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenMod}` },
+        body: JSON.stringify({ espacoId: 5, identificadorAssento: 'Assento Suspenso 01', duracaoHoras: 2 }),
+      });
+      assert.strictEqual(resBloqReserva.status, 403);
+
+      const resBloqLike = await fetch(`${baseUrl}/api/espacos/1/curtir`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenMod}` },
+      });
+      assert.strictEqual(resBloqLike.status, 403);
+
+      // Histórico de moderação acessível pelo ADMIN
+      const resHist = await fetch(`${baseUrl}/api/admin/usuarios/${idMod}/moderacao`, {
+        headers: { Authorization: `Bearer ${tokenAdmin}` },
+      });
+      assert.strictEqual(resHist.status, 200);
+      assert.ok((await resHist.json()).registros.length >= 1);
+
+      // ADMIN bane permanentemente
+      const resBan = await fetch(`${baseUrl}/api/admin/usuarios/${idMod}/banir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({ motivo: 'Reincidência grave nas regras da plataforma.' }),
+      });
+      assert.strictEqual(resBan.status, 200);
+
+      // Token antigo e novo login são bloqueados com 403
+      const resMeBan = await fetch(`${baseUrl}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${tokenMod}` },
+      });
+      assert.strictEqual(resMeBan.status, 403);
+
+      const resLoginBan = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailMod, senha: 'User@123' }),
+      });
+      assert.strictEqual(resLoginBan.status, 403);
+
+      // ADMIN não pode banir a si mesmo (id 1) -> 400
+      const resAutoBan = await fetch(`${baseUrl}/api/admin/usuarios/1/banir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({ motivo: 'Tentativa inválida de auto-banimento.' }),
+      });
+      assert.strictEqual(resAutoBan.status, 400);
+
+      // ADMIN reativa a conta -> volta a funcionar
+      const resReativar = await fetch(`${baseUrl}/api/admin/usuarios/${idMod}/reativar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({ motivo: 'Revisão concluída.' }),
+      });
+      assert.strictEqual(resReativar.status, 200);
+      assert.strictEqual((await resReativar.json()).usuario.statusConta, 'ATIVA');
+    });
+
+    await executarTeste('API 27 — CA15: Upload de imagem valida magic bytes (PNG válido -> 201; SVG/falso -> 400)', async () => {
+      // PNG válido 1x1 transparente (67 bytes reais)
+      const pngValidoBase64 =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+      const resOk = await fetch(`${baseUrl}/api/uploads/imagem`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenNovoUsuario}` },
+        body: JSON.stringify({ tipo: 'AVATAR', imagemBase64: pngValidoBase64 }),
+      });
+      assert.strictEqual(resOk.status, 201);
+      const bodyOk = await resOk.json();
+      assert.ok(bodyOk.url.startsWith('/uploads/avatar-'));
+      uploadsTemporarios.push(bodyOk.url);
+
+      // Rejeita SVG (risco XSS) -> 400
+      const svgBase64 = `data:image/svg+xml;base64,${Buffer.from('<svg><script>alert(1)</script></svg>').toString('base64')}`;
+      const resSvg = await fetch(`${baseUrl}/api/uploads/imagem`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenNovoUsuario}` },
+        body: JSON.stringify({ tipo: 'AVATAR', imagemBase64: svgBase64 }),
+      });
+      assert.strictEqual(resSvg.status, 400);
+
+      // Rejeita arquivo texto disfarçado de PNG -> 400
+      const falsoPng = `data:image/png;base64,${Buffer.from('ISTO NAO E UM PNG REAL 123456789012345678901234567890').toString('base64')}`;
+      const resFalso = await fetch(`${baseUrl}/api/uploads/imagem`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenNovoUsuario}` },
+        body: JSON.stringify({ tipo: 'BANNER', imagemBase64: falsoPng }),
+      });
+      assert.strictEqual(resFalso.status, 400);
+    });
+
+    await executarTeste('API 28 — CA15: Perfil customizável (@username, bio, posição X/Y/zoom, presença) e validação de conflito', async () => {
+      const sufixo = Date.now().toString().slice(-6);
+      const [regA, regB] = await Promise.all([
+        fetch(`${baseUrl}/api/auth/registro`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nome: 'Perfil Social A',
+            username: `social_a_${sufixo}`,
+            email: `social.a.${sufixo}@spotstudy.local`,
+            senha: 'User@123',
+          }),
+        }),
+        fetch(`${baseUrl}/api/auth/registro`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nome: 'Perfil Social B',
+            username: `social_b_${sufixo}`,
+            email: `social.b.${sufixo}@spotstudy.local`,
+            senha: 'User@123',
+          }),
+        }),
+      ]);
+      assert.strictEqual(regA.status, 201);
+      assert.strictEqual(regB.status, 201);
+      const bA = await regA.json();
+      const bB = await regB.json();
+      usuarioSocialA = bA.usuario;
+      tokenSocialA = bA.token;
+      usuarioSocialB = bB.usuario;
+      tokenSocialB = bB.token;
+      usuariosTemporariosIds.push(usuarioSocialA.id, usuarioSocialB.id);
+
+      // Atualiza bio, tags, enquadramento X/Y/zoom e presença
+      const resPatch = await fetch(`${baseUrl}/api/perfis/meu`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialA}` },
+        body: JSON.stringify({
+          bio: 'Focado em laboratório de programação e pesquisa aplicada.',
+          tagsEstudo: 'Computação, Pesquisa, Café',
+          avatarPosX: 35,
+          avatarPosY: 65,
+          avatarZoom: 125,
+          bannerPosX: 40,
+          bannerPosY: 20,
+          bannerZoom: 115,
+          visibilidadePresenca: 'AMIGOS',
+        }),
+      });
+      assert.strictEqual(resPatch.status, 200);
+      const bodyPatch = await resPatch.json();
+      assert.strictEqual(bodyPatch.perfil.avatarPosX, 35);
+      assert.strictEqual(bodyPatch.perfil.avatarZoom, 125);
+      assert.strictEqual(bodyPatch.perfil.visibilidadePresenca, 'AMIGOS');
+
+      // Rejeita zoom inválido (> 200) -> 400
+      const resZoomInv = await fetch(`${baseUrl}/api/perfis/meu`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialA}` },
+        body: JSON.stringify({ avatarZoom: 350 }),
+      });
+      assert.strictEqual(resZoomInv.status, 400);
+
+      // Rejeita @username duplicado -> 409
+      const resUserDup = await fetch(`${baseUrl}/api/perfis/meu`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialA}` },
+        body: JSON.stringify({ username: usuarioSocialB.username }),
+      });
+      assert.strictEqual(resUserDup.status, 409);
+
+      // Consulta pública pelo @username
+      const resGetUser = await fetch(`${baseUrl}/api/perfis/${usuarioSocialA.username}`);
+      assert.strictEqual(resGetUser.status, 200);
+      const bodyGetUser = await resGetUser.json();
+      assert.strictEqual(bodyGetUser.perfil.id, usuarioSocialA.id);
+      assert.strictEqual(bodyGetUser.perfil.email, undefined, 'Visitante não deve receber e-mail no perfil público');
+    });
+
+    await executarTeste('API 29 — CA16: Likes e Dislikes em avisos (unicidade + alternância) e proteção na exclusão', async () => {
+      const resCriarAv = await fetch(`${baseUrl}/api/espacos/1/avaliacoes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialA}` },
+        body: JSON.stringify({
+          nivelBarulhoReportado: 'SILENCIOSO',
+          percepcaoLotacao: 'VAZIO',
+          tomadasDisponiveis: true,
+          comentario: 'Aviso de teste para validar likes e dislikes.',
+        }),
+      });
+      assert.strictEqual(resCriarAv.status, 201);
+      const avId = (await resCriarAv.json()).avaliacao.id;
+      avaliacoesTemporariasIds.push(avId);
+
+      // B dá LIKE
+      const rLike = await fetch(`${baseUrl}/api/avaliacoes/${avId}/reacao`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialB}` },
+        body: JSON.stringify({ tipo: 'LIKE' }),
+      });
+      assert.strictEqual(rLike.status, 200);
+      const bLike = await rLike.json();
+      assert.strictEqual(bLike.totalLikes, 1);
+      assert.strictEqual(bLike.totalDislikes, 0);
+
+      // B alterna para DISLIKE (1 voto único por conta)
+      const rDislike = await fetch(`${baseUrl}/api/avaliacoes/${avId}/reacao`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialB}` },
+        body: JSON.stringify({ tipo: 'DISLIKE' }),
+      });
+      assert.strictEqual(rDislike.status, 200);
+      const bDislike = await rDislike.json();
+      assert.strictEqual(bDislike.totalLikes, 0);
+      assert.strictEqual(bDislike.totalDislikes, 1);
+
+      // B envia DISLIKE novamente -> toggle remove a reação
+      const rRemove = await fetch(`${baseUrl}/api/avaliacoes/${avId}/reacao`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialB}` },
+        body: JSON.stringify({ tipo: 'DISLIKE' }),
+      });
+      assert.strictEqual(rRemove.status, 200);
+      assert.strictEqual((await rRemove.json()).totalDislikes, 0);
+
+      // Terceiro (B) tenta excluir aviso de A -> 403; autor (A) exclui -> 200
+      const rDelTerceiro = await fetch(`${baseUrl}/api/avaliacoes/${avId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${tokenSocialB}` },
+      });
+      assert.strictEqual(rDelTerceiro.status, 403);
+
+      const rDelAutor = await fetch(`${baseUrl}/api/avaliacoes/${avId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rDelAutor.status, 200);
+    });
+
+    await executarTeste('API 30 — CA16: Curtidas e seguidores em perfis de pessoas e estabelecimentos (bloqueando auto-interação)', async () => {
+      // Auto-curtida e auto-seguimento bloqueados -> 400
+      const rAutoLike = await fetch(`${baseUrl}/api/perfis/${usuarioSocialA.id}/curtir`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rAutoLike.status, 400);
+
+      const rAutoFollow = await fetch(`${baseUrl}/api/perfis/${usuarioSocialA.id}/seguir`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rAutoFollow.status, 400);
+
+      // A curte e segue perfil de B
+      const rCurtirB = await fetch(`${baseUrl}/api/perfis/${usuarioSocialB.id}/curtir`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rCurtirB.status, 200);
+      assert.strictEqual((await rCurtirB.json()).curtiu, true);
+
+      const rSeguirB = await fetch(`${baseUrl}/api/perfis/${usuarioSocialB.id}/seguir`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rSeguirB.status, 200);
+      assert.strictEqual((await rSeguirB.json()).seguindo, true);
+
+      // A curte e segue espaço 5
+      const rCurtirEsp = await fetch(`${baseUrl}/api/espacos/5/curtir`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rCurtirEsp.status, 200);
+      assert.strictEqual((await rCurtirEsp.json()).curtiu, true);
+
+      const rSeguirEsp = await fetch(`${baseUrl}/api/espacos/5/seguir`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rSeguirEsp.status, 200);
+      assert.strictEqual((await rSeguirEsp.json()).seguindo, true);
+
+      const rEspaco = await fetch(`${baseUrl}/api/espacos/5`, {
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      const bEspaco = await rEspaco.json();
+      assert.strictEqual(bEspaco.social.euCurti, true);
+      assert.strictEqual(bEspaco.social.euSigo, true);
+    });
+
+    await executarTeste('API 31 — CA16: Sistema bilateral de amigos (solicitar, duplicado 409, aceitar e remover)', async () => {
+      const rSol = await fetch(`${baseUrl}/api/amizades/solicitar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialA}` },
+        body: JSON.stringify({ destinatarioId: usuarioSocialB.id }),
+      });
+      assert.strictEqual(rSol.status, 201);
+      const amizadeId = (await rSol.json()).amizade.id;
+
+      // Pedido duplicado -> 409
+      const rDup = await fetch(`${baseUrl}/api/amizades/solicitar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialB}` },
+        body: JSON.stringify({ destinatarioId: usuarioSocialA.id }),
+      });
+      assert.strictEqual(rDup.status, 409);
+
+      // Solicitante tentando aceitar próprio pedido -> 403
+      const rAutoAceite = await fetch(`${baseUrl}/api/amizades/${amizadeId}/responder`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialA}` },
+        body: JSON.stringify({ acao: 'ACEITAR' }),
+      });
+      assert.strictEqual(rAutoAceite.status, 403);
+
+      // Destinatário B aceita -> 200
+      const rAceite = await fetch(`${baseUrl}/api/amizades/${amizadeId}/responder`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialB}` },
+        body: JSON.stringify({ acao: 'ACEITAR' }),
+      });
+      assert.strictEqual(rAceite.status, 200);
+
+      const rListaA = await fetch(`${baseUrl}/api/amizades`, {
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      const bListaA = await rListaA.json();
+      assert.ok(bListaA.amigos.some((a) => a.usuario.id === usuarioSocialB.id));
+    });
+
+    await executarTeste('API 32 — CA17 (Etapa 3): Comunicado oficial notifica seguidores, aparece no Feed e presença opt-in respeita privacidade', async () => {
+      // ADMIN publica comunicado no espaço 5 (seguido por Social A no teste anterior)
+      const rCom = await fetch(`${baseUrl}/api/espacos/5/comunicados`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdmin}` },
+        body: JSON.stringify({
+          titulo: 'Comunicado Teste E2E',
+          conteudo: 'Horário estendido na semana de avaliações.',
+          fixado: true,
+        }),
+      });
+      assert.strictEqual(rCom.status, 201);
+      const comunicadoId = (await rCom.json()).comunicado.id;
+      comunicadosTemporariosIds.push(comunicadoId);
+
+      // Social A recebeu notificação não lida e vê o comunicado no Feed
+      const rNotif = await fetch(`${baseUrl}/api/notificacoes`, {
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rNotif.status, 200);
+      const bNotif = await rNotif.json();
+      assert.ok(bNotif.naoLidas >= 1);
+      assert.ok(bNotif.notificacoes.some((n) => n.tipo === 'COMUNICADO_ESPACO'));
+
+      const rFeed = await fetch(`${baseUrl}/api/feed`, {
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rFeed.status, 200);
+      const bFeed = await rFeed.json();
+      assert.ok(bFeed.itens.some((i) => i.tipoItem === 'COMUNICADO' && i.comunicado.id === comunicadoId));
+
+      // Marca todas as notificações como lidas -> naoLidas === 0
+      const rLerTodas = await fetch(`${baseUrl}/api/notificacoes/ler-todas`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual(rLerTodas.status, 200);
+
+      const rNotifDepois = await fetch(`${baseUrl}/api/notificacoes`, {
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+      assert.strictEqual((await rNotifDepois.json()).naoLidas, 0);
+
+      // Presença opt-in (Social A tem visibilidadePresenca = AMIGOS e é amigo de Social B)
+      const rResA = await fetch(`${baseUrl}/api/reservas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSocialA}` },
+        body: JSON.stringify({
+          espacoId: 5,
+          identificadorAssento: `Bancada Presença OptIn - ${Date.now()}`,
+          duracaoHoras: 2,
+        }),
+      });
+      assert.strictEqual(rResA.status, 201);
+      const idResA = (await rResA.json()).reserva.id;
+      reservasTemporariasIds.push(idResA);
+
+      await fetch(`${baseUrl}/api/reservas/${idResA}/checkin`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${tokenSocialA}` },
+      });
+
+      // Amigo B vê presença ativa no perfil de A; visitante não vê
+      const rPerfilParaAmigo = await fetch(`${baseUrl}/api/perfis/${usuarioSocialA.id}`, {
+        headers: { Authorization: `Bearer ${tokenSocialB}` },
+      });
+      const bPerfilAmigo = await rPerfilParaAmigo.json();
+      assert.ok(bPerfilAmigo.presencaAtual, 'Amigo aceito deve visualizar presença AMIGOS');
+      assert.strictEqual(bPerfilAmigo.presencaAtual.espacoId, 5);
+
+      const rPerfilVisitante = await fetch(`${baseUrl}/api/perfis/${usuarioSocialA.id}`);
+      const bPerfilVisitante = await rPerfilVisitante.json();
+      assert.strictEqual(bPerfilVisitante.presencaAtual, null, 'Visitante não deve ver presença restrita a AMIGOS');
+    });
+
+    // Limpeza dos comunicados e uploads temporários criados nos novos testes
+    for (const idCom of comunicadosTemporariosIds) {
+      await prisma.comunicadoEspaco.delete({ where: { id: idCom } }).catch(() => {});
+    }
+    for (const urlUpload of uploadsTemporarios) {
+      await removerArquivoUploadLocal(urlUpload);
+    }
   } finally {
     // Limpeza determinística dos dados temporários criados pela suíte E2E (ordem segura de FKs)
     for (const id of avaliacoesTemporariasIds) {

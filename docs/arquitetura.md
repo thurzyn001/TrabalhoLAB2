@@ -393,8 +393,32 @@ Valida o token `Authorization: Bearer <token>` atual e retorna o perfil autentic
 - **Códigos HTTP:** `200 OK` | `401 Unauthorized` | `500 Internal Server Error`.
 
 #### `GET /api/auth/usuarios` *(Exclusivo `ADMIN`)*
-Lista os usuários cadastrados na plataforma (omitindo `senhaHash`), com contagem de reservas realizadas.
+Lista os usuários cadastrados na plataforma (omitindo `senhaHash`), exibindo **e-mails completos sem censura**, status da conta (`ATIVA`, `SUSPENSA`, `BANIDA`), `suspensoAte`, `motivoPunicao` e contagem de reservas/avisos.
 - **Códigos HTTP:** `200 OK` | `401 Unauthorized` | `403 Forbidden` | `500 Internal Server Error`.
+
+---
+
+### 5.5. Recursos Sociais, Perfis, Uploads, Moderação e Etapa 3 — *[Parte 2 / Social]*
+
+- **Uploads Validados (`/api/uploads`):**
+  - `POST /api/uploads/imagem` *(Autenticado)* — valida formato por magic bytes (`JPEG`, `PNG`, `WebP`) e tamanho máximo (`2 MB` avatar, `4 MB` banner), grava arquivo em `public/uploads/` com UUID aleatório e retorna `{ url }`.
+- **Perfis de Pessoas (`/api/perfis`):**
+  - `GET /api/perfis` — busca perfis por nome ou `@username` com contadores sociais e status de amizade/seguidor;
+  - `GET /api/perfis/meu` & `PATCH /api/perfis/meu` *(Autenticado)* — consulta/atualiza `nome`, `username`, `bio`, `tagsEstudo`, `avatarUrl`/`avatarPosX`/`avatarPosY`/`avatarZoom`, `bannerUrl`/`bannerPosX`/`bannerPosY`/`bannerZoom` e `visibilidadePresenca`;
+  - `GET /api/perfis/:identificador` — exibe perfil completo por `id` ou `username`, badges automáticos, presença opt-in, espaços seguidos e avisos publicados;
+  - `POST /api/perfis/:id/curtir` & `POST /api/perfis/:id/seguir` *(Autenticado)* — toggle de curtida e seguimento em perfis de pessoas.
+- **Perfis de Estabelecimentos, Comunicados & Reações em Avisos:**
+  - `POST /api/espacos/:id/curtir` & `POST /api/espacos/:id/seguir` *(Autenticado)* — curtir e seguir estabelecimentos com persistência em banco;
+  - `GET /api/espacos/:id/comunicados`, `POST /api/espacos/:id/comunicados` *(ADMIN)* e `DELETE /api/comunicados/:id` *(ADMIN)*;
+  - `PUT /api/avaliacoes/:id/reacao` *(Autenticado)* — `{ tipo: "LIKE" | "DISLIKE" | "REMOVER" }`;
+  - `DELETE /api/avaliacoes/:id` *(Autor ou `ADMIN`)* — remove aviso colaborativo.
+- **Amigos (`/api/amizades`):**
+  - `GET /api/amizades`, `POST /api/amizades/solicitar`, `PATCH /api/amizades/:id/responder` (`ACEITAR` | `RECUSAR`) e `DELETE /api/amizades/:id`.
+- **Etapa 3 — Notificações e Feed (`/api/notificacoes` e `/api/feed`):**
+  - `GET /api/notificacoes`, `PATCH /api/notificacoes/:id/lida`, `PATCH /api/notificacoes/ler-todas`;
+  - `GET /api/feed` *(Autenticado)* — linha do tempo unificada com avisos e comunicados de estabelecimentos seguidos e atividades de amigos/pessoas seguidas.
+- **Moderação Administrativa (`/api/admin/usuarios` — Exclusivo `ADMIN`):**
+  - `POST /api/admin/usuarios/:id/suspender`, `POST /api/admin/usuarios/:id/banir`, `POST /api/admin/usuarios/:id/reativar` e `GET /api/admin/usuarios/:id/moderacao`.
 
 ---
 
@@ -403,16 +427,14 @@ Lista os usuários cadastrados na plataforma (omitindo `senhaHash`), com contage
 O Frontend será servido estaticamente pelo Express (`public/`) ou executado de forma integrada, utilizando **HTML5 Semântico**, **Tailwind CSS** e **JavaScript Modular (ES6+)** consumindo a API via `Fetch API`.
 
 ### Componentes Visuais Principais
-1. **Header, Sessão Autenticada & Resumo em Tempo Real:** Exibe logotipo vetorial customizado (`logo-spotstudy.svg`), contadores rápidos, estado de conexão da API (`modoPersistencia`), chave **Auto-Sync (`30s`)** e controle de sessão (**Entrar / Criar Conta**, badge `ADMIN` ou `USUÁRIO` com ícone SVG e botão **Sair**).
-2. **Banner "Recomendação Agora" & Barra de Filtros Inteligentes:**
-   - Card dinâmico sugerindo a melhor opção disponível no momento conforme os filtros ativos.
-   - Toggles interativos com ícones SVG para `Com Tomadas`, `Wi-Fi Rápido`, `Nível de Silêncio`, `Sem Consumo Mínimo`, `Apenas Favoritos` e seletor `Ordenar por` (*Menor Lotação*, *Mais Vagas*, *Nome*).
-3. **Grid de Cards de Espaços (Painel Semáforo + Controles Admin):**
-   - Cada card exibe capa ilustrada personalizada por categoria (`espaco-biblioteca.jpg`, `espaco-cafeteria.jpg`, `espaco-coworking.jpg`), badge dinâmico do semáforo (`VERDE`, `AMARELO`, `VERMELHO`), botão de favoritar, barra de ocupação (`%`), vagas livres, nível de barulho atual e últimos relatos.
-   - Para usuários `ADMIN`, exibe ações rápidas de **Editar** e **Excluir** espaço diretamente na interface.
-4. **Modal de Reserva com Mapa / Seletor Visual de Assentos:**
-   - Exibe grade interativa com as posições do espaço: assentos **Livres** (clicáveis em verde) e assentos **Ocupados** (bloqueados em vermelho), além de autopreencher nome/e-mail do usuário logado.
-5. **Painel de Reservas Ativas com Cronômetro de Tempo Restante:**
-   - Exibe o tempo restante até `dataHoraFimPrevista` (com reconciliação automática de reservas expiradas) e botões de **Fazer Check-in**, **Fazer Check-out** (com avaliação colaborativa opcional no modal) e **Cancelar** para o titular — ou apenas **Cancelar Reserva** para `ADMIN` em reservas de terceiros.
-6. **Tratamento de Estados Assíncronos e Segurança Anti-XSS:**
-   - **Loading State & Proteção XSS:** Skeletons/spinners durante chamadas `fetch()`, bloqueio de botões (`definirBotaoCarregando`) e sanitização obrigatória via `escaparHtml()`.
+1. **Header com Menu Hambúrguer à Esquerda, Notificações & Sessão:**
+   - Botão hambúrguer no canto esquerdo abrindo com animação vertical suave a **barra de pesquisa + opções de filtro** (com badge contador de filtros ativos);
+   - Logotipo vetorial customizado (`logo-spotstudy.svg`), botão **Comunidade & Feed**, sino de **Notificações** (com badge de não lidas), switch **Sol ↔ Lua** em GPU, chave **Auto-Sync (`30s`)** e chip clicável do perfil logado (abrindo **Meu Perfil**).
+2. **Resumo de Métricas (4 Cards) & Banner "Recomendação Agora":**
+   - Os 4 cards de métricas ocupam toda a largura do topo (legenda separada do semáforo removida), seguidos pelo banner de recomendação adaptável aos modos claro e escuro.
+3. **Grid de Cards de Espaços com Badges de Alta Opacidade:**
+   - Badges **"Vagas sobrando"**, **"Lotando"** e **"Lotado"** renderizados com fundo quase sólido (`94%–96%` de opacidade) de alto contraste sobre as capas ilustradas ou customizadas, além de curtida/seguir, indicador *"X amigos estudando aqui agora"* e abertura do perfil completo do estabelecimento.
+4. **Modais de Perfil (Pessoa & Estabelecimento) com Editor de Posição/Zoom:**
+   - Placeholders vetoriais dedicados, dicas explícitas de tamanho (`400×400 px` avatar, `1200×360 px` banner), prévia interativa com arraste e sliders X/Y/Zoom e validações de formato/tamanho.
+5. **Painel de Reservas Privadas & Moderação Administrativa:**
+   - Visitantes veem convite de login; `USUARIO` vê apenas as próprias reservas; `ADMIN` vê todas com e-mail completo sem censura e gerencia suspensões/banimentos no modal de usuários.

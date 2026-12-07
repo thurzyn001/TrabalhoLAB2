@@ -28,9 +28,9 @@ O **SpotStudy** é uma plataforma web colaborativa que exibe em **tempo real** o
 
 ## 3. Regras de Negócio (RN)
 
-### RN01 — Cálculo do Semáforo Visual de Lotação em Tempo Real
+### RN01 — Cálculo de Lotação em Tempo Real e Badges de Status
 Cada espaço possui uma `capacidadeTotal` (número inteiro maior que zero representando o total de assentos/posições de bancada disponíveis).
-A taxa de ocupação percentual (`taxaOcupacao`, de `0%` a `100%`) determina automaticamente o status do semáforo visual:
+A taxa de ocupação percentual (`taxaOcupacao`, de `0%` a `100%`) determina automaticamente o status visual exibido diretamente no badge de alta opacidade sobre o card do espaço (sem necessidade de card de legenda isolado na interface):
 
 | Indicador Visual | Código de Status | Faixa de Ocupação | Comportamento no Sistema |
 | :--- | :--- | :--- | :--- |
@@ -96,10 +96,13 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
    - Senhas nunca são armazenadas ou trafegadas em texto puro após o recebimento: utiliza-se derivação criptográfica com *salt* aleatório (`crypto.scrypt` nativo do Node.js + comparação em tempo constante `timingSafeEqual`).
    - A autenticação bem-sucedida emite um **Token Bearer assinado (`HMAC-SHA256`)** com expiração configurável via `.env`.
    - O auto-cadastro (`POST /api/auth/registro`) cria exclusivamente contas com papel `USUARIO`, bloqueando qualquer tentativa de escalonamento de privilégio via payload.
-3. **Autenticação Obrigatória, Privacidade e Proteção de Propriedade nas Reservas:**
+3. **Autenticação Obrigatória, Privacidade Estrita e Proteção de Propriedade nas Reservas:**
    - A criação e as mutações de reservas (`POST /api/reservas`, `PATCH /api/reservas/:id/checkin`, `checkout` e `cancelar`) exigem sessão autenticada válida (`401 Unauthorized` para usuários deslogados).
-   - **Exclusividade de Check-in, Check-out e Avaliação pelo Titular:** Somente o próprio titular da reserva (`usuarioId === usuarioAutenticado.id`) pode realizar **Check-in** e **Check-out** (com avaliação colaborativa opcional no modal). Administradores (`ADMIN`) podem apenas **cancelar** reservas de terceiros ou reservas sem titular (`usuarioId: null`) para gestão operacional do espaço, recebendo `403 Forbidden` se tentarem efetuar check-in ou check-out/avaliação em reservas alheias.
-   - **Privacidade de E-mails:** Nas listagens públicas (`GET /api/reservas` e `GET /api/espacos/:id`), `emailUsuario` é mascarado (`es***@spotstudy.local`) para visitantes e terceiros, sendo exibido por completo apenas ao próprio titular e a administradores (`ADMIN`).
+   - **Privacidade Estrita na Listagem (`GET /api/reservas`):**
+     - Visitantes deslogados não visualizam reservas individuais de terceiros (`reservas: []`, `requerLogin: true`).
+     - Usuários comuns (`USUARIO`) visualizam **exclusivamente as próprias reservas** (`usuarioId === usuarioAutenticado.id`).
+     - Administradores (`ADMIN`) visualizam **todas as reservas da plataforma** com **`emailUsuario` completo sem censura** (com filtro opcional *"Apenas Minhas"*), preservando a exclusividade de check-in/check-out/avaliação pelo titular (`ADMIN` pode apenas **cancelar** reservas de terceiros, recebendo `403 Forbidden` em check-in/check-out alheios).
+   - **Privacidade no Detalhe do Espaço (`GET /api/espacos/:id`):** para visitantes e usuários comuns, os assentos ocupados expõem apenas `identificadorAssento` (para bloqueio no mapa visual de assentos), sem revelar nomes ou e-mails de terceiros; `ADMIN` recebe a visão completa sem censura.
 4. **Seed Obrigatório de Contas:**
    - O script `prisma/seed.js` (e o motor de contingência em memória) deve provisionar contas prontas de demonstração tanto de `ADMIN` quanto de `USUARIO`.
 
@@ -125,12 +128,52 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 
 ---
 
-### RN08 — Recomendação Inteligente ("Melhor Destino Agora"), Favoritos e Live Sync — *[Parte 2]*
+### RN08 — Recomendação Inteligente, Menu Hambúrguer de Busca/Filtros e Live Sync — *[Parte 2]*
 1. **Recomendação Automática Inteligente:**
    - Com base nos espaços filtrados na tela, o painel destaca automaticamente a melhor opção disponível no momento (priorizando `assentosDisponiveis > 0`, menor `taxaOcupacao`, presença de tomadas e Wi-Fi rápido).
-2. **Espaços Favoritos e Sincronização Automática (*Live Sync*):**
-   - O usuário pode marcar/desmarcar espaços favoritos (persistidos localmente no navegador) e filtrar rapidamente por *"Apenas Favoritos"*.
-   - A interface oferece um seletor de **Auto-Sync em Tempo Real** (atualização periódica automática a cada `30s`) para manter o semáforo vivo sem recarregar a página.
+2. **Menu Hambúrguer Animado à Esquerda (Barra de Pesquisa + Opções de Filtro):**
+   - A barra de pesquisa e os filtros de infraestrutura, acústica, status de lotação, ordenação e espaços seguidos ficam organizados em um menu hambúrguer à esquerda da barra superior que desliza verticalmente para baixo com animação suave, exibindo badge com o total de filtros ativos.
+3. **Sincronização Automática (*Live Sync*):**
+   - A interface oferece um seletor de **Auto-Sync em Tempo Real** (atualização periódica automática a cada `30s`) para manter a ocupação viva sem recarregar a página.
+
+---
+
+### RN09 — Moderação Administrativa: Suspensões Temporárias e Banimentos — *[Parte 2 / Social]*
+1. **Estados de Conta (`StatusConta`):** toda conta possui estado `ATIVA`, `SUSPENSA` (com data limite `suspensoAte`) ou `BANIDA`, acompanhado de `motivoPunicao`, `punidoPorId` e `punidoEm`, além de histórico auditável em `RegistroModeracao`.
+2. **Efeitos da Suspensão (`SUSPENSA`):**
+   - Enquanto `suspensoAte > agora`, o usuário fica impedido de realizar ações de escrita (reservas, avisos, reações, curtidas, seguidores, amizades ou edição de perfil), recebendo `403 Forbidden` com o motivo e a data/hora de término.
+   - Assim que `suspensoAte <= agora`, a conta é reconciliada automaticamente para `ATIVA`.
+3. **Efeitos do Banimento (`BANIDA`):**
+   - Bloqueia imediatamente novos logins (`POST /api/auth/login`) e invalida qualquer token previamente emitido (`403 Forbidden` no middleware de autenticação, exibindo o motivo do banimento).
+4. **Salvaguardas Administrativas:** um `ADMIN` não pode suspender ou banir a si mesmo nem desativar o último administrador ativo da plataforma (`400 Bad Request`). Administradores também podem remover avisos abusivos (`DELETE /api/avaliacoes/:id`).
+
+---
+
+### RN10 — Perfis Customizáveis de Pessoas e Estabelecimentos (Placeholders, Posição e Validações) — *[Parte 2 / Social]*
+1. **Perfil de Pessoa (`Usuario`):** possui `@username` único, nome de exibição, descrição/bio (máx. 240 caracteres), tags de estudo, avatar customizável (`avatarUrl`, `avatarPosX`, `avatarPosY`, `avatarZoom`), banner customizável (`bannerUrl`, `bannerPosX`, `bannerPosY`, `bannerZoom`) e preferência de privacidade de presença (`visibilidadePresenca`: `NINGUEM` | `AMIGOS` | `PUBLICO`).
+2. **Perfil de Estabelecimento (`Espaco`):** possui foto/logo e banner customizáveis com coordenadas de enquadramento (`avatar*`, `banner*`), descrição, regras do local (`regrasLocal`), mural de comunicados oficiais e contadores sociais (curtidas e seguidores).
+3. **Placeholders, Dicas de Tamanho, Ajuste de Posição e Validações de Mídia:**
+   - Ausência de foto/banner exibe placeholders vetoriais dedicados (iniciais/silhueta para pessoas; ícone e capa da categoria para estabelecimentos).
+   - O editor exibe recomendações explícitas: **Avatar** (`400 × 400 px`, `1:1`, máx. `2 MB`) e **Banner** (`1200 × 360 px`, `10:3`, máx. `4 MB`), além de prévia interativa com arraste e sliders de Posição X/Y (`0%–100%`) e Zoom (`100%–200%`).
+   - O backend valida magic bytes reais (`JPEG`, `PNG`, `WebP`), rejeita SVGs/arquivos inválidos e respeita os limites de bytes (`400 Bad Request`).
+
+---
+
+### RN11 — Interações Sociais: Likes/Dislikes em Avisos, Curtidas, Seguidores e Amigos — *[Parte 2 / Social]*
+1. **Likes e Dislikes nos Avisos (`CurtidaAvaliacao`):** usuários autenticados podem votar `LIKE` ou `DISLIKE` em qualquer aviso (1 voto único por usuário/aviso, podendo alternar ou remover), com ordenação por mais recentes ou mais úteis.
+2. **Curtidas e Seguidores em Perfis de Pessoas e Estabelecimentos:**
+   - Perfis de pessoas suportam curtidas (`CurtidaPerfilUsuario`) e seguidores (`SeguidorUsuario`), bloqueando auto-curtida e auto-seguimento (`400 Bad Request`).
+   - Perfis de estabelecimentos suportam curtidas (`CurtidaEspaco`) e seguidores (`SeguidorEspaco`), substituindo favoritos locais por persistência real no banco para usuários autenticados.
+3. **Sistema Bilateral de Amigos (`Amizade`):** um usuário envia solicitação (`PENDENTE`), o destinatário pode `ACEITAR` ou `RECUSAR`, e qualquer parte pode cancelar pedido pendente ou desfazer amizade existente. Impede duplicidade bidirecional e auto-amizade (`400`/`409`).
+
+---
+
+### RN12 — Engajamento e Comunidade (Etapa 3): Notificações, Feed, Badges, Presença e Comunicados — *[Parte 2 / Social]*
+1. **Central de Notificações (`Notificacao`):** dispara alertas automáticos para solicitações de amizade, amizades aceitas, novos seguidores, curtidas no perfil ou em avisos, comunicados de estabelecimentos seguidos e registros de moderação.
+2. **Feed de Atividades da Rede (`GET /api/feed`):** consolida cronologicamente avisos e comunicados oficiais dos estabelecimentos seguidos e relatos publicados por amigos e pessoas seguidas.
+3. **Estatísticas e Badges Automáticos:** calcula métricas reais (`horasEstudadas`, `totalAvisos`, `likesRecebidos`, `espacosVisitados`, `totalAmigos`) e concede selos SVG automáticos no perfil.
+4. **Presença Opt-in ("Estudando agora"):** exibe check-in ativo no perfil e contador discreto *"X amigos estudando aqui agora"* nos espaços respeitando rigorosamente `visibilidadePresenca` (`NINGUEM` | `AMIGOS` | `PUBLICO`).
+5. **Comunicados Oficiais (`ComunicadoEspaco`):** administradores podem publicar e fixar avisos oficiais no perfil dos estabelecimentos, notificando seguidores automaticamente.
 
 ---
 
@@ -256,6 +299,28 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 ### CA12 — Validação de Valores Numéricos, Headers de Segurança e *Rate Limiting* — *[Refinamento]*
 - **Dado** um `POST` ou `PATCH /api/espacos` com `valorConsumoMinimo` negativo ou inválido (`NaN`), **Então** a API deve retornar `400 Bad Request`.
 - **Dado** excesso de tentativas nas rotas `/api/auth/login` ou `/api/auth/registro` a partir do mesmo IP dentro da janela configurada, **Então** a API deve responder `429 Too Many Requests`.
+
+### CA13 — Privacidade Estrita de Reservas e Visão Irrestrita do `ADMIN` — *[Parte 2 / Social]*
+- **Dado** um visitante deslogado requisitando `GET /api/reservas`, **Então** nenhuma reserva de terceiros deve ser exposta (`reservas: []`).
+- **Dado** um `USUARIO` comum requisitando `GET /api/reservas`, **Então** apenas suas próprias reservas devem ser retornadas.
+- **Dado** um `ADMIN` requisitando `GET /api/reservas`, **Então** todas as reservas da plataforma devem ser retornadas com `emailUsuario` completo sem censura.
+
+### CA14 — Suspensões Temporárias e Banimentos por Quebra de Regra — *[Parte 2 / Social]*
+- **Dado** um usuário suspenso (`SUSPENSA` com `suspensoAte` futuro), **Quando** tentar criar reserva, aviso ou curtida, **Então** a API deve responder `403 Forbidden` informando o motivo e o prazo da suspensão.
+- **Dado** um usuário banido (`BANIDA`), **Quando** tentar fazer login ou usar token antigo, **Então** a API deve bloquear imediatamente com `403 Forbidden`.
+
+### CA15 — Perfis Customizáveis e Validação de Imagens (Avatar/Banner) — *[Parte 2 / Social]*
+- **Dado** um usuário autenticado atualizando `@username`, bio, posição X/Y e zoom ou enviando uma imagem válida (`PNG`/`JPEG`/`WebP`), **Então** o perfil deve salvar e retornar os dados atualizados (`200`/`201`).
+- **Dado** um upload com formato proibido (ex.: SVG/script) ou acima do limite de tamanho, **Então** a API deve rejeitar com `400 Bad Request`.
+
+### CA16 — Likes/Dislikes em Avisos, Curtidas, Seguidores e Amigos — *[Parte 2 / Social]*
+- **Dado** um aviso publicado, **Quando** um usuário votar `LIKE`, alternar para `DISLIKE` e depois remover, **Então** os contadores devem refletir exatamente 1 voto por conta.
+- **Dado** dois usuários A e B, **Quando** A enviar pedido de amizade e B aceitar, **Então** ambos devem aparecer na lista de amigos mútuos e A deve receber notificação automática.
+- **Dado** um usuário seguindo/curtindo um estabelecimento ou outro perfil, **Então** os contadores e o estado booleano devem persistir no banco e atualizar imediatamente.
+
+### CA17 — Etapa 3: Notificações, Feed da Rede, Comunicados, Badges e Presença Opt-in — *[Parte 2 / Social]*
+- **Dado** um `ADMIN` publicando um comunicado oficial em um espaço seguido por um estudante, **Então** o estudante deve receber uma notificação não lida e ver o comunicado no `GET /api/feed`.
+- **Dado** um usuário com `visibilidadePresenca = 'AMIGOS'` e reserva `EM_ANDAMENTO`, **Então** seus amigos devem visualizar sua presença ativa no espaço, enquanto não-amigos não devem vê-la.
 
 ---
 

@@ -86,7 +86,7 @@ Requisição HTTP ──► Routes ──► Controllers (try/catch) ──► S
 - **Regra de Ouro da Paridade Prisma ↔ Fallback em Memória:**
   - Sempre que adicionar novos campos, relacionamentos, filtros `where` ou métodos Prisma em `prisma/schema.prisma`, você **deve**:
     1. Gerar/aplicar a migration correspondente (`npx prisma migrate dev --name <descricao>`);
-    2. Atualizar `prisma/seed.js` mantendo a limpeza idempotente na ordem correta das chaves estrangeiras (`avaliacaoCrowdsourcing` $\rightarrow$ `reserva` $\rightarrow$ `espaco`);
+    2. Atualizar `prisma/seed.js` mantendo a limpeza idempotente na ordem correta das chaves estrangeiras (`notificacao` $\rightarrow$ `registroModeracao` $\rightarrow$ `comunicadoEspaco` $\rightarrow$ `curtidaAvaliacao` $\rightarrow$ `curtidaPerfilUsuario` $\rightarrow$ `curtidaEspaco` $\rightarrow$ `seguidorUsuario` $\rightarrow$ `seguidorEspaco` $\rightarrow$ `amizade` $\rightarrow$ `avaliacaoCrowdsourcing` $\rightarrow$ `reserva` $\rightarrow$ `espaco` $\rightarrow$ `usuario`);
     3. Atualizar `src/lib/memoria-fallback.js` e `src/lib/prisma.js` para suportar as mesmas operações e manter o funcionamento offline e dos testes determinísticos.
 
 ---
@@ -95,10 +95,11 @@ Requisição HTTP ──► Routes ──► Controllers (try/catch) ──► S
 
 Salvo alteração explícita aprovada pela dupla em `docs/SPEC.md`, toda evolução da Parte 2 deve preservar estas regras:
 
-1. **RN01 — Semáforo Visual em Tempo Real (`classificarSemaforo` & `calcularStatusTempoReal`):**
+1. **RN01 — Status de Lotação em Tempo Real (`classificarSemaforo` & `calcularStatusTempoReal`):**
    - <img src="./public/images/badge-verde.svg" width="12" height="12" alt="Verde" /> **`VERDE` ("Vagas sobrando"):** `taxaOcupacao < 60%`
    - <img src="./public/images/badge-amarelo.svg" width="12" height="12" alt="Amarelo" /> **`AMARELO` ("Lotando"):** `60% <= taxaOcupacao <= 89%`
    - <img src="./public/images/badge-vermelho.svg" width="12" height="12" alt="Vermelho" /> **`VERMELHO` ("Lotado"):** `taxaOcupacao >= 90%`
+   - Exibidos diretamente em badges de alta opacidade e alto contraste nos cards dos espaços (o card separado de legenda do semáforo foi removido da interface).
    - A ocupação efetiva combina a ocupação física de reservas ativas (`ATIVA` ou `EM_ANDAMENTO`) com a média dos relatos de crowdsourcing das **últimas 2 horas** (`VAZIO = 20`, `MODERADO = 65`, `LOTADO = 95`), respeitando a fórmula híbrida:
      $$\text{taxaOcupacao} = \min\left(100, \max\left(\text{TaxaBase}, \text{round}(0.6 \times \text{TaxaBase} + 0.4 \times \text{MediaCrowd})\right)\right)$$
 2. **RN02 — Filtros Inteligentes Combinados (`AND`):**

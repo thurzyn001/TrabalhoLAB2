@@ -10,28 +10,27 @@
 
 O **SpotStudy** é uma plataforma web colaborativa de monitoramento de lotação em tempo real e reserva rápida de assentos/bancadas voltada para estudantes universitários e profissionais remotos.
 
-Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou coworking apenas para encontrar o local lotado, barulhento ou sem tomadas disponíveis, o usuário consulta o **Semáforo Visual em Tempo Real**, aplica filtros por infraestrutura, garante seu assento por blocos de **2 a 4 horas** e contribui com a comunidade enviando relatos rápidos (**Crowdsourcing**) sobre o nível real de ruído e ocupação.
+Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou coworking apenas para encontrar o local lotado, barulhento ou sem tomadas disponíveis, o usuário consulta o **Status de Lotação em Tempo Real**, abre o **Menu Hambúrguer de Busca e Filtros**, garante seu assento por blocos de **2 a 4 horas** com privacidade estrita e interage com a comunidade através de perfis customizáveis, avisos colaborativos com likes/dislikes, amigos, seguidores, notificações e feed da rede.
 
 ---
 
 ## Funcionalidades Core do MVP
 
-1. **Painel de Lotação em Tempo Real (Semáforo Visual):**
-   - Listagem visual de Bibliotecas, Cafeterias Parceiras e Coworkings com indicador automático calculado a partir das reservas ativas e dos relatos recentes da comunidade:
+1. **Painel de Lotação em Tempo Real (Badges de Alta Opacidade):**
+   - Listagem visual de Bibliotecas, Cafeterias Parceiras e Coworkings com indicador automático calculado a partir das reservas ativas e dos relatos recentes da comunidade, exibido em badges de alto contraste sobre as capas:
      - <img src="./public/images/badge-verde.svg" width="12" height="12" alt="Verde" /> **Vagas sobrando:** Ocupação `< 60%`
      - <img src="./public/images/badge-amarelo.svg" width="12" height="12" alt="Amarelo" /> **Lotando:** Ocupação entre `60%` e `89%`
      - <img src="./public/images/badge-vermelho.svg" width="12" height="12" alt="Vermelho" /> **Lotado:** Ocupação `>= 90%`
-2. **Filtros Inteligentes por Necessidade de Estudo/Trabalho:**
-   - Filtragem combinada por disponibilidade de tomadas (`temTomadas`), Wi-Fi de alta velocidade (`wifiRapido`), nível de silêncio (`SILENCIOSO`, `MODERADO`, `MOVIMENTADO`) e exigência de consumo mínimo (`consumoMinimo`).
-3. **Reserva Rápida de Assento/Bancada (2 a 4 horas):**
-   - Reserva individual de assento ou posição em bancada coletiva por blocos estritos de **2, 3 ou 4 horas**.
-   - Fluxo ágil de **"Garantir meu lugar"**, **Check-in** ao chegar e **Check-out** ao sair (liberando a vaga instantaneamente no semáforo).
-4. **Atualização Colaborativa (Crowdsourcing):**
-   - Ao realizar check-out (de forma opcional) ou enviar um relato avulso, o estudante avalia o nível de barulho real e a percepção de lotação naquele instante, mantendo o painel vivo sem depender de sensores físicos caros.
-5. **Autenticação com Login/Senha e Controle de Acesso (`USUARIO` & `ADMIN`) — *[Parte 2]*:**
-   - Hashing criptográfico nativo (`crypto.scrypt` + `timingSafeEqual`), sessão via token `HMAC-SHA256`, *rate limiting* contra força bruta (`429`), mascaramento de e-mails para terceiros, contas pré-populadas no Seed e gestão administrativa exclusiva (`POST`, `PATCH`, `DELETE /api/espacos` e painel visual de `GET /api/auth/usuarios`).
-6. **Expiração Automática, Mapa Visual de Assentos, Atomicidade ACID e Modo Escuro:**
-   - Reconciliação automática de reservas vencidas, proteção transacional contra *overbooking* concorrente (`FOR UPDATE` + índice único parcial), seletor visual interativo de posições livres/ocupadas, card *"Recomendação Agora"*, ordenação inteligente, favoritos, *Auto-Sync* (`30s`), ícones SVG e ilustrações personalizadas, acessibilidade em modais (`Esc`/ARIA) e **Modo Escuro / Claro**.
+2. **Menu Hambúrguer Animado de Pesquisa & Filtros:**
+   - Menu à esquerda da barra superior que desliza verticalmente com barra de pesquisa e filtros combinados (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`, `tipo`, status de lotação, ordenação e espaços seguidos) + contador de filtros ativos.
+3. **Reserva Rápida Privada de Assento/Bancada (2 a 4 horas):**
+   - Reserva individual por blocos estritos de **2, 3 ou 4 horas**, com privacidade estrita (cada usuário vê apenas suas próprias reservas; `ADMIN` enxerga todas com e-mail sem censura e pode cancelar reservas alheias).
+4. **Atualização Colaborativa (Crowdsourcing) com Likes e Dislikes:**
+   - Relatos em tempo real no check-out ou avulsos com votação única (`LIKE` / `DISLIKE`), ordenação por mais úteis, autor clicável e moderação de avisos.
+5. **Autenticação RBAC (`USUARIO` & `ADMIN`) e Moderação (Suspensões & Banimentos):**
+   - Hashing nativo (`crypto.scrypt` + `timingSafeEqual`), token `HMAC-SHA256`, *rate limiting* (`429`), gestão administrativa de espaços e painel de contas com **suspensões temporárias** (expiração automática) e **banimentos permanentes** com histórico auditável.
+6. **Perfis Customizáveis, Rede Social & Etapa 3 (Feed, Notificações, Badges e Comunicados):**
+   - Perfis personalizáveis de pessoas e estabelecimentos com **placeholders**, **dicas de tamanho**, **ajuste interativo de posição X/Y e zoom** e **upload validado por magic bytes** (`JPG`/`PNG`/`WebP`); curtidas, seguidores, sistema bilateral de amigos, comunicados oficiais de estabelecimentos, **Central de Notificações (sino)**, **Feed da Rede**, **Badges automáticos**, presença opt-in *"Estudando agora"* e **Modo Escuro / Claro** com transição GPU.
 
 ---
 
@@ -72,7 +71,8 @@ TrabalhoLAB2/
 │   └── server.js            # Inicialização do servidor HTTP com graceful shutdown
 ├── public/                  # Frontend Web (HTML5, CSS3/Tailwind, Modo Escuro e Fetch API)
 │   ├── images/              # Logotipo vetorial, badges SVG e capas ilustradas dos espaços
-│   ├── js/                  # Ícones SVG (icons.js), ondas de contorno (card-wave.js) e Fetch API (app.js)
+│   ├── js/                  # Ícones SVG (icons.js), ondas (card-wave.js), core (app.js) e social/perfis (social-ui.js)
+│   ├── uploads/             # Uploads locais validados de avatares e banners (ignorado no Git)
 │   └── css/                 # Estilos customizados, animações e tema escuro
 ├── prisma/
 │   ├── migrations/          # Migrations SQL versionadas (inclui índice único parcial de assentos)
@@ -92,7 +92,7 @@ TrabalhoLAB2/
 
 - **[Especificação Funcional (`docs/SPEC.md`)](./docs/SPEC.md):** Personas, regras de negócio do semáforo, casos de uso e critérios de aceitação.
 - **[Arquitetura e Contratos da API (`docs/arquitetura.md`)](./docs/arquitetura.md):** Diagrama de camadas, MER do banco de dados e payloads JSON de todos os endpoints.
-- **[Plano de Tarefas e Kanban (`docs/TASKS.md`)](./docs/TASKS.md):** Cronograma dividido em fases (Fase 0 a Fase 11) e cards (`TASK-01` a `TASK-37`) para o GitHub Projects.
+- **[Plano de Tarefas e Kanban (`docs/TASKS.md`)](./docs/TASKS.md):** Cronograma dividido em fases (Fase 0 a Fase 12) e cards (`TASK-01` a `TASK-44`) para o GitHub Projects.
 - **[Relatório Analítico de IA e Code Review (`DOCUMENTACAO_IA.md`)](./DOCUMENTACAO_IA.md):** Histórico de prompts, decisões arquiteturais e auditoria técnica realizada pela dupla.
 
 ---
