@@ -12,9 +12,12 @@
 
   const estadoSocial = {
     abaComunidadeAtual: 'feed',
+    abaAdminAtual: 'verificacoes',
     espacoDetalhesAtualId: null,
     ordenacaoAvisosEspaco: 'RECENTES',
     perfilAbertoId: null,
+    meusEspacosCache: [],
+    adminEspacosCache: [],
     editor: {
       alvoTipo: 'USUARIO',
       alvoId: null,
@@ -701,6 +704,7 @@
         amigosEstudandoAgora: [],
       };
       const ehAdmin = app.ehAdminLogado();
+      const podeGerenciar = Boolean(espaco.podeGerenciar) || ehAdmin;
 
       if (tipoBadgeEl) {
         tipoBadgeEl.innerHTML = `${tipoInfo.iconeHtml} <span>${app.escaparHtml(tipoInfo.texto)}</span>`;
@@ -722,7 +726,7 @@
                     <span>${app.escaparHtml(c.titulo)}</span>
                   </strong>
                   ${
-                    ehAdmin
+                    podeGerenciar
                       ? `<button type="button" data-detalhes-acao="excluir-comunicado" data-comunicado-id="${c.id}" class="text-rose-600 hover:underline text-[11px] font-bold">Excluir</button>`
                       : ''
                   }
@@ -735,7 +739,7 @@
             .join('')
         : `<p class="text-xs text-slate-400">Nenhum comunicado oficial publicado.</p>`;
 
-      const formComunicadoAdminHtml = ehAdmin
+      const formComunicadoAdminHtml = podeGerenciar
         ? `
           <form id="form-novo-comunicado" data-espaco-id="${espaco.id}" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
             <p class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">Publicar Comunicado Oficial (Notifica Seguidores)</p>
@@ -842,7 +846,7 @@
                   social.euSigo ? 'btn-capa-seguindo' : 'btn-capa-neutro'
                 }">${app.icone(social.euSigo ? 'starFilled' : 'star', 'w-3.5 h-3.5')} <span>${social.euSigo ? 'Seguindo' : 'Seguir'}</span></button>
                 ${
-                  ehAdmin
+                  podeGerenciar
                     ? `<button type="button" data-detalhes-acao="editar-aparencia-espaco" data-espaco-id="${espaco.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">${app.icone('image', 'w-3.5 h-3.5')} <span>Aparência</span></button>`
                     : ''
                 }
@@ -850,11 +854,60 @@
             </div>
           </div>
 
+          ${
+            espaco.statusModeracao && espaco.statusModeracao !== 'ATIVO'
+              ? `
+                <div class="rounded-xl p-3 border text-xs ${
+                  espaco.statusModeracao === 'PENDENTE_VERIFICACAO'
+                    ? 'bg-indigo-50 border-indigo-200 text-indigo-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                }">
+                  <p class="font-extrabold">${
+                    espaco.statusModeracao === 'PENDENTE_VERIFICACAO'
+                      ? 'Estabelecimento aguardando verificação administrativa'
+                      : espaco.statusModeracao === 'BANIDO'
+                        ? 'Estabelecimento banido por quebra de regras'
+                        : `Estabelecimento suspenso temporariamente${espaco.suspensoAte ? ` até ${app.formatarDataCompleta(espaco.suspensoAte)}` : ''}`
+                  }</p>
+                  ${espaco.motivoPunicao ? `<p class="mt-0.5">${app.escaparHtml(espaco.motivoPunicao)}</p>` : ''}
+                </div>
+              `
+              : ''
+          }
+
           <div class="space-y-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs text-slate-600">
             <p class="leading-relaxed">${app.escaparHtml(espaco.descricao || 'Espaço parceiro monitorado em tempo real.')}</p>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 border-t border-slate-200/80 text-[11px]">
+              ${
+                espaco.emailContato
+                  ? `<span class="inline-flex items-center gap-1 font-semibold text-slate-700">${app.icone('messageSquare', 'w-3.5 h-3.5 text-indigo-500')} Contato: <strong>${app.escaparHtml(espaco.emailContato)}</strong></span>`
+                  : ''
+              }
+              ${
+                espaco.dono
+                  ? `<button type="button" data-detalhes-acao="abrir-perfil" data-usuario-id="${espaco.dono.id}" class="inline-flex items-center gap-1 font-semibold text-amber-800 hover:underline">${app.icone('building', 'w-3.5 h-3.5 text-amber-600')} Responsável: <strong>${app.escaparHtml(espaco.dono.nome)}</strong> (@${app.escaparHtml(espaco.dono.username)})</button>`
+                  : ''
+              }
+            </div>
             ${
               espaco.regrasLocal
                 ? `<p class="pt-2 border-t border-slate-200/80 text-[11px]"><strong class="text-slate-800">Regras do local:</strong> ${app.escaparHtml(espaco.regrasLocal)}</p>`
+                : ''
+            }
+            ${
+              ehAdmin
+                ? `
+                  <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-slate-200/80">
+                    ${
+                      (espaco.statusModeracao || 'ATIVO') === 'ATIVO'
+                        ? `
+                          <button type="button" data-detalhes-acao="moderar-espaco-suspender" data-espaco-json="${app.escaparHtml(JSON.stringify({ id: espaco.id, nome: espaco.nome, emailContato: espaco.emailContato || espaco.endereco }))}" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px] transition">Suspender Local</button>
+                          <button type="button" data-detalhes-acao="moderar-espaco-banir" data-espaco-json="${app.escaparHtml(JSON.stringify({ id: espaco.id, nome: espaco.nome, emailContato: espaco.emailContato || espaco.endereco }))}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-[11px] transition">Banir Local</button>
+                        `
+                        : `<button type="button" data-detalhes-acao="moderar-espaco-reativar" data-espaco-id="${espaco.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">Reativar Local</button>`
+                    }
+                  </div>
+                `
                 : ''
             }
           </div>
@@ -1209,19 +1262,66 @@
   }
 
   // ==========================================================================
-  // MODERAÇÃO ADMINISTRATIVA DE CONTAS (SUSPENSÃO, BANIMENTO & E-MAIL COMPLETO)
+  // MODERAÇÃO ADMINISTRATIVA (CONTAS, ESTABELECIMENTOS & VERIFICAÇÕES - RN09/RN13)
   // ==========================================================================
+
+  async function atualizarBadgeVerificacoesAdmin() {
+    const app = api();
+    const badgeMenu = document.getElementById('badge-menu-verificacoes');
+    const badgeTab = document.getElementById('badge-admin-verif-tab');
+    if (!app.ehAdminLogado()) {
+      badgeMenu?.classList.add('hidden');
+      badgeTab?.classList.add('hidden');
+      return;
+    }
+    try {
+      const res = await app.requisitarApi('/api/admin/verificacoes');
+      const pendentes = Number(res?.resumo?.pendentes || 0);
+      [badgeMenu, badgeTab].forEach((el) => {
+        if (!el) return;
+        if (pendentes > 0) {
+          el.textContent = pendentes > 99 ? '99+' : String(pendentes);
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+    } catch (_erro) {
+      // Silencioso
+    }
+  }
+
+  function renderizarHistoricoModeracaoHtml(registros = []) {
+    const app = api();
+    return registros.length
+      ? `<p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Histórico (${registros.length})</p>` +
+        registros
+          .map(
+            (r) => `
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] space-y-0.5">
+            <div class="flex justify-between font-bold">
+              <span>${app.escaparHtml(r.acao)}</span>
+              <span class="text-slate-400 font-normal">${app.formatarDataCompleta(r.criadoEm)}</span>
+            </div>
+            <p class="text-slate-600">${app.escaparHtml(r.motivo)}</p>
+          </div>
+        `
+          )
+          .join('')
+      : `<p class="text-[11px] text-slate-400">Nenhum registro disciplinar anterior.</p>`;
+  }
 
   async function abrirModalModeracaoUsuario(usuario, acaoTipo) {
     const app = api();
+    document.getElementById('mod-alvo-entidade').value = 'USUARIO';
     document.getElementById('mod-usuario-id').value = String(usuario.id);
     document.getElementById('mod-acao-tipo').value = acaoTipo;
     document.getElementById('mod-motivo').value = '';
 
     const ehBan = acaoTipo === 'BANIR';
     document.getElementById('titulo-modal-moderacao').textContent = ehBan
-      ? `Banir Permanentemente — ${usuario.nome}`
-      : `Suspender Temporariamente — ${usuario.nome}`;
+      ? `Banir Conta Permanentemente — ${usuario.nome}`
+      : `Suspender Conta Temporariamente — ${usuario.nome}`;
     document.getElementById('subtitulo-modal-moderacao').textContent = `${usuario.email} (@${usuario.username})`;
     document.getElementById('mod-campo-duracao')?.classList.toggle('hidden', ehBan);
 
@@ -1239,111 +1339,425 @@
 
     try {
       const dados = await app.requisitarApi(`/api/admin/usuarios/${usuario.id}/moderacao`);
-      const regs = dados.registros || [];
-      if (histEl) {
-        histEl.innerHTML = regs.length
-          ? `<p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Histórico (${regs.length})</p>` +
-            regs
-              .map(
-                (r) => `
-              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] space-y-0.5">
-                <div class="flex justify-between font-bold">
-                  <span>${app.escaparHtml(r.acao)}</span>
-                  <span class="text-slate-400 font-normal">${app.formatarDataCompleta(r.criadoEm)}</span>
-                </div>
-                <p class="text-slate-600">${app.escaparHtml(r.motivo)}</p>
-              </div>
-            `
-              )
-              .join('')
-          : `<p class="text-[11px] text-slate-400">Nenhum registro disciplinar anterior para esta conta.</p>`;
-      }
+      if (histEl) histEl.innerHTML = renderizarHistoricoModeracaoHtml(dados.registros || []);
     } catch (_erro) {
       if (histEl) histEl.innerHTML = '';
     }
   }
 
-  async function abrirModalUsuariosComModeracao() {
+  async function abrirModalModeracaoEspaco(espaco, acaoTipo) {
+    const app = api();
+    document.getElementById('mod-alvo-entidade').value = 'ESPACO';
+    document.getElementById('mod-usuario-id').value = String(espaco.id);
+    document.getElementById('mod-acao-tipo').value = acaoTipo;
+    document.getElementById('mod-motivo').value = '';
+
+    const ehBan = acaoTipo === 'BANIR';
+    document.getElementById('titulo-modal-moderacao').textContent = ehBan
+      ? `Banir Estabelecimento — ${espaco.nome}`
+      : `Suspender Estabelecimento — ${espaco.nome}`;
+    document.getElementById('subtitulo-modal-moderacao').textContent =
+      espaco.emailContato || espaco.endereco || `Estabelecimento #${espaco.id}`;
+    document.getElementById('mod-campo-duracao')?.classList.toggle('hidden', ehBan);
+
+    const btn = document.getElementById('btn-submit-moderacao');
+    if (btn) {
+      btn.textContent = ehBan ? 'Banir Estabelecimento' : 'Suspender Estabelecimento';
+    }
+
+    const histEl = document.getElementById('mod-historico-lista');
+    if (histEl) {
+      histEl.innerHTML = `<p class="text-[11px] text-slate-400">Carregando histórico disciplinar do local...</p>`;
+    }
+
+    app.abrirModal('modal-moderacao-usuario');
+
+    try {
+      const dados = await app.requisitarApi(`/api/admin/espacos/${espaco.id}/moderacao`);
+      if (histEl) histEl.innerHTML = renderizarHistoricoModeracaoHtml(dados.registros || []);
+    } catch (_erro) {
+      if (histEl) histEl.innerHTML = '';
+    }
+  }
+
+  function abrirModalRejeitarVerificacao(dono) {
+    const app = api();
+    document.getElementById('mod-alvo-entidade').value = 'REJEITAR_VERIFICACAO';
+    document.getElementById('mod-usuario-id').value = String(dono.id);
+    document.getElementById('mod-acao-tipo').value = 'REJEITAR';
+    document.getElementById('mod-motivo').value = '';
+    document.getElementById('titulo-modal-moderacao').textContent = `Recusar Verificação — ${dono.nome}`;
+    document.getElementById('subtitulo-modal-moderacao').textContent = `${dono.email} • Contato: ${dono.emailContato || dono.email}`;
+    document.getElementById('mod-campo-duracao')?.classList.add('hidden');
+    const btn = document.getElementById('btn-submit-moderacao');
+    if (btn) btn.textContent = 'Confirmar Recusa';
+    const histEl = document.getElementById('mod-historico-lista');
+    if (histEl) histEl.innerHTML = '';
+    app.abrirModal('modal-moderacao-usuario');
+  }
+
+  function atualizarEstiloAbasAdmin(aba) {
+    estadoSocial.abaAdminAtual = aba;
+    document.querySelectorAll('[data-aba-admin]').forEach((btn) => {
+      const ativa = btn.getAttribute('data-aba-admin') === aba;
+      btn.className = ativa
+        ? 'px-3.5 py-2.5 text-xs font-extrabold border-b-2 border-indigo-600 text-indigo-700 inline-flex items-center gap-1.5 transition'
+        : 'px-3.5 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 inline-flex items-center gap-1.5 transition';
+    });
+  }
+
+  async function renderizarAbaAdmin(aba = 'verificacoes') {
+    const app = api();
+    atualizarEstiloAbasAdmin(aba);
+    const listaEl = document.getElementById('lista-usuarios-admin');
+    const subtituloEl = document.getElementById('subtitulo-modal-usuarios');
+    if (listaEl) {
+      listaEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-500">Carregando painel administrativo...</div>`;
+    }
+
+    try {
+      if (aba === 'verificacoes') {
+        const res = await app.requisitarApi('/api/admin/verificacoes');
+        const verifs = res.verificacoes || [];
+        const resumo = res.resumo || { pendentes: 0, aprovados: 0, rejeitados: 0 };
+        if (subtituloEl) {
+          subtituloEl.textContent = `${resumo.pendentes} pendente(s) • ${resumo.aprovados} aprovado(s) • ${resumo.rejeitados} recusado(s)`;
+        }
+        await atualizarBadgeVerificacoesAdmin();
+
+        if (!listaEl) return;
+        listaEl.innerHTML = verifs.length
+          ? verifs
+              .map((d) => {
+                const badgeVerif =
+                  d.statusVerificacao === 'APROVADO'
+                    ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">Verificado</span>`
+                    : d.statusVerificacao === 'REJEITADO'
+                      ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">Recusado</span>`
+                      : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">Aguardando Verificação</span>`;
+
+                const lojasHtml = (d.espacosProprios || []).length
+                  ? `<div class="pt-2 border-t border-slate-200/80 space-y-1">
+                      <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Estabelecimentos vinculados (${d.espacosProprios.length}):</p>
+                      ${d.espacosProprios
+                        .map(
+                          (e) => `
+                        <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px]">
+                          <div>
+                            <strong class="text-slate-800">${app.escaparHtml(e.nome)}</strong>
+                            <span class="text-slate-500"> • ${app.escaparHtml(e.endereco)} (${e.capacidadeTotal} assentos)</span>
+                          </div>
+                          <span class="px-2 py-0.5 rounded font-bold text-[10px] ${
+                            e.statusModeracao === 'ATIVO'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : e.statusModeracao === 'PENDENTE_VERIFICACAO'
+                                ? 'bg-indigo-100 text-indigo-800'
+                                : 'bg-rose-100 text-rose-800'
+                          }">${app.escaparHtml(e.statusModeracao)}</span>
+                        </div>
+                      `
+                        )
+                        .join('')}
+                    </div>`
+                  : '';
+
+                return `
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div class="space-y-0.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <strong class="text-slate-900">${app.escaparHtml(d.nome)}</strong>
+                          <span class="text-[11px] text-slate-500">@${app.escaparHtml(d.username)}</span>
+                          ${badgeVerif}
+                        </div>
+                        <p class="text-[11px] text-slate-600">Login: <strong>${app.escaparHtml(d.email)}</strong> • Contato loja: <strong>${app.escaparHtml(d.emailContato || d.email)}</strong></p>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        ${
+                          d.statusVerificacao !== 'APROVADO'
+                            ? `<button type="button" data-admin-acao="aprovar-verificacao" data-usuario-id="${d.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">Aprovar &amp; Verificar</button>`
+                            : ''
+                        }
+                        ${
+                          d.statusVerificacao === 'PENDENTE'
+                            ? `<button type="button" data-admin-acao="rejeitar-verificacao" data-user-json="${app.escaparHtml(JSON.stringify({ id: d.id, nome: d.nome, email: d.email, emailContato: d.emailContato }))}" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-[11px] transition">Recusar</button>`
+                            : ''
+                        }
+                      </div>
+                    </div>
+                    ${
+                      d.motivoRejeicao
+                        ? `<p class="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200"><strong>Motivo da recusa:</strong> ${app.escaparHtml(d.motivoRejeicao)}</p>`
+                        : ''
+                    }
+                    ${lojasHtml}
+                  </div>
+                `;
+              })
+              .join('')
+          : `<div class="py-10 text-center text-xs text-slate-400">Nenhuma conta de estabelecimento cadastrada até o momento.</div>`;
+      } else if (aba === 'espacos') {
+        const res = await app.requisitarApi('/api/admin/espacos');
+        const espacos = res.espacos || [];
+        estadoSocial.adminEspacosCache = espacos;
+        const resumo = res.resumo || {};
+        if (subtituloEl) {
+          subtituloEl.textContent = `${resumo.total || 0} estabelecimento(s) • ${resumo.ativos || 0} ativo(s) • ${resumo.suspensos || 0} suspenso(s) • ${resumo.banidos || 0} banido(s)`;
+        }
+
+        if (!listaEl) return;
+        listaEl.innerHTML = espacos.length
+          ? espacos
+              .map((e) => {
+                const badgeMod =
+                  e.statusModeracao === 'ATIVO'
+                    ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">Ativo</span>`
+                    : e.statusModeracao === 'PENDENTE_VERIFICACAO'
+                      ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-800">Pendente Verificação</span>`
+                      : e.statusModeracao === 'SUSPENSO'
+                        ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">Suspenso até ${app.formatarDataCompleta(e.suspensoAte)}</span>`
+                        : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">Banido</span>`;
+
+                const jsonEsp = app.escaparHtml(
+                  JSON.stringify({ id: e.id, nome: e.nome, emailContato: e.emailContato, endereco: e.endereco })
+                );
+
+                return `
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div class="space-y-0.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <strong class="text-slate-900">${app.escaparHtml(e.nome)}</strong>
+                          <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-600">${app.escaparHtml(e.tipo)}</span>
+                          ${badgeMod}
+                        </div>
+                        <p class="text-[11px] text-slate-600">${app.escaparHtml(e.endereco)}${e.emailContato ? ` • ${app.escaparHtml(e.emailContato)}` : ''}</p>
+                        <p class="text-[11px] text-slate-500">
+                          ${e.dono ? `Dono: <strong>${app.escaparHtml(e.dono.nome)}</strong> (${app.escaparHtml(e.dono.email)})` : 'Cadastrado pela Administração'}
+                          • ${e.reservasAtivasAgora} reserva(s) ativa(s)
+                        </p>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        ${
+                          e.statusModeracao === 'ATIVO'
+                            ? `
+                              <button type="button" data-admin-acao="suspender-espaco" data-espaco-json="${jsonEsp}" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px] transition">Suspender</button>
+                              <button type="button" data-admin-acao="banir-espaco" data-espaco-json="${jsonEsp}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-[11px] transition">Banir</button>
+                            `
+                            : `<button type="button" data-admin-acao="reativar-espaco" data-espaco-id="${e.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">${e.statusModeracao === 'PENDENTE_VERIFICACAO' ? 'Ativar Local' : 'Reativar Local'}</button>`
+                        }
+                        <button type="button" data-admin-acao="excluir-espaco-admin" data-espaco-id="${e.id}" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-slate-300 font-bold text-[11px] transition">Excluir</button>
+                      </div>
+                    </div>
+                    ${
+                      e.motivoPunicao
+                        ? `<p class="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200"><strong>Motivo atual:</strong> ${app.escaparHtml(e.motivoPunicao)}</p>`
+                        : ''
+                    }
+                  </div>
+                `;
+              })
+              .join('')
+          : `<div class="py-10 text-center text-xs text-slate-400">Nenhum estabelecimento cadastrado.</div>`;
+      } else {
+        const usuarios = await app.requisitarApi('/api/auth/usuarios');
+        if (subtituloEl) {
+          subtituloEl.textContent = `${usuarios.length} conta(s) — e-mails completos sem censura e controles de moderação`;
+        }
+
+        const meuId = Number(app.estadoGlobal.usuario?.id);
+        if (listaEl) {
+          listaEl.innerHTML = usuarios
+            .map((u) => {
+              const ehProprio = Number(u.id) === meuId;
+              const badgePapel =
+                u.papel === 'ADMIN'
+                  ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-50 text-indigo-800 border border-indigo-200">${app.icone('shield', 'w-3 h-3')} ADMIN</span>`
+                  : u.papel === 'DONO'
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-50 text-amber-900 border border-amber-300">${app.icone('building', 'w-3 h-3')} DONO (${app.escaparHtml(u.statusVerificacao || 'PENDENTE')})</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">${app.icone('graduation', 'w-3 h-3')} USUÁRIO</span>`;
+
+              let badgeStatus = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">Ativa</span>`;
+              if (u.statusConta === 'SUSPENSA') {
+                badgeStatus = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">Suspensa até ${app.formatarDataCompleta(u.suspensoAte)}</span>`;
+              } else if (u.statusConta === 'BANIDA') {
+                badgeStatus = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">Banida</span>`;
+              }
+
+              const botoesMod = ehProprio
+                ? `<span class="text-[11px] font-semibold text-slate-400">Sua conta</span>`
+                : u.statusConta === 'ATIVA'
+                  ? `
+                    <button type="button" data-admin-acao="suspender" data-user-json="${app.escaparHtml(JSON.stringify({ id: u.id, nome: u.nome, email: u.email, username: u.username }))}" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px] transition">Suspender</button>
+                    <button type="button" data-admin-acao="banir" data-user-json="${app.escaparHtml(JSON.stringify({ id: u.id, nome: u.nome, email: u.email, username: u.username }))}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-[11px] transition">Banir</button>
+                  `
+                  : `
+                    <button type="button" data-admin-acao="reativar" data-usuario-id="${u.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">Reativar Conta</button>
+                  `;
+
+              return `
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                      ${app.renderizarAvatarHtml(u, 'w-9 h-9 text-xs')}
+                      <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <button type="button" data-admin-acao="ver-perfil" data-usuario-id="${u.id}" class="font-extrabold text-slate-900 hover:text-indigo-600">${app.escaparHtml(u.nome)}</button>
+                          <span class="text-[11px] text-slate-500">@${app.escaparHtml(u.username)}</span>
+                          ${badgePapel}
+                          ${badgeStatus}
+                        </div>
+                        <p class="text-slate-600 font-medium">${app.escaparHtml(u.email)}${u.emailContato && u.emailContato !== u.email ? ` • Contato: ${app.escaparHtml(u.emailContato)}` : ''}</p>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">${Number(u.totalReservas || 0)} res.</span>
+                      ${botoesMod}
+                    </div>
+                  </div>
+                  ${
+                    u.motivoPunicao
+                      ? `<p class="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200"><strong>Motivo atual:</strong> ${app.escaparHtml(u.motivoPunicao)}</p>`
+                      : ''
+                  }
+                </div>
+              `;
+            })
+            .join('');
+        }
+      }
+    } catch (erro) {
+      if (listaEl) {
+        listaEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 text-xs">${app.escaparHtml(erro.message)}</div>`;
+      }
+    }
+  }
+
+  async function abrirModalUsuariosComModeracao(abaInicial = 'verificacoes') {
     const app = api();
     if (!app.ehAdminLogado()) {
       app.exibirToast('Acesso restrito a administradores.', 'erro');
       return;
     }
-
-    const listaEl = document.getElementById('lista-usuarios-admin');
-    const subtituloEl = document.getElementById('subtitulo-modal-usuarios');
-    if (listaEl) {
-      listaEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-500">Carregando contas cadastradas...</div>`;
-    }
     app.abrirModal('modal-usuarios');
+    await renderizarAbaAdmin(abaInicial || 'verificacoes');
+  }
+
+  // ==========================================================================
+  // PAINEL "MEUS ESTABELECIMENTOS" PARA DONOS DE LOJA (RN13)
+  // ==========================================================================
+
+  async function abrirModalMeusEspacos() {
+    const app = api();
+    if (!app.ehDonoLogado()) {
+      app.exibirToast('Painel exclusivo para contas de estabelecimento.', 'info');
+      return;
+    }
+
+    const corpoEl = document.getElementById('corpo-meus-espacos');
+    if (corpoEl) {
+      corpoEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-500">Carregando seus estabelecimentos...</div>`;
+    }
+    app.abrirModal('modal-meus-espacos');
 
     try {
-      const usuarios = await app.requisitarApi('/api/auth/usuarios');
-      if (subtituloEl) {
-        subtituloEl.textContent = `${usuarios.length} conta(s) — e-mails completos sem censura e controles de moderação`;
+      const [meRes, meusEspacos] = await Promise.all([
+        app.requisitarApi('/api/auth/me'),
+        app.requisitarApi('/api/espacos?apenasMeus=true'),
+      ]);
+      if (meRes?.usuario) {
+        app.estadoGlobal.usuario = meRes.usuario;
+        localStorage.setItem('spotstudy_auth_usuario_v1', JSON.stringify(meRes.usuario));
+        app.atualizarInterfaceAutenticacao();
       }
 
-      const meuId = Number(app.estadoGlobal.usuario?.id);
-      if (listaEl) {
-        listaEl.innerHTML = usuarios
-          .map((u) => {
-            const ehProprio = Number(u.id) === meuId;
-            const badgePapel =
-              u.papel === 'ADMIN'
-                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-50 text-indigo-800 border border-indigo-200">${app.icone('shield', 'w-3 h-3')} ADMIN</span>`
-                : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">${app.icone('graduation', 'w-3 h-3')} USUÁRIO</span>`;
+      const u = app.estadoGlobal.usuario;
+      const verif = u?.statusVerificacao || 'PENDENTE';
+      const aprovado = verif === 'APROVADO';
+      estadoSocial.meusEspacosCache = Array.isArray(meusEspacos) ? meusEspacos : [];
 
-            let badgeStatus = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">Ativa</span>`;
-            if (u.statusConta === 'SUSPENSA') {
-              badgeStatus = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">Suspensa até ${app.formatarDataCompleta(u.suspensoAte)}</span>`;
-            } else if (u.statusConta === 'BANIDA') {
-              badgeStatus = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">Banida</span>`;
-            }
+      const cartaoStatusVerif = aprovado
+        ? `
+          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <p class="font-extrabold text-emerald-900">Estabelecimento Verificado pela Administração</p>
+              <p class="text-[11px] text-emerald-800">Sua conta está aprovada para cadastrar, editar e excluir seus locais e publicar comunicados oficiais.</p>
+            </div>
+            <button type="button" data-meus-acao="novo-espaco" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition shrink-0">
+              ${app.icone('plus', 'w-3.5 h-3.5')}
+              <span>Novo Estabelecimento</span>
+            </button>
+          </div>
+        `
+        : verif === 'REJEITADO'
+          ? `
+            <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+              <p class="font-extrabold text-rose-800">Verificação Recusada pela Administração</p>
+              <p class="text-[11px] text-rose-700">${app.escaparHtml(u?.motivoRejeicao || 'Entre em contato com a administração para adequar o cadastro às regras.')}</p>
+            </div>
+          `
+          : `
+            <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 space-y-1">
+              <p class="font-extrabold text-indigo-900">Aguardando Verificação do Administrador</p>
+              <p class="text-[11px] text-indigo-800">Assim que um administrador aprovar sua conta, seus locais pendentes serão publicados automaticamente no catálogo e os controles de edição/exclusão serão liberados.</p>
+            </div>
+          `;
 
-            const botoesMod = ehProprio
-              ? `<span class="text-[11px] font-semibold text-slate-400">Sua conta</span>`
-              : u.statusConta === 'ATIVA'
-                ? `
-                  <button type="button" data-admin-acao="suspender" data-user-json="${app.escaparHtml(JSON.stringify({ id: u.id, nome: u.nome, email: u.email, username: u.username }))}" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px] transition">Suspender</button>
-                  <button type="button" data-admin-acao="banir" data-user-json="${app.escaparHtml(JSON.stringify({ id: u.id, nome: u.nome, email: u.email, username: u.username }))}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-[11px] transition">Banir</button>
-                `
-                : `
-                  <button type="button" data-admin-acao="reativar" data-usuario-id="${u.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">Reativar Conta</button>
-                `;
+      const listaHtml = estadoSocial.meusEspacosCache.length
+        ? estadoSocial.meusEspacosCache
+            .map((e) => {
+              const statusMod = e.statusModeracao || 'ATIVO';
+              const badgeMod =
+                statusMod === 'ATIVO'
+                  ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">Ativo no catálogo</span>`
+                  : statusMod === 'PENDENTE_VERIFICACAO'
+                    ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">Aguardando aprovação Admin</span>`
+                    : statusMod === 'SUSPENSO'
+                      ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">Suspenso até ${app.formatarDataCompleta(e.suspensoAte)}</span>`
+                      : `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">Banido</span>`;
 
-            return `
-              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5">
-                    ${app.renderizarAvatarHtml(u, 'w-9 h-9 text-xs')}
+              return `
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" data-admin-acao="ver-perfil" data-usuario-id="${u.id}" class="font-extrabold text-slate-900 hover:text-indigo-600">${app.escaparHtml(u.nome)}</button>
-                        <span class="text-[11px] text-slate-500">@${app.escaparHtml(u.username)}</span>
-                        ${badgePapel}
-                        ${badgeStatus}
+                        <strong class="text-sm text-slate-900">${app.escaparHtml(e.nome)}</strong>
+                        ${badgeMod}
                       </div>
-                      <p class="text-slate-600 font-medium">${app.escaparHtml(u.email)}</p>
+                      <p class="text-[11px] text-slate-500 mt-0.5">${app.escaparHtml(e.endereco)} • ${e.capacidadeTotal} assentos • ${app.escaparHtml(e.horarioFuncionamento)}</p>
+                      ${e.emailContato ? `<p class="text-[11px] text-slate-500">Contato: ${app.escaparHtml(e.emailContato)}</p>` : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button type="button" data-meus-acao="ver-detalhes" data-espaco-id="${e.id}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold text-[11px] hover:border-indigo-400 transition">Perfil</button>
+                      ${
+                        e.podeGerenciar
+                          ? `<button type="button" data-meus-acao="editar" data-espaco-id="${e.id}" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-[11px] transition">Editar</button>`
+                          : ''
+                      }
+                      ${
+                        e.podeExcluir
+                          ? `<button type="button" data-meus-acao="excluir" data-espaco-id="${e.id}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] transition">Excluir</button>`
+                          : ''
+                      }
                     </div>
                   </div>
-                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">${Number(u.totalReservas || 0)} res.</span>
-                    ${botoesMod}
-                  </div>
+                  ${
+                    e.motivoPunicao
+                      ? `<p class="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200"><strong>Motivo da moderação:</strong> ${app.escaparHtml(e.motivoPunicao)}</p>`
+                      : ''
+                  }
                 </div>
-                ${
-                  u.motivoPunicao
-                    ? `<p class="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200"><strong>Motivo atual:</strong> ${app.escaparHtml(u.motivoPunicao)}</p>`
-                    : ''
-                }
-              </div>
-            `;
-          })
-          .join('');
+              `;
+            })
+            .join('')
+        : `<div class="py-8 text-center text-slate-400">Nenhum estabelecimento vinculado à sua conta ainda.</div>`;
+
+      if (corpoEl) {
+        corpoEl.innerHTML = `${cartaoStatusVerif}<div class="space-y-2.5">${listaHtml}</div>`;
       }
     } catch (erro) {
-      if (listaEl) {
-        listaEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 text-xs">${app.escaparHtml(erro.message)}</div>`;
+      if (corpoEl) {
+        corpoEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 text-xs">${app.escaparHtml(erro.message)}</div>`;
       }
     }
   }
@@ -1516,6 +1930,27 @@
         try {
           const res = await app.requisitarApi(`/api/comunicados/${btn.dataset.comunicadoId}`, { method: 'DELETE' });
           app.exibirToast(res.mensagem, 'info');
+          if (estadoSocial.espacoDetalhesAtualId) {
+            await abrirPerfilEstabelecimento(estadoSocial.espacoDetalhesAtualId);
+          }
+        } catch (erro) {
+          app.exibirToast(erro.message, 'erro');
+        }
+      } else if (acao === 'moderar-espaco-suspender' || acao === 'moderar-espaco-banir') {
+        try {
+          const esp = JSON.parse(btn.dataset.espacoJson || '{}');
+          await abrirModalModeracaoEspaco(esp, acao === 'moderar-espaco-banir' ? 'BANIR' : 'SUSPENDER');
+        } catch (_erro) {
+          app.exibirToast('Erro ao abrir moderação do estabelecimento.', 'erro');
+        }
+      } else if (acao === 'moderar-espaco-reativar') {
+        try {
+          const res = await app.requisitarApi(`/api/admin/espacos/${btn.dataset.espacoId}/reativar`, {
+            method: 'POST',
+            body: JSON.stringify({ motivo: 'Estabelecimento reativado pela administração.' }),
+          });
+          app.exibirToast(res.mensagem, 'sucesso');
+          await app.sincronizarTudo(true);
           if (estadoSocial.espacoDetalhesAtualId) {
             await abrirPerfilEstabelecimento(estadoSocial.espacoDetalhesAtualId);
           }
@@ -1714,7 +2149,37 @@
       }
     });
 
-    // Painel Admin de Usuários & Moderação (Suspensão, Banimento, Reativação)
+    // Abas da Central Administrativa (Verificações, Estabelecimentos e Usuários)
+    document.querySelectorAll('[data-aba-admin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        renderizarAbaAdmin(btn.getAttribute('data-aba-admin'));
+      });
+    });
+
+    // Painel Meus Estabelecimentos (DONO)
+    document.getElementById('corpo-meus-espacos')?.addEventListener('click', async (evento) => {
+      const app = api();
+      const btn = evento.target.closest('[data-meus-acao]');
+      if (!btn) return;
+      const acao = btn.dataset.meusAcao;
+      const espacoId = Number(btn.dataset.espacoId);
+      const espaco = estadoSocial.meusEspacosCache.find((e) => Number(e.id) === espacoId);
+
+      if (acao === 'novo-espaco') {
+        app.fecharModal('modal-meus-espacos');
+        app.abrirModalCadastroEspaco();
+      } else if (acao === 'ver-detalhes' && espacoId) {
+        await abrirPerfilEstabelecimento(espacoId);
+      } else if (acao === 'editar' && espaco) {
+        app.fecharModal('modal-meus-espacos');
+        app.abrirModalEdicaoEspaco(espaco.id, espaco);
+      } else if (acao === 'excluir' && espaco) {
+        const removido = await app.excluirEspacoConfirmado(espaco.id, btn, espaco);
+        if (removido) await abrirModalMeusEspacos();
+      }
+    });
+
+    // Painel Admin de Verificações, Estabelecimentos & Usuários
     document.getElementById('lista-usuarios-admin')?.addEventListener('click', async (evento) => {
       const app = api();
       const btn = evento.target.closest('[data-admin-acao]');
@@ -1737,9 +2202,55 @@
             body: JSON.stringify({ motivo: 'Conta reativada pela administração.' }),
           });
           app.exibirToast(res.mensagem, 'sucesso');
-          await abrirModalUsuariosComModeracao();
+          await renderizarAbaAdmin('usuarios');
         } catch (erro) {
           app.exibirToast(erro.message, 'erro');
+        }
+      } else if (acao === 'aprovar-verificacao') {
+        try {
+          app.definirBotaoCarregando(btn, true, 'Aprovando...');
+          const res = await app.requisitarApi(`/api/admin/verificacoes/${btn.dataset.usuarioId}/aprovar`, {
+            method: 'POST',
+            body: JSON.stringify({}),
+          });
+          app.exibirToast(res.mensagem, 'sucesso');
+          await app.sincronizarTudo(true);
+          await renderizarAbaAdmin('verificacoes');
+        } catch (erro) {
+          app.exibirToast(erro.message, 'erro');
+          app.definirBotaoCarregando(btn, false);
+        }
+      } else if (acao === 'rejeitar-verificacao') {
+        try {
+          const dono = JSON.parse(btn.dataset.userJson || '{}');
+          abrirModalRejeitarVerificacao(dono);
+        } catch (_erro) {
+          app.exibirToast('Erro ao abrir recusa de verificação.', 'erro');
+        }
+      } else if (acao === 'suspender-espaco' || acao === 'banir-espaco') {
+        try {
+          const esp = JSON.parse(btn.dataset.espacoJson || '{}');
+          await abrirModalModeracaoEspaco(esp, acao === 'banir-espaco' ? 'BANIR' : 'SUSPENDER');
+        } catch (_erro) {
+          app.exibirToast('Erro ao abrir moderação do estabelecimento.', 'erro');
+        }
+      } else if (acao === 'reativar-espaco') {
+        try {
+          const res = await app.requisitarApi(`/api/admin/espacos/${btn.dataset.espacoId}/reativar`, {
+            method: 'POST',
+            body: JSON.stringify({ motivo: 'Estabelecimento reativado pela administração.' }),
+          });
+          app.exibirToast(res.mensagem, 'sucesso');
+          await app.sincronizarTudo(true);
+          await renderizarAbaAdmin('espacos');
+        } catch (erro) {
+          app.exibirToast(erro.message, 'erro');
+        }
+      } else if (acao === 'excluir-espaco-admin') {
+        const esp = estadoSocial.adminEspacosCache.find((e) => Number(e.id) === Number(btn.dataset.espacoId));
+        if (esp) {
+          const removido = await app.excluirEspacoConfirmado(esp.id, btn, esp);
+          if (removido) await renderizarAbaAdmin('espacos');
         }
       }
     });
@@ -1748,25 +2259,56 @@
       evento.preventDefault();
       const app = api();
       const btn = document.getElementById('btn-submit-moderacao');
-      const usuarioId = document.getElementById('mod-usuario-id').value;
+      const entidade = document.getElementById('mod-alvo-entidade')?.value || 'USUARIO';
+      const alvoId = document.getElementById('mod-usuario-id').value;
       const tipo = document.getElementById('mod-acao-tipo').value;
       const motivo = document.getElementById('mod-motivo').value.trim();
       const duracaoHoras = Number(document.getElementById('mod-duracao-horas').value || 24);
 
       try {
         app.definirBotaoCarregando(btn, true, 'Aplicando...');
-        const endpoint =
-          tipo === 'BANIR'
-            ? `/api/admin/usuarios/${usuarioId}/banir`
-            : `/api/admin/usuarios/${usuarioId}/suspender`;
-        const body = tipo === 'BANIR' ? { motivo } : { motivo, duracaoHoras };
+        let endpoint = '';
+        let body = { motivo };
+        if (entidade === 'ESPACO') {
+          endpoint =
+            tipo === 'BANIR'
+              ? `/api/admin/espacos/${alvoId}/banir`
+              : `/api/admin/espacos/${alvoId}/suspender`;
+          if (tipo !== 'BANIR') body = { motivo, duracaoHoras };
+        } else if (entidade === 'REJEITAR_VERIFICACAO') {
+          endpoint = `/api/admin/verificacoes/${alvoId}/rejeitar`;
+        } else {
+          endpoint =
+            tipo === 'BANIR'
+              ? `/api/admin/usuarios/${alvoId}/banir`
+              : `/api/admin/usuarios/${alvoId}/suspender`;
+          if (tipo !== 'BANIR') body = { motivo, duracaoHoras };
+        }
+
         const res = await app.requisitarApi(endpoint, {
           method: 'POST',
           body: JSON.stringify(body),
         });
         app.fecharModal('modal-moderacao-usuario');
         app.exibirToast(res.mensagem, 'sucesso');
-        await abrirModalUsuariosComModeracao();
+        await app.sincronizarTudo(true);
+
+        if (!document.getElementById('modal-usuarios')?.classList.contains('hidden')) {
+          const proximaAba =
+            entidade === 'ESPACO'
+              ? 'espacos'
+              : entidade === 'REJEITAR_VERIFICACAO'
+                ? 'verificacoes'
+                : 'usuarios';
+          await renderizarAbaAdmin(proximaAba);
+        }
+        if (
+          entidade === 'ESPACO' &&
+          !document.getElementById('modal-detalhes')?.classList.contains('hidden') &&
+          estadoSocial.espacoDetalhesAtualId
+        ) {
+          await abrirPerfilEstabelecimento(estadoSocial.espacoDetalhesAtualId);
+        }
       } catch (erro) {
         app.exibirToast(erro.message, 'erro');
       } finally {
@@ -1783,7 +2325,9 @@
     abrirModalComunidade,
     abrirModalNotificacoes,
     atualizarBadgeNotificacoes,
+    atualizarBadgeVerificacoesAdmin,
     abrirModalUsuariosComModeracao,
+    abrirModalMeusEspacos,
     alternarCurtidaEspaco,
     alternarSeguirEspaco,
     reagirAvaliacao,

@@ -406,6 +406,18 @@ function ehAdminLogado() {
   return Boolean(estadoGlobal.usuario && estadoGlobal.usuario.papel === 'ADMIN');
 }
 
+function ehDonoLogado() {
+  return Boolean(estadoGlobal.usuario && estadoGlobal.usuario.papel === 'DONO');
+}
+
+function ehDonoVerificadoLogado() {
+  return Boolean(
+    ehDonoLogado() &&
+      estadoGlobal.usuario.statusVerificacao === 'APROVADO' &&
+      (estadoGlobal.usuario.statusConta || 'ATIVA') === 'ATIVA'
+  );
+}
+
 function obterIniciais(nome) {
   const partes = String(nome || 'US').trim().split(/\s+/).filter(Boolean);
   if (partes.length === 0) return 'US';
@@ -451,6 +463,13 @@ function atualizarInterfaceAutenticacao() {
   const linkFooterReservas = document.getElementById('link-footer-reservas');
   const bannerSuspensao = document.getElementById('banner-conta-suspensa');
   const textoSuspensao = document.getElementById('texto-banner-suspensao');
+  const bannerVerif = document.getElementById('banner-dono-verificacao');
+  const tituloBannerVerif = document.getElementById('titulo-banner-verificacao');
+  const textoBannerVerif = document.getElementById('texto-banner-verificacao');
+  const menuBtnCadastrarLoja = document.getElementById('menu-btn-cadastrar-loja');
+  const menuBtnMeusEspacos = document.getElementById('menu-btn-meus-espacos');
+  const menuBtnModAdmin = document.getElementById('menu-btn-moderacao-admin');
+  const btnRegrasCadastroLoja = document.getElementById('btn-regras-ir-cadastro-loja');
 
   if (estadoGlobal.usuario && estadoGlobal.token) {
     btnAbrirAuth?.classList.add('hidden');
@@ -460,6 +479,8 @@ function atualizarInterfaceAutenticacao() {
     btnNotificacoes?.classList.add('inline-flex');
     secaoReservas?.classList.remove('hidden');
     linkFooterReservas?.classList.remove('hidden');
+    menuBtnCadastrarLoja?.classList.add('hidden');
+    btnRegrasCadastroLoja?.classList.add('hidden');
 
     if (nomeUsuarioEl) {
       nomeUsuarioEl.textContent = estadoGlobal.usuario.nome;
@@ -484,6 +505,19 @@ function atualizarInterfaceAutenticacao() {
         badgePapel.innerHTML = `${icone('shield', 'w-3 h-3')} <span>ADMIN</span>`;
         badgePapel.className =
           'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/40';
+      } else if (estadoGlobal.usuario.papel === 'DONO') {
+        const verif = estadoGlobal.usuario.statusVerificacao || 'PENDENTE';
+        const rotuloLoja =
+          verif === 'APROVADO'
+            ? 'LOJA'
+            : verif === 'REJEITADO'
+              ? 'LOJA • RECUSADA'
+              : 'LOJA • PENDENTE';
+        badgePapel.innerHTML = `${icone('building', 'w-3 h-3')} <span>${rotuloLoja}</span>`;
+        badgePapel.className =
+          verif === 'APROVADO'
+            ? 'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/30 text-amber-200 border border-amber-400/40'
+            : 'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/30 text-rose-200 border border-rose-400/40';
       } else {
         badgePapel.innerHTML = `${icone('graduation', 'w-3 h-3')} <span>USUÁRIO</span>`;
         badgePapel.className =
@@ -491,21 +525,43 @@ function atualizarInterfaceAutenticacao() {
       }
     }
 
-    const botoesAdmin = [btnNovoEspaco, btnUsuarios].filter(Boolean);
-    botoesAdmin.forEach((btnAdmin) => {
-      if (ehAdminLogado()) {
-        btnAdmin.classList.remove('hidden');
-        btnAdmin.classList.add('flex');
+    // Novo Espaço: habilitado para ADMIN e para DONO já verificado
+    if (btnNovoEspaco) {
+      if (ehAdminLogado() || ehDonoVerificadoLogado()) {
+        btnNovoEspaco.classList.remove('hidden');
+        btnNovoEspaco.classList.add('flex');
       } else {
-        btnAdmin.classList.add('hidden');
-        btnAdmin.classList.remove('flex');
+        btnNovoEspaco.classList.add('hidden');
+        btnNovoEspaco.classList.remove('flex');
       }
-    });
+    }
+
+    // Painel Admin (Usuários, Verificações e Moderação de Estabelecimentos)
+    if (btnUsuarios) {
+      if (ehAdminLogado()) {
+        btnUsuarios.classList.remove('hidden');
+        btnUsuarios.classList.add('flex');
+      } else {
+        btnUsuarios.classList.add('hidden');
+        btnUsuarios.classList.remove('flex');
+      }
+    }
+
+    if (menuBtnModAdmin) {
+      menuBtnModAdmin.classList.toggle('hidden', !ehAdminLogado());
+      menuBtnModAdmin.classList.toggle('inline-flex', ehAdminLogado());
+    }
+
+    if (menuBtnMeusEspacos) {
+      menuBtnMeusEspacos.classList.toggle('hidden', !ehDonoLogado());
+      menuBtnMeusEspacos.classList.toggle('inline-flex', ehDonoLogado());
+    }
 
     // Apenas ADMIN precisa alternar entre todas as reservas e "Apenas Minhas"
     if (ehAdminLogado()) {
       containerFiltroMinhas?.classList.remove('hidden');
       containerFiltroMinhas?.classList.add('inline-flex');
+      window.SpotSocial?.atualizarBadgeVerificacoesAdmin?.();
     } else {
       containerFiltroMinhas?.classList.add('hidden');
       containerFiltroMinhas?.classList.remove('inline-flex');
@@ -522,6 +578,25 @@ function atualizarInterfaceAutenticacao() {
     } else {
       bannerSuspensao?.classList.add('hidden');
     }
+
+    // Banner de status de verificação para Dono de Estabelecimento
+    if (bannerVerif && ehDonoLogado() && estadoGlobal.usuario.statusVerificacao !== 'APROVADO') {
+      bannerVerif.classList.remove('hidden');
+      if (estadoGlobal.usuario.statusVerificacao === 'REJEITADO') {
+        if (tituloBannerVerif) tituloBannerVerif.textContent = 'Verificação de Estabelecimento Recusada';
+        if (textoBannerVerif) {
+          textoBannerVerif.textContent = `Sua solicitação de conta de loja não foi aprovada pela administração. Motivo: ${estadoGlobal.usuario.motivoRejeicao || 'verifique as regras de estabelecimentos no menu.'}`;
+        }
+      } else {
+        if (tituloBannerVerif) tituloBannerVerif.textContent = 'Conta de Estabelecimento Aguardando Verificação';
+        if (textoBannerVerif) {
+          textoBannerVerif.textContent =
+            'Um administrador precisa verificar seu cadastro antes que seus estabelecimentos sejam publicados no catálogo e que você possa cadastrar ou editar locais.';
+        }
+      }
+    } else {
+      bannerVerif?.classList.add('hidden');
+    }
   } else {
     btnAbrirAuth?.classList.remove('hidden');
     areaLogado?.classList.add('hidden');
@@ -534,9 +609,16 @@ function atualizarInterfaceAutenticacao() {
     btnNovoEspaco?.classList.remove('flex');
     btnUsuarios?.classList.add('hidden');
     btnUsuarios?.classList.remove('flex');
+    menuBtnCadastrarLoja?.classList.remove('hidden');
+    btnRegrasCadastroLoja?.classList.remove('hidden');
+    menuBtnMeusEspacos?.classList.add('hidden');
+    menuBtnMeusEspacos?.classList.remove('inline-flex');
+    menuBtnModAdmin?.classList.add('hidden');
+    menuBtnModAdmin?.classList.remove('inline-flex');
     containerFiltroMinhas?.classList.add('hidden');
     containerFiltroMinhas?.classList.remove('inline-flex');
     bannerSuspensao?.classList.add('hidden');
+    bannerVerif?.classList.add('hidden');
   }
 }
 
@@ -552,6 +634,64 @@ async function validarSessaoSalvaNoServidor() {
   } catch (_erro) {
     limparSessaoAutenticada();
   }
+}
+
+function alternarTipoCadastro(tipo = 'USUARIO') {
+  const ehLoja = tipo === 'ESTABELECIMENTO';
+  const inputTipo = document.getElementById('registro-tipo-conta');
+  if (inputTipo) inputTipo.value = ehLoja ? 'ESTABELECIMENTO' : 'USUARIO';
+
+  document.querySelectorAll('[data-tipo-conta]').forEach((btn) => {
+    const selecionado = btn.getAttribute('data-tipo-conta') === (ehLoja ? 'ESTABELECIMENTO' : 'USUARIO');
+    const ehBtnLoja = btn.getAttribute('data-tipo-conta') === 'ESTABELECIMENTO';
+    btn.className = selecionado
+      ? `flex flex-col items-start gap-0.5 p-3 rounded-xl border-2 ${ehBtnLoja ? 'border-indigo-500 bg-indigo-50/80' : 'border-emerald-500 bg-emerald-50/70'} text-left transition`
+      : 'flex flex-col items-start gap-0.5 p-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:border-slate-300 text-left transition';
+  });
+
+  const camposLoja = document.getElementById('campos-registro-loja');
+  if (camposLoja) camposLoja.classList.toggle('hidden', !ehLoja);
+
+  const labelNome = document.getElementById('label-registro-nome');
+  const inputNome = document.getElementById('registro-nome');
+  if (labelNome) {
+    labelNome.textContent = ehLoja ? 'Nome do Responsável / Dono *' : 'Nome ou Identificação *';
+  }
+  if (inputNome) {
+    inputNome.placeholder = ehLoja ? 'Ex: Gestor Café Demo' : 'Ex: Estudante Demo 04';
+  }
+
+  const idsObrigatoriosLoja = [
+    'registro-email-contato',
+    'registro-loja-nome',
+    'registro-loja-endereco',
+    'registro-loja-capacidade',
+    'registro-loja-horario',
+  ];
+  idsObrigatoriosLoja.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.required = ehLoja;
+  });
+
+  const btnSubmit = document.getElementById('btn-submit-registro');
+  if (btnSubmit) {
+    btnSubmit.innerHTML = ehLoja
+      ? `${icone('building', 'w-3.5 h-3.5')} <span>Enviar Cadastro de Loja</span>`
+      : `${icone('sparkles', 'w-3.5 h-3.5')} <span>Criar Conta de Estudante</span>`;
+  }
+}
+
+function alternarAbaMenuHamburguer(aba = 'filtros') {
+  const ehRegras = aba === 'regras';
+  document.getElementById('menu-aba-filtros')?.classList.toggle('hidden', ehRegras);
+  document.getElementById('menu-aba-regras')?.classList.toggle('hidden', !ehRegras);
+
+  document.querySelectorAll('[data-aba-menu]').forEach((btn) => {
+    const ativa = btn.getAttribute('data-aba-menu') === (ehRegras ? 'regras' : 'filtros');
+    btn.className = ativa
+      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-xs transition'
+      : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+  });
 }
 
 function alternarAbaAuth(aba) {
@@ -777,7 +917,9 @@ function renderizarRecomendacao(espacosVisiveis) {
   if (!bannerEl) return;
 
   const comVagas = (espacosVisiveis || []).filter(
-    (e) => (e.statusTempoReal?.assentosDisponiveis || 0) > 0
+    (e) =>
+      (e.statusTempoReal?.assentosDisponiveis || 0) > 0 &&
+      (e.statusModeracao || 'ATIVO') === 'ATIVO'
   );
 
   if (comVagas.length === 0) {
@@ -849,7 +991,8 @@ function renderizarCardEspaco(espaco) {
   const capaEstilo = espaco.bannerUrl
     ? estiloMidiaEnquadrada(espaco.bannerPosX, espaco.bannerPosY, espaco.bannerZoom)
     : '';
-  const semVagas = status.assentosDisponiveis <= 0;
+  const espacoSuspenso = (espaco.statusModeracao || 'ATIVO') === 'SUSPENSO';
+  const semVagas = status.assentosDisponiveis <= 0 || espacoSuspenso;
   const social = espaco.social || {
     totalCurtidas: 0,
     totalSeguidores: 0,
@@ -861,6 +1004,10 @@ function renderizarCardEspaco(espaco) {
     ? Boolean(social.euSigo)
     : estadoGlobal.favoritosIds.includes(espaco.id);
   const mostrarAdmin = ehAdminLogado();
+  const podeEditarLocal = Boolean(espaco.podeGerenciar) || mostrarAdmin;
+  const podeExcluirLocal = Boolean(espaco.podeExcluir) || mostrarAdmin;
+  const mostrarBarraGestao = podeEditarLocal || podeExcluirLocal;
+  const ehProprietarioLocal = !mostrarAdmin && mostrarBarraGestao;
 
   const relato = status.ultimoRelato;
   const autorRelatoHtml = relato
@@ -936,33 +1083,57 @@ function renderizarCardEspaco(espaco) {
       `
       : '';
 
-  const barraAdminHtml = mostrarAdmin
+  const barraAdminHtml = mostrarBarraGestao
     ? `
-      <div class="flex items-center justify-between gap-2 pt-2 border-t border-dashed border-indigo-200 text-[11px]">
-        <span class="inline-flex items-center gap-1 font-bold text-indigo-700 uppercase tracking-wider">
-          ${icone('shield', 'w-3.5 h-3.5')}
-          <span>Admin</span>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-dashed ${ehProprietarioLocal ? 'border-amber-300' : 'border-indigo-200'} text-[11px]">
+        <span class="inline-flex items-center gap-1 font-bold ${ehProprietarioLocal ? 'text-amber-700' : 'text-indigo-700'} uppercase tracking-wider">
+          ${icone(ehProprietarioLocal ? 'building' : 'shield', 'w-3.5 h-3.5')}
+          <span>${ehProprietarioLocal ? 'Seu Local' : 'Admin'}</span>
         </span>
         <div class="flex items-center gap-1.5">
-          <button
-            type="button"
-            data-acao="editar-espaco"
-            data-espaco-id="${espaco.id}"
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold transition"
-          >
-            ${icone('edit', 'w-3 h-3')}
-            <span>Editar</span>
-          </button>
-          <button
-            type="button"
-            data-acao="excluir-espaco"
-            data-espaco-id="${espaco.id}"
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition"
-          >
-            ${icone('trash', 'w-3 h-3')}
-            <span>Excluir</span>
-          </button>
+          ${
+            podeEditarLocal
+              ? `
+                <button
+                  type="button"
+                  data-acao="editar-espaco"
+                  data-espaco-id="${espaco.id}"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold transition"
+                >
+                  ${icone('edit', 'w-3 h-3')}
+                  <span>Editar</span>
+                </button>
+              `
+              : ''
+          }
+          ${
+            podeExcluirLocal
+              ? `
+                <button
+                  type="button"
+                  data-acao="excluir-espaco"
+                  data-espaco-id="${espaco.id}"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition"
+                >
+                  ${icone('trash', 'w-3 h-3')}
+                  <span>Excluir</span>
+                </button>
+              `
+              : ''
+          }
         </div>
+      </div>
+    `
+    : '';
+
+  const alertaSuspensaoEspacoHtml = espacoSuspenso
+    ? `
+      <div class="rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-[11px] text-rose-800 space-y-0.5">
+        <p class="font-extrabold inline-flex items-center gap-1">
+          ${icone('alertTriangle', 'w-3.5 h-3.5 text-rose-600')}
+          <span>Estabelecimento suspenso${espaco.suspensoAte ? ` até ${formatarDataCompleta(espaco.suspensoAte)}` : ''}</span>
+        </p>
+        ${espaco.motivoPunicao ? `<p class="leading-snug">${escaparHtml(espaco.motivoPunicao)}</p>` : ''}
       </div>
     `
     : '';
@@ -1046,6 +1217,7 @@ function renderizarCardEspaco(espaco) {
             </p>
           </div>
 
+          ${alertaSuspensaoEspacoHtml}
           ${faixaAmigosHtml}
 
           <!-- Barra de Ocupação de Assentos/Bancadas -->
@@ -1126,11 +1298,13 @@ function renderizarCardEspaco(espaco) {
         >
           ${icone(semVagas ? 'ban' : estadoGlobal.usuario ? 'chair' : 'lock', 'w-3.5 h-3.5')}
           <span>${
-            semVagas
-              ? 'Lotação Máxima Atingida (0 vagas)'
-              : estadoGlobal.usuario
-                ? 'Garantir Meu Lugar (Mapa de Assentos)'
-                : 'Entrar para Garantir Lugar'
+            espacoSuspenso
+              ? 'Reservas Pausadas (Local Suspenso)'
+              : semVagas
+                ? 'Lotação Máxima Atingida (0 vagas)'
+                : estadoGlobal.usuario
+                  ? 'Garantir Meu Lugar (Mapa de Assentos)'
+                  : 'Entrar para Garantir Lugar'
           }</span>
         </button>
 
@@ -1792,19 +1966,36 @@ function configurarModalCheckout(reservaId) {
 function abrirModalCadastroEspaco() {
   document.getElementById('form-novo-espaco')?.reset();
   document.getElementById('espaco-editando-id').value = '';
+  const sub = document.getElementById('subtitulo-modal-espaco');
+  if (sub) {
+    sub.textContent = ehAdminLogado()
+      ? 'Gestão Administrativa (ADMIN)'
+      : 'Gestão do Proprietário (DONO Verificado)';
+  }
   document.getElementById('titulo-modal-espaco').innerHTML = `${icone('building', 'w-4 h-4 text-indigo-600')} <span>Cadastrar Espaço de Estudo</span>`;
   document.getElementById('btn-submit-novo-espaco').innerHTML = `${icone('plus', 'w-3.5 h-3.5')} <span>Cadastrar Espaço</span>`;
   document.getElementById('novo-espaco-capacidade').value = '10';
   document.getElementById('novo-espaco-horario').value = '08:00 às 22:00';
   document.getElementById('novo-espaco-tomadas').checked = true;
   document.getElementById('novo-espaco-wifi').checked = true;
+  const campoEmail = document.getElementById('novo-espaco-email-contato');
+  if (campoEmail && ehDonoLogado()) {
+    campoEmail.value = estadoGlobal.usuario?.emailContato || estadoGlobal.usuario?.email || '';
+  }
   abrirModal('modal-novo-espaco');
 }
 
-function abrirModalEdicaoEspaco(espacoId) {
-  const espaco = estadoGlobal.espacos.find((e) => e.id === Number(espacoId));
+function abrirModalEdicaoEspaco(espacoId, espacoFornecido = null) {
+  const espaco =
+    espacoFornecido || estadoGlobal.espacos.find((e) => e.id === Number(espacoId));
   if (!espaco) return;
 
+  const sub = document.getElementById('subtitulo-modal-espaco');
+  if (sub) {
+    sub.textContent = ehAdminLogado()
+      ? 'Gestão Administrativa (ADMIN)'
+      : 'Gestão do Proprietário (DONO Verificado)';
+  }
   document.getElementById('espaco-editando-id').value = espaco.id;
   document.getElementById('titulo-modal-espaco').innerHTML = `${icone('edit', 'w-4 h-4 text-indigo-600')} <span>Editar Espaço Parceiro</span>`;
   document.getElementById('btn-submit-novo-espaco').innerHTML = `${icone('save', 'w-3.5 h-3.5')} <span>Salvar Alterações</span>`;
@@ -1812,6 +2003,8 @@ function abrirModalEdicaoEspaco(espacoId) {
   document.getElementById('novo-espaco-nome').value = espaco.nome;
   document.getElementById('novo-espaco-tipo').value = espaco.tipo;
   document.getElementById('novo-espaco-endereco').value = espaco.endereco;
+  const campoEmail = document.getElementById('novo-espaco-email-contato');
+  if (campoEmail) campoEmail.value = espaco.emailContato || '';
   document.getElementById('novo-espaco-descricao').value = espaco.descricao || '';
   document.getElementById('novo-espaco-capacidade').value = espaco.capacidadeTotal;
   document.getElementById('novo-espaco-silencio').value = espaco.nivelSilencioPadrao;
@@ -1827,27 +2020,30 @@ function abrirModalEdicaoEspaco(espacoId) {
   abrirModal('modal-novo-espaco');
 }
 
-async function excluirEspacoConfirmado(espacoId, botao) {
-  const espaco = estadoGlobal.espacos.find((e) => e.id === Number(espacoId));
-  if (!espaco) return;
+async function excluirEspacoConfirmado(espacoId, botao, espacoFornecido = null) {
+  const espaco =
+    espacoFornecido || estadoGlobal.espacos.find((e) => e.id === Number(espacoId));
+  if (!espaco) return false;
 
   const confirmar = await solicitarConfirmacaoModal({
     titulo: 'Excluir Espaço Parceiro',
     mensagem: `Deseja realmente remover o espaço "${espaco.nome}" e todas as reservas e relatos associados? Esta ação não poderá ser desfeita.`,
     textoBotao: 'Excluir Espaço',
   });
-  if (!confirmar) return;
+  if (!confirmar) return false;
 
   try {
-    definirBotaoCarregando(botao, true, 'Excluindo...');
+    if (botao) definirBotaoCarregando(botao, true, 'Excluindo...');
     const res = await requisitarApi(`/api/espacos/${espaco.id}`, {
       method: 'DELETE',
     });
     exibirToast(res.mensagem || 'Espaço removido com sucesso.', 'info');
     await sincronizarTudo();
+    return true;
   } catch (erro) {
     exibirToast(erro.message, 'erro');
-    definirBotaoCarregando(botao, false);
+    if (botao) definirBotaoCarregando(botao, false);
+    return false;
   }
 }
 
@@ -2010,9 +2206,66 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('tab-btn-login')?.addEventListener('click', () =>
     alternarAbaAuth('login')
   );
-  document.getElementById('tab-btn-registro')?.addEventListener('click', () =>
-    alternarAbaAuth('registro')
-  );
+  document.getElementById('tab-btn-registro')?.addEventListener('click', () => {
+    alternarAbaAuth('registro');
+  });
+
+  // Links "Ainda não possui conta? Registre-se aqui" / Cadastrar Loja / Voltar para Login / Ler Regras
+  document.getElementById('btn-link-ir-registro')?.addEventListener('click', () => {
+    alternarTipoCadastro('USUARIO');
+    alternarAbaAuth('registro');
+  });
+  document.getElementById('btn-link-ir-registro-loja')?.addEventListener('click', () => {
+    alternarTipoCadastro('ESTABELECIMENTO');
+    alternarAbaAuth('registro');
+  });
+  document.getElementById('btn-link-ir-login')?.addEventListener('click', () => {
+    alternarAbaAuth('login');
+  });
+  document.getElementById('btn-link-ver-regras-auth')?.addEventListener('click', () => {
+    fecharModal('modal-auth');
+    alternarAbaMenuHamburguer('regras');
+    alternarMenuFiltros(true);
+  });
+
+  document.querySelectorAll('[data-tipo-conta]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      alternarTipoCadastro(btn.getAttribute('data-tipo-conta'));
+    });
+  });
+
+  // Abas e atalhos do Menu Hambúrguer (Filtros, Regras, Cadastrar Loja, Meus Estabelecimentos, Moderação)
+  document.querySelectorAll('[data-aba-menu]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      alternarAbaMenuHamburguer(btn.getAttribute('data-aba-menu'));
+    });
+  });
+  document.getElementById('btn-regras-fechar-menu')?.addEventListener('click', () => {
+    alternarMenuFiltros(false);
+  });
+  document.getElementById('menu-btn-cadastrar-loja')?.addEventListener('click', () => {
+    alternarMenuFiltros(false);
+    alternarTipoCadastro('ESTABELECIMENTO');
+    alternarAbaAuth('registro');
+    abrirModal('modal-auth');
+  });
+  document.getElementById('btn-regras-ir-cadastro-loja')?.addEventListener('click', () => {
+    alternarMenuFiltros(false);
+    alternarTipoCadastro('ESTABELECIMENTO');
+    alternarAbaAuth('registro');
+    abrirModal('modal-auth');
+  });
+  document.getElementById('menu-btn-meus-espacos')?.addEventListener('click', () => {
+    alternarMenuFiltros(false);
+    window.SpotSocial?.abrirModalMeusEspacos?.();
+  });
+  document.getElementById('btn-banner-meus-espacos')?.addEventListener('click', () => {
+    window.SpotSocial?.abrirModalMeusEspacos?.();
+  });
+  document.getElementById('menu-btn-moderacao-admin')?.addEventListener('click', () => {
+    alternarMenuFiltros(false);
+    window.SpotSocial?.abrirModalUsuariosComModeracao?.('verificacoes');
+  });
 
   // Logout
   document.getElementById('btn-logout')?.addEventListener('click', async () => {
@@ -2047,24 +2300,47 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Submissão de Registro
+  // Submissão de Registro (Conta Pessoal ou Loja/Estabelecimento)
   document.getElementById('form-registro')?.addEventListener('submit', async (evento) => {
     evento.preventDefault();
     const btn = document.getElementById('btn-submit-registro');
+    const tipoConta = document.getElementById('registro-tipo-conta')?.value || 'USUARIO';
     const nome = document.getElementById('registro-nome').value.trim();
     const email = document.getElementById('registro-email').value.trim();
     const senha = document.getElementById('registro-senha').value;
 
+    const payload = { tipoConta, nome, email, senha };
+    if (tipoConta === 'ESTABELECIMENTO') {
+      payload.emailContato = document.getElementById('registro-email-contato')?.value.trim() || email;
+      const nomeLoja = document.getElementById('registro-loja-nome')?.value.trim() || '';
+      if (nomeLoja) {
+        payload.estabelecimento = {
+          nome: nomeLoja,
+          tipo: document.getElementById('registro-loja-tipo')?.value || 'CAFETERIA',
+          endereco: document.getElementById('registro-loja-endereco')?.value.trim() || '',
+          capacidadeTotal: Number(document.getElementById('registro-loja-capacidade')?.value || 10),
+          horarioFuncionamento:
+            document.getElementById('registro-loja-horario')?.value.trim() || '08:00 às 20:00',
+          descricao: document.getElementById('registro-loja-descricao')?.value.trim() || '',
+        };
+      }
+    }
+
     try {
-      definirBotaoCarregando(btn, true, 'Criando conta...');
+      definirBotaoCarregando(
+        btn,
+        true,
+        tipoConta === 'ESTABELECIMENTO' ? 'Enviando cadastro...' : 'Criando conta...'
+      );
       const res = await requisitarApi('/api/auth/registro', {
         method: 'POST',
-        body: JSON.stringify({ nome, email, senha }),
+        body: JSON.stringify(payload),
       });
 
       salvarSessaoAutenticada(res.token, res.usuario);
       fecharModal('modal-auth');
       document.getElementById('form-registro').reset();
+      alternarTipoCadastro('USUARIO');
       exibirToast(res.mensagem || 'Conta criada com sucesso!', 'sucesso');
       await sincronizarTudo(true);
     } catch (erro) {
@@ -2423,6 +2699,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       nome: document.getElementById('novo-espaco-nome').value.trim(),
       tipo: document.getElementById('novo-espaco-tipo').value,
       endereco: document.getElementById('novo-espaco-endereco').value.trim(),
+      emailContato: document.getElementById('novo-espaco-email-contato')?.value.trim() || null,
       descricao: document.getElementById('novo-espaco-descricao').value.trim(),
       capacidadeTotal: Number(document.getElementById('novo-espaco-capacidade').value),
       nivelSilencioPadrao: document.getElementById('novo-espaco-silencio').value,
@@ -2476,7 +2753,15 @@ window.SpotApp = {
   abrirModal,
   fecharModal,
   alternarAbaAuth,
+  alternarTipoCadastro,
+  alternarMenuFiltros,
+  alternarAbaMenuHamburguer,
   ehAdminLogado,
+  ehDonoLogado,
+  ehDonoVerificadoLogado,
+  abrirModalCadastroEspaco,
+  abrirModalEdicaoEspaco,
+  excluirEspacoConfirmado,
   sincronizarTudo,
   atualizarInterfaceAutenticacao,
   alternarFavoritoEspaco,

@@ -549,6 +549,8 @@ html.dark .text-slate-400 {
 
 /* Badges, pílulas, alertas e seletores em modo escuro (contraste WCAG AA) */
 html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/70,
 html.dark .bg-emerald-100 {
   background-color: rgba(16, 185, 129, 0.16) !important;
 }
@@ -563,7 +565,8 @@ html.dark .text-emerald-600 {
 }
 
 html.dark .text-emerald-700,
-html.dark .text-emerald-800 {
+html.dark .text-emerald-800,
+html.dark .text-emerald-900 {
   color: #6ee7b7 !important;
 }
 
@@ -600,7 +603,9 @@ html.dark .text-rose-800 {
 }
 
 html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/50,
 html.dark .bg-indigo-50\/70,
+html.dark .bg-indigo-50\/80,
 html.dark .bg-indigo-100 {
   background-color: rgba(99, 102, 241, 0.18) !important;
 }
