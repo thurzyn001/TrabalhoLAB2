@@ -1,0 +1,713 @@
+/**
+ * ============================================================================
+ * CONTORNO & CORPO FLUIDO COM ONDA PROPAGADA - SPOTSTUDY
+ * Física de membrana elástica 1D com densidade constante em pixels (140 a 760 nós):
+ * - O próprio fundo do card (cinza/branco/escuro) e a borda são renderizados
+ *   no mesmo <path> vetorial atrás do conteúdo, acompanhando 100% a ondulação;
+ * - Ao passar o mouse, o ponto exato de entrada afunda levemente (~3px) e uma
+ *   onda suave se propaga a partir dali em ambas as direções até o lado oposto,
+ *   levando junto a cor da borda e o leve crescimento externo (+2.0px) com a
+ *   mesma sensação física em cards pequenos, médios e largos;
+ * - Leve elevação (-2px inteiros) e sombra externa no contorno vetorial,
+ *   sem jamais aplicar scale() ou blur sobre o texto (100% nítido).
+ *
+ * RECONFIGURAÇÃO RÁPIDA:
+ * - Edite `CONFIG_PADRAO` abaixo ou teste ao vivo no console:
+ *     SpotWave.reconfigurar({ profundidadeEntrada: 0.9, crescimentoHoverPx: 2.8 })
+ *     SpotWave.desativar() / SpotWave.ativar()
+ * ============================================================================
+ */
+
+(function inicializarCardWave(globalObj) {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const CONFIG_PADRAO = {
+    ativo: true,
+    seletorCards: '.card-fluido',
+    espacamentoNoPx: 4.2,         // Densidade constante em pixels (mesma sensação em cards pequenos e grandes)
+    nosMinimos: 140,              // Mínimo de pontos no perímetro
+    nosMaximos: 760,              // Máximo de pontos (mantém ~4.2px/nó até em painéis largos como filtros)
+    margemSvgPx: 28,              // Folga externa para crescimento + sombra externa
+    profundidadeEntrada: 0.74,    // Afundamento calibrado no padrão dos 5 cards do topo (~3px)
+    larguraImpactoPx: 28,         // Largura física constante do ponto de entrada (em px)
+    crescimentoHoverPx: 2.0,      // Leve crescimento externo uniforme em todos os cards
+    framesPropagacaoFrente: 34,   // Tempo constante (~0.55s) para a onda percorrer qualquer card
+    larguraTransicaoFrentePx: 48, // Suavidade física da frente de onda (em px)
+    forcaSaida: 0.38,             // Soltura bem leve ao retirar o cursor
+    forcaBordaMovimento: 0.2,     // Micro-ondulação sutil ao deslizar perto da borda
+    distanciaBordaPx: 28,         // Faixa de proximidade da borda
+    velocidadeOnda: 0.28,         // Constante c^2 da equação de onda (estável <= 0.35)
+    rigidezEncaixe: 0.012,        // Força elástica de acomodação/encaixe
+    amortecimento: 0.942,         // Fluidez suave
+    deslocamentoMaxPx: 6.5,       // Limite físico de amplitude
+    subpassosPorFrame: 2,         // Sub-integração estável
+    espessuraBorda: 1.5,          // Espessura nítida do contorno
+  };
+
+  const CORES_TINT = {
+    emerald: '#10b981',
+    amber: '#f59e0b',
+    rose: '#f43f5e',
+    indigo: '#6366f1',
+    padrao: '#10b981',
+  };
+
+  const config = { ...CONFIG_PADRAO };
+  const estados = new WeakMap();
+  const ativosLoop = new Set();
+  let rafId = null;
+  let cardAtual = null;
+  let contadorIds = 0;
+
+  function prefereMovimentoReduzido() {
+    return (
+      typeof globalObj.matchMedia === 'function' &&
+      globalObj.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function limitar(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    const t = limitar((x - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function calcularContagemNos(largura, altura, raioOriginal) {
+    const w = Math.max(12, largura);
+    const h = Math.max(12, altura);
+    const r = limitar(raioOriginal || 14, 4, Math.min(w / 2, h / 2));
+    const perimetro = 2 * Math.max(0, w - 2 * r) + 2 * Math.max(0, h - 2 * r) + 2 * Math.PI * r;
+    const espacamento = Math.max(2.5, Number(config.espacamentoNoPx) || 4.2);
+    const n = Math.round(perimetro / espacamento);
+    return {
+      n: limitar(n, Number(config.nosMinimos) || 140, Number(config.nosMaximos) || 760),
+      perimetro,
+    };
+  }
+
+  /**
+   * Amostra `N` nós uniformemente espaçados pelo comprimento do arco
+   * no retângulo arredondado exato do card (coordenadas da padding-box).
+   */
+  function gerarPerimetroRetangulo(largura, altura, raioOriginal, n) {
+    const w = Math.max(12, largura);
+    const h = Math.max(12, altura);
+    const r = limitar(raioOriginal || 14, 4, Math.min(w / 2, h / 2));
+
+    const segTopo = Math.max(0, w - 2 * r);
+    const segLado = Math.max(0, h - 2 * r);
+    const segArco = (Math.PI / 2) * r;
+    const perimetroTotal = 2 * segTopo + 2 * segLado + 4 * segArco;
+
+    const bx = new Float32Array(n);
+    const by = new Float32Array(n);
+    const nx = new Float32Array(n);
+    const ny = new Float32Array(n);
+
+    const c1 = segTopo;
+    const c2 = c1 + segArco;
+    const c3 = c2 + segLado;
+    const c4 = c3 + segArco;
+    const c5 = c4 + segTopo;
+    const c6 = c5 + segArco;
+    const c7 = c6 + segLado;
+
+    for (let i = 0; i < n; i += 1) {
+      const s = (i / n) * perimetroTotal;
+      let x = 0;
+      let y = 0;
+      let ux = 0;
+      let uy = 0;
+
+      if (s < c1) {
+        x = r + s;
+        y = 0;
+        ux = 0;
+        uy = -1;
+      } else if (s < c2) {
+        const ang = -Math.PI / 2 + ((s - c1) / segArco) * (Math.PI / 2);
+        ux = Math.cos(ang);
+        uy = Math.sin(ang);
+        x = w - r + ux * r;
+        y = r + uy * r;
+      } else if (s < c3) {
+        x = w;
+        y = r + (s - c2);
+        ux = 1;
+        uy = 0;
+      } else if (s < c4) {
+        const ang = ((s - c3) / segArco) * (Math.PI / 2);
+        ux = Math.cos(ang);
+        uy = Math.sin(ang);
+        x = w - r + ux * r;
+        y = h - r + uy * r;
+      } else if (s < c5) {
+        x = w - r - (s - c4);
+        y = h;
+        ux = 0;
+        uy = 1;
+      } else if (s < c6) {
+        const ang = Math.PI / 2 + ((s - c5) / segArco) * (Math.PI / 2);
+        ux = Math.cos(ang);
+        uy = Math.sin(ang);
+        x = r + ux * r;
+        y = h - r + uy * r;
+      } else if (s < c7) {
+        x = 0;
+        y = h - r - (s - c6);
+        ux = -1;
+        uy = 0;
+      } else {
+        const ang = Math.PI + ((s - c7) / segArco) * (Math.PI / 2);
+        ux = Math.cos(ang);
+        uy = Math.sin(ang);
+        x = r + ux * r;
+        y = r + uy * r;
+      }
+
+      // Alinha exatamente ao centro da borda de 1px do card (fora da padding-box em +0.5px na normal)
+      bx[i] = x + ux * 0.5;
+      by[i] = y + uy * 0.5;
+      nx[i] = ux;
+      ny[i] = uy;
+    }
+
+    return { bx, by, nx, ny, w: largura, h: altura, r, perimetroTotal, pxPorNo: perimetroTotal / n };
+  }
+
+  function capturarEstiloCard(card) {
+    const cs = globalObj.getComputedStyle(card);
+    const ehBannerGradiente = card.id === 'banner-recomendacao';
+    const bg = cs.backgroundColor || '#ffffff';
+    const bordaOriginal = cs.borderTopColor || 'rgba(148, 163, 184, 0.35)';
+    const raio = parseFloat(cs.borderTopLeftRadius) || 14;
+    return { bg, bordaOriginal, raio, ehBannerGradiente };
+  }
+
+  function criarCamadasSvg(card, estilo) {
+    const pad = Number(config.margemSvgPx) || 28;
+    const tint = card.getAttribute('data-fluid-tint') || 'padrao';
+    const corDestaque = CORES_TINT[tint] || CORES_TINT.padrao;
+    const uid = ++contadorIds;
+    const idGradBorda = `spot-wave-stroke-${uid}`;
+    const idGradBanner = `spot-wave-banner-${uid}`;
+
+    // Camada de fundo (z-index: 0, atrás do texto) -> carrega o fundo cinza/branco + sombra externa + borda
+    const svgFundo = document.createElementNS(SVG_NS, 'svg');
+    svgFundo.setAttribute('class', 'card-wave-svg card-wave-svg-back');
+    svgFundo.setAttribute('aria-hidden', 'true');
+    svgFundo.style.inset = `-${pad}px`;
+    svgFundo.style.width = `calc(100% + ${pad * 2}px)`;
+    svgFundo.style.height = `calc(100% + ${pad * 2}px)`;
+
+    const defs = document.createElementNS(SVG_NS, 'defs');
+
+    // Gradiente radial centrado no ponto de entrada: propaga a cor da borda da entrada até o lado oposto
+    const gradBorda = document.createElementNS(SVG_NS, 'radialGradient');
+    gradBorda.setAttribute('id', idGradBorda);
+    gradBorda.setAttribute('gradientUnits', 'userSpaceOnUse');
+    gradBorda.setAttribute('cx', '0');
+    gradBorda.setAttribute('cy', '0');
+    gradBorda.setAttribute('r', '1');
+
+    const stopCor = document.createElementNS(SVG_NS, 'stop');
+    stopCor.setAttribute('offset', '0%');
+    stopCor.setAttribute('stop-color', corDestaque);
+
+    const stopTransicao = document.createElementNS(SVG_NS, 'stop');
+    stopTransicao.setAttribute('offset', '78%');
+    stopTransicao.setAttribute('stop-color', corDestaque);
+
+    const stopCinza = document.createElementNS(SVG_NS, 'stop');
+    stopCinza.setAttribute('offset', '100%');
+    stopCinza.setAttribute('stop-color', estilo.bordaOriginal);
+
+    gradBorda.appendChild(stopCor);
+    gradBorda.appendChild(stopTransicao);
+    gradBorda.appendChild(stopCinza);
+    defs.appendChild(gradBorda);
+
+    let fillCorpo = estilo.bg;
+    if (estilo.ehBannerGradiente) {
+      const escuroAtual = document.documentElement.classList.contains('dark');
+      const gradBanner = document.createElementNS(SVG_NS, 'linearGradient');
+      gradBanner.setAttribute('id', idGradBanner);
+      gradBanner.setAttribute('x1', '0%');
+      gradBanner.setAttribute('y1', '0%');
+      gradBanner.setAttribute('x2', '100%');
+      gradBanner.setAttribute('y2', '0%');
+      const paradas = escuroAtual
+        ? [
+            ['0%', '#064e3b'],
+            ['52%', '#0f172a'],
+            ['100%', '#1e1b4b'],
+          ]
+        : [
+            ['0%', '#ecfdf5'],
+            ['52%', '#ffffff'],
+            ['100%', '#eef2ff'],
+          ];
+      paradas.forEach(([off, cor]) => {
+        const s = document.createElementNS(SVG_NS, 'stop');
+        s.setAttribute('offset', off);
+        s.setAttribute('stop-color', cor);
+        gradBanner.appendChild(s);
+      });
+      defs.appendChild(gradBanner);
+      fillCorpo = `url(#${idGradBanner})`;
+    }
+
+    svgFundo.appendChild(defs);
+
+    const pathCorpo = document.createElementNS(SVG_NS, 'path');
+    pathCorpo.setAttribute('class', 'card-wave-body');
+    pathCorpo.setAttribute('fill', fillCorpo);
+    pathCorpo.setAttribute('stroke', `url(#${idGradBorda})`);
+    pathCorpo.setAttribute('stroke-width', String(config.espessuraBorda));
+    pathCorpo.setAttribute('stroke-linejoin', 'round');
+    svgFundo.appendChild(pathCorpo);
+
+    // Insere como primeiro filho para ficar estritamente atrás do conteúdo textual (z-index: 0)
+    card.insertBefore(svgFundo, card.firstChild);
+
+    // Para cards com imagem de capa (.card-espaco), adiciona um contorno fino acima da foto
+    // para que a borda colorida não fique atrás da foto do topo
+    let svgTopo = null;
+    let pathBordaTopo = null;
+    if (card.classList.contains('card-espaco')) {
+      svgTopo = document.createElementNS(SVG_NS, 'svg');
+      svgTopo.setAttribute('class', 'card-wave-svg card-wave-svg-front');
+      svgTopo.setAttribute('aria-hidden', 'true');
+      svgTopo.style.inset = `-${pad}px`;
+      svgTopo.style.width = `calc(100% + ${pad * 2}px)`;
+      svgTopo.style.height = `calc(100% + ${pad * 2}px)`;
+
+      pathBordaTopo = document.createElementNS(SVG_NS, 'path');
+      pathBordaTopo.setAttribute('fill', 'none');
+      pathBordaTopo.setAttribute('stroke', `url(#${idGradBorda})`);
+      pathBordaTopo.setAttribute('stroke-width', String(config.espessuraBorda));
+      pathBordaTopo.setAttribute('stroke-linejoin', 'round');
+      svgTopo.appendChild(pathBordaTopo);
+      card.appendChild(svgTopo);
+    }
+
+    return {
+      svgFundo,
+      svgTopo,
+      gradBorda,
+      idGradBorda,
+      bordaOriginal: estilo.bordaOriginal,
+      pathCorpo,
+      pathBordaTopo,
+    };
+  }
+
+  function prepararEstado(card) {
+    const w = card.clientWidth;
+    const h = card.clientHeight;
+
+    let st = estados.get(card);
+    if (!st) {
+      // Captura fundo e borda originais ANTES de aplicar .is-wave-active
+      const estilo = capturarEstiloCard(card);
+      const { n } = calcularContagemNos(w, h, estilo.raio);
+      const geom = gerarPerimetroRetangulo(w, h, estilo.raio, n);
+      const camadas = criarCamadasSvg(card, estilo);
+      const capaEl = card.querySelector('.capa-espaco-clip');
+
+      st = {
+        ...geom,
+        ...camadas,
+        capaEl,
+        n,
+        u: new Float32Array(n),
+        v: new Float32Array(n),
+        uAlvo: new Float32Array(n),
+        hoverAtivo: false,
+        noEntrada: 0,
+        entradaX: w * 0.5,
+        entradaY: h * 0.5,
+        raioFrenteNos: 0,
+        raioCorPx: 0,
+        diagMaxPx: Math.hypot(w, h) + 24,
+        progressoSombra: 0,
+        ultimoNoMovimento: -1,
+        ultimoTimestampMovimento: 0,
+      };
+      estados.set(card, st);
+    } else if (Math.abs(w - st.w) > 1 || Math.abs(h - st.h) > 1) {
+      const geom = gerarPerimetroRetangulo(w, h, st.r, st.n);
+      Object.assign(st, geom);
+      st.diagMaxPx = Math.hypot(w, h) + 24;
+    }
+
+    const pad = Number(config.margemSvgPx) || 28;
+    const vb = `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`;
+    st.svgFundo.setAttribute('viewBox', vb);
+    if (st.svgTopo) {
+      st.svgTopo.setAttribute('viewBox', vb);
+    }
+
+    return st;
+  }
+
+  function encontrarNoMaisProximo(st, lx, ly) {
+    let melhorIdx = 0;
+    let menorDist2 = Infinity;
+    for (let i = 0; i < st.n; i += 1) {
+      const dx = st.bx[i] - lx;
+      const dy = st.by[i] - ly;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < menorDist2) {
+        menorDist2 = d2;
+        melhorIdx = i;
+      }
+    }
+    return { indice: melhorIdx, distancia: Math.sqrt(menorDist2) };
+  }
+
+  function aplicarImpulso(st, indiceCentro, amplitude, larguraNos) {
+    const n = st.n;
+    const sigma = Math.max(1.8, larguraNos);
+    const doisSigma2 = 2 * sigma * sigma;
+    const alcance = Math.ceil(sigma * 3.4);
+
+    for (let offset = -alcance; offset <= alcance; offset += 1) {
+      const idx = (indiceCentro + offset + n) % n;
+      const peso = Math.exp(-(offset * offset) / doisSigma2);
+      st.v[idx] += amplitude * peso;
+    }
+  }
+
+  function construirPathSuave(st) {
+    const n = st.n;
+    const px = new Float32Array(n);
+    const py = new Float32Array(n);
+
+    for (let i = 0; i < n; i += 1) {
+      px[i] = st.bx[i] + st.nx[i] * st.u[i];
+      py[i] = st.by[i] + st.ny[i] * st.u[i];
+    }
+
+    const xInicio = (px[n - 1] + px[0]) * 0.5;
+    const yInicio = (py[n - 1] + py[0]) * 0.5;
+    let d = `M ${xInicio.toFixed(2)} ${yInicio.toFixed(2)}`;
+
+    for (let i = 0; i < n; i += 1) {
+      const prox = (i + 1) % n;
+      const mx = (px[i] + px[prox]) * 0.5;
+      const my = (py[i] + py[prox]) * 0.5;
+      d += ` Q ${px[i].toFixed(2)} ${py[i].toFixed(2)} ${mx.toFixed(2)} ${my.toFixed(2)}`;
+    }
+
+    return `${d} Z`;
+  }
+
+  function iniciarLoop() {
+    if (rafId !== null) return;
+    rafId = globalObj.requestAnimationFrame(passoAnimacao);
+  }
+
+  function destruirEstado(card) {
+    const st = estados.get(card);
+    if (!st) return;
+    st.svgFundo?.remove();
+    st.svgTopo?.remove();
+    if (st.capaEl) {
+      st.capaEl.style.removeProperty('clip-path');
+    }
+    estados.delete(card);
+    card.classList.remove('is-wave-active', 'is-wave-hovered');
+  }
+
+  function passoAnimacao() {
+    rafId = null;
+    const c2 = limitar(Number(config.velocidadeOnda) || 0.28, 0.05, 0.35);
+    const kRest = limitar(Number(config.rigidezEncaixe) || 0.012, 0.004, 0.08);
+    const damp = limitar(Number(config.amortecimento) || 0.942, 0.85, 0.985);
+    const maxAmp = Number(config.deslocamentoMaxPx) || 6.5;
+    const subpassos = Math.max(1, Math.min(4, Number(config.subpassosPorFrame) || 2));
+    const framesFrente = Math.max(12, Number(config.framesPropagacaoFrente) || 34);
+    const largFrentePx = Number(config.larguraTransicaoFrentePx) || 48;
+    const crescimentoAlvo = Number(config.crescimentoHoverPx) || 2.0;
+
+    for (const card of Array.from(ativosLoop)) {
+      if (!card.isConnected) {
+        ativosLoop.delete(card);
+        continue;
+      }
+
+      const st = estados.get(card);
+      if (!st) {
+        ativosLoop.delete(card);
+        continue;
+      }
+
+      const n = st.n;
+      const metadeN = n * 0.5;
+      const velFrente = metadeN / framesFrente;
+      const largFrente = Math.max(8, largFrentePx / (st.pxPorNo || 4.2));
+      const u = st.u;
+      const v = st.v;
+      const uAlvo = st.uAlvo;
+
+      // Avança ou recua a frente de onda a partir do ponto exato de entrada
+      if (st.hoverAtivo) {
+        st.raioFrenteNos = Math.min(metadeN + largFrente + 4, st.raioFrenteNos + velFrente);
+        const fracCor = limitar(st.raioFrenteNos / (metadeN + largFrente), 0, 1);
+        st.raioCorPx = Math.max(0, fracCor * st.diagMaxPx);
+        st.progressoSombra += (1 - st.progressoSombra) * 0.14;
+      } else {
+        st.raioFrenteNos = Math.max(0, st.raioFrenteNos - velFrente * 2.1);
+        st.raioCorPx = Math.max(0, st.raioCorPx - Math.max(18, st.diagMaxPx * 0.13));
+        st.progressoSombra *= 0.78;
+        if (st.progressoSombra < 0.01) st.progressoSombra = 0;
+      }
+
+      // Define o equilíbrio (leve crescimento externo) apenas atrás da frente de onda
+      for (let i = 0; i < n; i += 1) {
+        if (st.hoverAtivo) {
+          let dist = Math.abs(i - st.noEntrada);
+          if (dist > metadeN) dist = n - dist;
+          const ativacao = smoothstep(
+            st.raioFrenteNos + largFrente,
+            st.raioFrenteNos - largFrente,
+            dist
+          );
+          uAlvo[i] = ativacao * crescimentoAlvo;
+        } else {
+          uAlvo[i] = 0;
+        }
+      }
+
+      // Equação da onda 1D amortecida (retorno mais limpo ao sair do card)
+      const dampAtual = st.hoverAtivo ? damp : Math.min(damp, 0.885);
+      const kAtual = st.hoverAtivo ? kRest : Math.max(kRest, 0.028);
+      for (let sub = 0; sub < subpassos; sub += 1) {
+        for (let i = 0; i < n; i += 1) {
+          const ant = i === 0 ? n - 1 : i - 1;
+          const prox = i === n - 1 ? 0 : i + 1;
+          const du = u[i] - uAlvo[i];
+          const laplaciano =
+            (u[ant] - uAlvo[ant]) + (u[prox] - uAlvo[prox]) - 2 * du;
+          const aceleracao = c2 * laplaciano - kAtual * du;
+          v[i] = (v[i] + aceleracao) * dampAtual;
+        }
+        for (let i = 0; i < n; i += 1) {
+          u[i] = limitar(u[i] + v[i], -maxAmp, maxAmp);
+        }
+      }
+
+      let erroMax = 0;
+      for (let i = 0; i < n; i += 1) {
+        const err = Math.abs(u[i] - uAlvo[i]) + Math.abs(v[i]);
+        if (err > erroMax) erroMax = err;
+      }
+
+      // Atualiza frente de cor radial sem deixar ponto residual de 1px ao sair
+      if (st.raioCorPx <= 2) {
+        st.pathCorpo.setAttribute('stroke', st.bordaOriginal);
+        if (st.pathBordaTopo) {
+          st.pathBordaTopo.setAttribute('stroke', st.bordaOriginal);
+        }
+      } else {
+        const refGrad = `url(#${st.idGradBorda})`;
+        st.pathCorpo.setAttribute('stroke', refGrad);
+        if (st.pathBordaTopo) {
+          st.pathBordaTopo.setAttribute('stroke', refGrad);
+        }
+        st.gradBorda.setAttribute('cx', st.entradaX.toFixed(1));
+        st.gradBorda.setAttribute('cy', st.entradaY.toFixed(1));
+        st.gradBorda.setAttribute('r', st.raioCorPx.toFixed(1));
+      }
+
+      // Atualiza sombra externa suave acompanhando o crescimento do card
+      const escuro = document.documentElement.classList.contains('dark');
+      const alphaSombra = (escuro ? 0.48 : 0.16) * st.progressoSombra;
+      const ySombra = (10 * st.progressoSombra).toFixed(1);
+      const blurSombra = (18 * st.progressoSombra).toFixed(1);
+      st.pathCorpo.style.filter =
+        st.progressoSombra > 0.02
+          ? `drop-shadow(0 ${ySombra}px ${blurSombra}px rgba(${escuro ? '0, 0, 0' : '15, 23, 42'}, ${alphaSombra.toFixed(3)}))`
+          : 'none';
+
+      const d = construirPathSuave(st);
+      st.pathCorpo.setAttribute('d', d);
+      if (st.pathBordaTopo) {
+        st.pathBordaTopo.setAttribute('d', d);
+      }
+      if (st.capaEl) {
+        st.capaEl.style.clipPath = `path('${d}')`;
+      }
+
+      const frenteConcluida = st.raioFrenteNos >= metadeN + largFrente;
+      if (st.hoverAtivo && frenteConcluida && erroMax < 0.012 && st.progressoSombra > 0.98) {
+        for (let i = 0; i < n; i += 1) {
+          u[i] = crescimentoAlvo;
+          v[i] = 0;
+        }
+        const dFinal = construirPathSuave(st);
+        st.pathCorpo.setAttribute('d', dFinal);
+        if (st.pathBordaTopo) st.pathBordaTopo.setAttribute('d', dFinal);
+        if (st.capaEl) st.capaEl.style.clipPath = `path('${dFinal}')`;
+        ativosLoop.delete(card);
+      } else if (!st.hoverAtivo && erroMax < 0.04 && st.progressoSombra <= 0.01 && st.raioCorPx <= 0) {
+        destruirEstado(card);
+        ativosLoop.delete(card);
+      }
+    }
+
+    if (ativosLoop.size > 0) {
+      iniciarLoop();
+    }
+  }
+
+  function entrarNoCard(card, evento) {
+    const rect = card.getBoundingClientRect();
+    const lx = limitar(evento.clientX - rect.left, 0, rect.width);
+    const ly = limitar(evento.clientY - rect.top, 0, rect.height);
+
+    const st = prepararEstado(card);
+    st.hoverAtivo = true;
+    card.classList.add('is-wave-active', 'is-wave-hovered');
+
+    const { indice } = encontrarNoMaisProximo(st, lx, ly);
+    st.noEntrada = indice;
+    st.entradaX = st.bx[indice];
+    st.entradaY = st.by[indice];
+    st.raioFrenteNos = 0;
+    st.raioCorPx = 0;
+
+    const intensidade = Number(config.profundidadeEntrada) || 0.74;
+    const larguraNos = Math.max(2.5, (Number(config.larguraImpactoPx) || 28) / (st.pxPorNo || 4.2));
+
+    // Afunda levemente exatamente no ponto de entrada com a mesma proporção física em todos os cards
+    aplicarImpulso(st, indice, -intensidade, larguraNos);
+
+    st.ultimoNoMovimento = indice;
+    st.ultimoTimestampMovimento = performance.now();
+
+    ativosLoop.add(card);
+    iniciarLoop();
+  }
+
+  function moverNoCard(card, evento) {
+    const st = estados.get(card);
+    if (!st || !st.hoverAtivo) return;
+
+    const agora = performance.now();
+    if (agora - st.ultimoTimestampMovimento < 55) return;
+
+    const rect = card.getBoundingClientRect();
+    const lx = evento.clientX - rect.left;
+    const ly = evento.clientY - rect.top;
+    const { indice, distancia } = encontrarNoMaisProximo(st, lx, ly);
+
+    if (
+      distancia <= (Number(config.distanciaBordaPx) || 28) &&
+      Math.abs(indice - st.ultimoNoMovimento) >= 2
+    ) {
+      const fatorDist = 1 - distancia / (Number(config.distanciaBordaPx) || 28);
+      const impulso = -(Number(config.forcaBordaMovimento) || 0.2) * fatorDist;
+      const larguraMovNos = Math.max(2.2, 20 / (st.pxPorNo || 4.2));
+      aplicarImpulso(st, indice, impulso, larguraMovNos);
+      st.ultimoNoMovimento = indice;
+      st.ultimoTimestampMovimento = agora;
+      ativosLoop.add(card);
+      iniciarLoop();
+    }
+  }
+
+  function sairDoCard(card, evento) {
+    const st = estados.get(card);
+    if (!st) return;
+
+    if (evento && typeof evento.clientX === 'number') {
+      const rect = card.getBoundingClientRect();
+      const lx = evento.clientX - rect.left;
+      const ly = evento.clientY - rect.top;
+      const { indice } = encontrarNoMaisProximo(st, lx, ly);
+      const larguraSaidaNos = Math.max(2.5, 22 / (st.pxPorNo || 4.2));
+      aplicarImpulso(st, indice, Number(config.forcaSaida) || 0.38, larguraSaidaNos);
+    }
+
+    st.hoverAtivo = false;
+    card.classList.remove('is-wave-hovered');
+    ativosLoop.add(card);
+    iniciarLoop();
+  }
+
+  function lidarPointerMove(evento) {
+    if (!config.ativo || prefereMovimentoReduzido() || evento.pointerType === 'touch') {
+      return;
+    }
+
+    const alvo = evento.target?.closest?.(config.seletorCards) || null;
+    if (alvo !== cardAtual) {
+      if (cardAtual) {
+        sairDoCard(cardAtual, evento);
+      }
+      cardAtual = alvo;
+      if (cardAtual) {
+        entrarNoCard(cardAtual, evento);
+      }
+      return;
+    }
+
+    if (cardAtual) {
+      moverNoCard(cardAtual, evento);
+    }
+  }
+
+  function lidarSaidaGeral() {
+    if (cardAtual) {
+      sairDoCard(cardAtual, null);
+      cardAtual = null;
+    }
+  }
+
+  function limparTudo() {
+    cardAtual = null;
+    for (const card of Array.from(ativosLoop)) {
+      destruirEstado(card);
+    }
+    ativosLoop.clear();
+    document.querySelectorAll('.card-fluido.is-wave-active').forEach((card) => {
+      destruirEstado(card);
+    });
+  }
+
+  function desativar() {
+    config.ativo = false;
+    limparTudo();
+  }
+
+  function ativar() {
+    config.ativo = true;
+  }
+
+  function reconfigurar(novasOpcoes = {}) {
+    Object.assign(config, novasOpcoes);
+    if (config.ativo === false) {
+      desativar();
+    }
+    return { ...config };
+  }
+
+  document.addEventListener('pointermove', lidarPointerMove, { passive: true });
+  document.addEventListener('pointercancel', lidarSaidaGeral, { passive: true });
+  document.addEventListener('mouseleave', lidarSaidaGeral);
+  globalObj.addEventListener('blur', lidarSaidaGeral);
+  globalObj.addEventListener('resize', limparTudo, { passive: true });
+
+  globalObj.SpotWave = {
+    config,
+    reconfigurar,
+    limparTudo,
+    ativar,
+    desativar,
+  };
+})(window);
