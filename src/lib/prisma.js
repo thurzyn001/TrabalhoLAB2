@@ -1,6 +1,54 @@
+const fs = require('fs');
 const net = require('net');
-const { PrismaClient } = require('../../prisma/generated/client');
+const path = require('path');
+const { spawnSync } = require('child_process');
 const { criarBancoEmMemoria } = require('./memoria-fallback');
+
+/**
+ * Carrega o PrismaClient gerado em `prisma/generated/client`.
+ * Caso o diretório `prisma/generated/` ainda não exista (por ser ignorado no Git
+ * após um clone limpo ou limpeza de artefatos), executa `prisma generate`
+ * automaticamente uma única vez antes de importar; se a CLI não estiver
+ * disponível, retorna `null` para operar de forma resiliente em memória.
+ */
+function carregarPrismaClient() {
+  try {
+    return require('../../prisma/generated/client').PrismaClient;
+  } catch (erroInicial) {
+    const mensagem = String((erroInicial && erroInicial.message) || '').replace(/\\/g, '/');
+    if (
+      !erroInicial ||
+      erroInicial.code !== 'MODULE_NOT_FOUND' ||
+      !mensagem.includes('generated/client')
+    ) {
+      throw erroInicial;
+    }
+
+    const raizProjeto = path.resolve(__dirname, '..', '..');
+    const cliPrisma = path.join(raizProjeto, 'node_modules', 'prisma', 'build', 'index.js');
+
+    if (fs.existsSync(cliPrisma)) {
+      console.info(
+        '[INFO] Cliente Prisma ausente em prisma/generated/client. Executando prisma generate automaticamente...'
+      );
+      const resultado = spawnSync(process.execPath, [cliPrisma, 'generate'], {
+        cwd: raizProjeto,
+        stdio: 'inherit',
+      });
+
+      if (resultado.status === 0) {
+        return require('../../prisma/generated/client').PrismaClient;
+      }
+    }
+
+    console.warn(
+      '[WARN] Cliente Prisma gerado indisponível. Operando exclusivamente com o motor em memória.'
+    );
+    return null;
+  }
+}
+
+const PrismaClient = carregarPrismaClient();
 
 /**
  * Instância singleton do PrismaClient com detecção ultrarrápida (250ms),
@@ -14,9 +62,11 @@ const globalForPrisma = globalThis;
 
 const prismaReal =
   globalForPrisma.prismaReal ||
-  new PrismaClient({
-    log: [],
-  });
+  (PrismaClient
+    ? new PrismaClient({
+        log: [],
+      })
+    : null);
 
 const memoriaFallback =
   globalForPrisma.memoriaFallback || criarBancoEmMemoria();
@@ -54,6 +104,11 @@ function verificarPortaTcp(porta = 5432, host = '127.0.0.1', timeoutMs = 250) {
 }
 
 async function bancoPostgresEstaAcessivel() {
+  if (!prismaReal) {
+    ativarAvisoFallback();
+    return false;
+  }
+
   const agora = Date.now();
   if (agora - ultimaVerificacaoTcp < 5000) {
     return portaPostgresAberta && !usandoFallback;
@@ -192,7 +247,7 @@ const prisma = {
   },
 
   async $disconnect() {
-    if (portaPostgresAberta && !usandoFallback) {
+    if (prismaReal && portaPostgresAberta && !usandoFallback) {
       await prismaReal.$disconnect().catch(() => {});
     }
   },

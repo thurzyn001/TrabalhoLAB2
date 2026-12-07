@@ -534,3 +534,15 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
 2. **Botão "Ler Regras da Plataforma" sem efeito ([`public/js/app.js`](./public/js/app.js)):** o clique abria o menu hambúrguer, mas o listener global de "clique fora" (o botão está fora do menu) o fechava imediatamente. Agora o handler usa `stopPropagation()`, rola ao topo e o listener global ignora cliques dentro de `[role="dialog"]`.
 3. **Cache ([`public/index.html`](./public/index.html)):** `card-wave.js?v=8` e `app.js?v=17`.
 4. **Validação:** `npm run check` (`33/33`) e `npm test` **38/38** no PostgreSQL 16 e no Fallback em Memória.
+
+---
+
+### Interação #28 — Auto-Geração Resiliente do Prisma Client e Isolamento de Watch no Nodemon
+
+#### Prompt Exato Utilizado na Conversa (Anonimizado)
+> `"npm run dev -> Error: Cannot find module '../../prisma/generated/client' ... ve ai o q deu errado"`
+
+#### Diagnóstico & Artefatos Atualizados
+1. **Causa Raiz Identificada:** O `prisma/schema.prisma` gera o cliente em `./generated/client` (`prisma/generated/client`), diretório listado no `.gitignore`. Ao executar `npm run dev` diretamente sem rodar `npm run prisma:generate` ou `npm run db:setup` antes, o módulo `../../prisma/generated/client` ainda não existia no disco e interrompia a inicialização do servidor.
+2. **Auto-Geração Resiliente no Carregamento ([`src/lib/prisma.js`](./src/lib/prisma.js)):** Adicionada a função `carregarPrismaClient()` que intercepta `MODULE_NOT_FOUND` para `prisma/generated/client`, invoca automaticamente `prisma generate` uma única vez via `spawnSync` quando a CLI local do Prisma está instalada e, em último caso, permite que o sistema opere via `memoria-fallback.js` sem derrubar o processo Node.js.
+3. **Automação de Setup e Proteção contra Loop de Reload ([`package.json`](./package.json)):** Adicionado o hook `"postinstall": "prisma generate"` (garantindo geração automática logo após `npm install`) e `"nodemonConfig"` ignorando `prisma/generated/**`, `public/uploads/**` e `src/tests/**` para evitar reinicializações em loop do Nodemon ao gerar o cliente ou receber uploads.
