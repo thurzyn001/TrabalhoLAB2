@@ -235,15 +235,119 @@ function calcularStatusTempoReal(espaco) {
   };
 }
 
+function validarPosicaoMidia(valor, campo, min, max, padrao) {
+  if (valor === undefined || valor === null || valor === '') return padrao;
+  const num = Math.round(Number(valor));
+  if (!Number.isFinite(num) || num < min || num > max) {
+    throw criarErroDominio(`O campo '${campo}' deve estar entre ${min} e ${max}.`, 400);
+  }
+  return num;
+}
+
+function validarUrlMidiaEspaco(url, campo) {
+  if (url === null || url === '') return null;
+  if (url === undefined) return undefined;
+  const texto = String(url).trim();
+  if (!texto) return null;
+  if (texto.length > 500 || texto.includes('..')) {
+    throw criarErroDominio(`URL inválida para ${campo}.`, 400);
+  }
+  if (texto.startsWith('/uploads/') || texto.startsWith('/images/') || /^https?:\/\//i.test(texto)) {
+    return texto;
+  }
+  throw criarErroDominio(`URL inválida para ${campo}.`, 400);
+}
+
+function formatarAvaliacaoEspaco(av, meuId = null) {
+  if (!av) return null;
+  const reacoes = Array.isArray(av.reacoes) ? av.reacoes : [];
+  let totalLikes = 0;
+  let totalDislikes = 0;
+  let minhaReacao = null;
+  for (const r of reacoes) {
+    if (r.tipo === 'LIKE') totalLikes += 1;
+    if (r.tipo === 'DISLIKE') totalDislikes += 1;
+    if (meuId && Number(r.usuarioId) === Number(meuId)) {
+      minhaReacao = r.tipo;
+    }
+  }
+  return {
+    id: av.id,
+    espacoId: av.espacoId,
+    usuarioId: av.usuarioId ?? null,
+    autor: av.autor,
+    nivelBarulhoReportado: av.nivelBarulhoReportado,
+    percepcaoLotacao: av.percepcaoLotacao,
+    tomadasDisponiveis: av.tomadasDisponiveis,
+    comentario: av.comentario,
+    criadoEm: av.criadoEm,
+    totalLikes,
+    totalDislikes,
+    saldoLikes: totalLikes - totalDislikes,
+    minhaReacao,
+    autorPerfil: av.usuario
+      ? {
+          id: av.usuario.id,
+          nome: av.usuario.nome,
+          username: av.usuario.username || `usuario_${av.usuario.id}`,
+          avatarUrl: av.usuario.avatarUrl || null,
+          avatarPosX: av.usuario.avatarPosX ?? 50,
+          avatarPosY: av.usuario.avatarPosY ?? 50,
+          avatarZoom: av.usuario.avatarZoom ?? 100,
+        }
+      : null,
+  };
+}
+
+function formatarReservaParaMapaEspaco(reserva, usuarioAutenticado = null) {
+  if (!reserva) return null;
+  const ehAdmin = usuarioAutenticado?.papel === 'ADMIN';
+  const ehTitular =
+    usuarioAutenticado?.id !== undefined &&
+    reserva.usuarioId !== null &&
+    reserva.usuarioId !== undefined &&
+    Number(usuarioAutenticado.id) === Number(reserva.usuarioId);
+
+  if (ehAdmin || ehTitular) {
+    return {
+      ...reserva,
+      ehMinha: ehTitular,
+    };
+  }
+
+  // Privacidade estrita (RN05.3 / CA13): expõe apenas o assento ocupado para o mapa visual
+  return {
+    id: reserva.id,
+    espacoId: reserva.espacoId,
+    identificadorAssento: reserva.identificadorAssento,
+    status: reserva.status,
+    ehMinha: false,
+  };
+}
+
 /**
  * Formata o objeto de retorno do espaço conforme o contrato da API em arquitetura.md.
  */
 function formatarEspacoParaResposta(
   espaco,
   incluirDetalhes = false,
-  usuarioAutenticado = null
+  usuarioAutenticado = null,
+  amigosPorEspaco = null
 ) {
   const statusTempoReal = calcularStatusTempoReal(espaco);
+  const meuId = usuarioAutenticado?.id ? Number(usuarioAutenticado.id) : null;
+
+  const avaliacoesFormatadas = (espaco.avaliacoes || []).map((av) =>
+    formatarAvaliacaoEspaco(av, meuId)
+  );
+  if (avaliacoesFormatadas.length > 0 && statusTempoReal.ultimoRelato) {
+    statusTempoReal.ultimoRelato = avaliacoesFormatadas[0];
+  }
+
+  const curtidas = Array.isArray(espaco.curtidas) ? espaco.curtidas : [];
+  const seguidores = Array.isArray(espaco.seguidores) ? espaco.seguidores : [];
+  const comunicados = Array.isArray(espaco.comunicados) ? espaco.comunicados : [];
+  const amigosAqui = amigosPorEspaco ? amigosPorEspaco.get(Number(espaco.id)) || [] : [];
 
   const base = {
     id: espaco.id,
@@ -251,6 +355,15 @@ function formatarEspacoParaResposta(
     tipo: espaco.tipo,
     endereco: espaco.endereco,
     descricao: espaco.descricao,
+    regrasLocal: espaco.regrasLocal || null,
+    avatarUrl: espaco.avatarUrl || null,
+    avatarPosX: Number.isFinite(espaco.avatarPosX) ? espaco.avatarPosX : 50,
+    avatarPosY: Number.isFinite(espaco.avatarPosY) ? espaco.avatarPosY : 50,
+    avatarZoom: Number.isFinite(espaco.avatarZoom) ? espaco.avatarZoom : 100,
+    bannerUrl: espaco.bannerUrl || null,
+    bannerPosX: Number.isFinite(espaco.bannerPosX) ? espaco.bannerPosX : 50,
+    bannerPosY: Number.isFinite(espaco.bannerPosY) ? espaco.bannerPosY : 50,
+    bannerZoom: Number.isFinite(espaco.bannerZoom) ? espaco.bannerZoom : 100,
     capacidadeTotal: espaco.capacidadeTotal,
     temTomadas: espaco.temTomadas,
     wifiRapido: espaco.wifiRapido,
@@ -261,16 +374,90 @@ function formatarEspacoParaResposta(
     criadoEm: espaco.criadoEm,
     atualizadoEm: espaco.atualizadoEm,
     statusTempoReal,
+    social: {
+      totalCurtidas: curtidas.length,
+      totalSeguidores: seguidores.length,
+      euCurti: meuId ? curtidas.some((c) => Number(c.usuarioId) === meuId) : false,
+      euSigo: meuId ? seguidores.some((s) => Number(s.usuarioId) === meuId) : false,
+      totalComunicados: comunicados.length,
+      amigosEstudandoAgora: amigosAqui,
+    },
   };
 
   if (incluirDetalhes) {
     base.reservasAtivas = (espaco.reservas || [])
       .filter((r) => r.status === 'ATIVA' || r.status === 'EM_ANDAMENTO')
-      .map((r) => sanitizarReservaParaExibicao(r, usuarioAutenticado));
-    base.avaliacoesRecentes = espaco.avaliacoes || [];
+      .map((r) => formatarReservaParaMapaEspaco(r, usuarioAutenticado));
+    base.avaliacoesRecentes = avaliacoesFormatadas;
+    base.comunicados = comunicados;
   }
 
   return base;
+}
+
+async function mapearAmigosEstudandoPorEspaco(usuarioAutenticado) {
+  const mapa = new Map();
+  if (!usuarioAutenticado?.id) return mapa;
+  const meuId = Number(usuarioAutenticado.id);
+
+  const amizades = await prisma.amizade.findMany({
+    where: {
+      status: 'ACEITA',
+      OR: [{ solicitanteId: meuId }, { destinatarioId: meuId }],
+    },
+  });
+
+  const idsAmigos = amizades.map((a) =>
+    Number(a.solicitanteId) === meuId ? Number(a.destinatarioId) : Number(a.solicitanteId)
+  );
+  if (idsAmigos.length === 0) return mapa;
+
+  const reservasAtivasAmigos = await prisma.reserva.findMany({
+    where: {
+      usuarioId: { in: idsAmigos },
+      status: 'EM_ANDAMENTO',
+    },
+    include: {
+      usuario: {
+        select: {
+          id: true,
+          nome: true,
+          username: true,
+          avatarUrl: true,
+          avatarPosX: true,
+          avatarPosY: true,
+          avatarZoom: true,
+          visibilidadePresenca: true,
+        },
+      },
+    },
+  });
+
+  const agoraMs = Date.now();
+  for (const r of reservasAtivasAmigos) {
+    if (!r.usuario || new Date(r.dataHoraFimPrevista).getTime() <= agoraMs) continue;
+    if (
+      r.usuario.visibilidadePresenca !== 'AMIGOS' &&
+      r.usuario.visibilidadePresenca !== 'PUBLICO'
+    ) {
+      continue;
+    }
+    const lista = mapa.get(Number(r.espacoId)) || [];
+    if (!lista.some((a) => a.id === r.usuario.id)) {
+      lista.push({
+        id: r.usuario.id,
+        nome: r.usuario.nome,
+        username: r.usuario.username || `usuario_${r.usuario.id}`,
+        avatarUrl: r.usuario.avatarUrl || null,
+        avatarPosX: r.usuario.avatarPosX ?? 50,
+        avatarPosY: r.usuario.avatarPosY ?? 50,
+        avatarZoom: r.usuario.avatarZoom ?? 100,
+      });
+    }
+    mapa.set(Number(r.espacoId), lista);
+  }
+
+  return mapa;
 }
 
 /**
@@ -375,15 +562,40 @@ async function listarEspacos(filtros = {}, usuarioAutenticado = null) {
         orderBy: { criadoEm: 'desc' },
       },
       avaliacoes: {
+        include: {
+          reacoes: true,
+          usuario: {
+            select: {
+              id: true,
+              nome: true,
+              username: true,
+              avatarUrl: true,
+              avatarPosX: true,
+              avatarPosY: true,
+              avatarZoom: true,
+            },
+          },
+        },
         orderBy: { criadoEm: 'desc' },
         take: 10,
+      },
+      curtidas: true,
+      seguidores: true,
+      comunicados: {
+        include: {
+          autor: { select: { id: true, nome: true, username: true } },
+        },
+        orderBy: [{ fixado: 'desc' }, { criadoEm: 'desc' }],
+        take: 5,
       },
     },
     orderBy: { id: 'asc' },
   });
 
+  const amigosPorEspaco = await mapearAmigosEstudandoPorEspaco(usuarioAutenticado);
+
   let resultado = espacos.map((espaco) =>
-    formatarEspacoParaResposta(espaco, true, usuarioAutenticado)
+    formatarEspacoParaResposta(espaco, true, usuarioAutenticado, amigosPorEspaco)
   );
 
   // Filtro pelo nível de silêncio considera tanto o padrão quanto o nível atual em tempo real
@@ -444,7 +656,30 @@ async function buscarEspacoPorId(id, usuarioAutenticado = null) {
         orderBy: { criadoEm: 'desc' },
       },
       avaliacoes: {
+        include: {
+          reacoes: true,
+          usuario: {
+            select: {
+              id: true,
+              nome: true,
+              username: true,
+              avatarUrl: true,
+              avatarPosX: true,
+              avatarPosY: true,
+              avatarZoom: true,
+            },
+          },
+        },
         orderBy: { criadoEm: 'desc' },
+        take: 25,
+      },
+      curtidas: true,
+      seguidores: true,
+      comunicados: {
+        include: {
+          autor: { select: { id: true, nome: true, username: true } },
+        },
+        orderBy: [{ fixado: 'desc' }, { criadoEm: 'desc' }],
         take: 15,
       },
     },
@@ -454,7 +689,8 @@ async function buscarEspacoPorId(id, usuarioAutenticado = null) {
     throw criarErroDominio(`Espaço com ID ${idNumerico} não encontrado.`, 404);
   }
 
-  return formatarEspacoParaResposta(espaco, true, usuarioAutenticado);
+  const amigosPorEspaco = await mapearAmigosEstudandoPorEspaco(usuarioAutenticado);
+  return formatarEspacoParaResposta(espaco, true, usuarioAutenticado, amigosPorEspaco);
 }
 
 /**
@@ -530,6 +766,13 @@ async function criarEspaco(dados = {}) {
   }
 
   const valorConsumoValidado = parseValorConsumoMinimo(consumoMinimo, valorConsumoMinimo);
+  const regrasLocalLimpa =
+    dados.regrasLocal && String(dados.regrasLocal).trim() !== ''
+      ? String(dados.regrasLocal).trim().slice(0, 400)
+      : null;
+
+  const avatarUrl = validarUrlMidiaEspaco(dados.avatarUrl, 'avatar do espaço') ?? null;
+  const bannerUrl = validarUrlMidiaEspaco(dados.bannerUrl, 'banner do espaço') ?? null;
 
   const novoEspaco = await prisma.espaco.create({
     data: {
@@ -537,6 +780,15 @@ async function criarEspaco(dados = {}) {
       tipo: tipoUpper,
       endereco: enderecoLimpo,
       descricao: descricaoLimpa,
+      regrasLocal: regrasLocalLimpa,
+      avatarUrl,
+      avatarPosX: validarPosicaoMidia(dados.avatarPosX, 'avatarPosX', 0, 100, 50),
+      avatarPosY: validarPosicaoMidia(dados.avatarPosY, 'avatarPosY', 0, 100, 50),
+      avatarZoom: validarPosicaoMidia(dados.avatarZoom, 'avatarZoom', 100, 200, 100),
+      bannerUrl,
+      bannerPosX: validarPosicaoMidia(dados.bannerPosX, 'bannerPosX', 0, 100, 50),
+      bannerPosY: validarPosicaoMidia(dados.bannerPosY, 'bannerPosY', 0, 100, 50),
+      bannerZoom: validarPosicaoMidia(dados.bannerZoom, 'bannerZoom', 100, 200, 100),
       capacidadeTotal: capacidadeInt,
       temTomadas: Boolean(temTomadas),
       wifiRapido: Boolean(wifiRapido),
@@ -548,6 +800,9 @@ async function criarEspaco(dados = {}) {
     include: {
       reservas: true,
       avaliacoes: true,
+      curtidas: true,
+      seguidores: true,
+      comunicados: true,
     },
   });
 
@@ -686,6 +941,39 @@ async function atualizarEspaco(id, dados = {}) {
     );
   }
 
+  if (dados.regrasLocal !== undefined) {
+    const regrasLimpa = String(dados.regrasLocal || '').trim();
+    if (regrasLimpa.length > 400) {
+      throw criarErroDominio('As regras do local devem ter no máximo 400 caracteres.', 400);
+    }
+    dataAtualizacao.regrasLocal = regrasLimpa || null;
+  }
+
+  const avatarEspaco = validarUrlMidiaEspaco(dados.avatarUrl, 'avatar do espaço');
+  if (avatarEspaco !== undefined) dataAtualizacao.avatarUrl = avatarEspaco;
+
+  const bannerEspaco = validarUrlMidiaEspaco(dados.bannerUrl, 'banner do espaço');
+  if (bannerEspaco !== undefined) dataAtualizacao.bannerUrl = bannerEspaco;
+
+  if (dados.avatarPosX !== undefined) {
+    dataAtualizacao.avatarPosX = validarPosicaoMidia(dados.avatarPosX, 'avatarPosX', 0, 100, 50);
+  }
+  if (dados.avatarPosY !== undefined) {
+    dataAtualizacao.avatarPosY = validarPosicaoMidia(dados.avatarPosY, 'avatarPosY', 0, 100, 50);
+  }
+  if (dados.avatarZoom !== undefined) {
+    dataAtualizacao.avatarZoom = validarPosicaoMidia(dados.avatarZoom, 'avatarZoom', 100, 200, 100);
+  }
+  if (dados.bannerPosX !== undefined) {
+    dataAtualizacao.bannerPosX = validarPosicaoMidia(dados.bannerPosX, 'bannerPosX', 0, 100, 50);
+  }
+  if (dados.bannerPosY !== undefined) {
+    dataAtualizacao.bannerPosY = validarPosicaoMidia(dados.bannerPosY, 'bannerPosY', 0, 100, 50);
+  }
+  if (dados.bannerZoom !== undefined) {
+    dataAtualizacao.bannerZoom = validarPosicaoMidia(dados.bannerZoom, 'bannerZoom', 100, 200, 100);
+  }
+
   if (Object.keys(dataAtualizacao).length === 0) {
     throw criarErroDominio('Informe ao menos um campo válido para atualizar o espaço.', 400);
   }
@@ -701,7 +989,15 @@ async function atualizarEspaco(id, dados = {}) {
         orderBy: { criadoEm: 'desc' },
       },
       avaliacoes: {
+        include: { reacoes: true, usuario: { select: { id: true, nome: true, username: true, avatarUrl: true, avatarPosX: true, avatarPosY: true, avatarZoom: true } } },
         orderBy: { criadoEm: 'desc' },
+        take: 15,
+      },
+      curtidas: true,
+      seguidores: true,
+      comunicados: {
+        include: { autor: { select: { id: true, nome: true, username: true } } },
+        orderBy: [{ fixado: 'desc' }, { criadoEm: 'desc' }],
         take: 15,
       },
     },
@@ -767,6 +1063,16 @@ async function listarAvaliacoesPorEspaco(espacoId) {
  * e retorna o relato criado acompanhado do status atualizado em tempo real.
  */
 async function criarAvaliacaoCrowdsourcing(espacoId, dados = {}, usuarioAutenticado = null) {
+  if (usuarioAutenticado && usuarioAutenticado.statusConta === 'SUSPENSA') {
+    const motivo = usuarioAutenticado.motivoPunicao
+      ? ` Motivo: ${usuarioAutenticado.motivoPunicao}`
+      : '';
+    throw criarErroDominio(
+      `Sua conta está temporariamente suspensa e não pode publicar avisos.${motivo}`,
+      403
+    );
+  }
+
   const idNumerico = Number(espacoId);
   if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
     throw criarErroDominio('ID do espaço inválido.', 400);

@@ -7,6 +7,16 @@ const { aplicarHeadersSeguranca } = require('./middlewares/seguranca.middleware'
 const authRoutes = require('./routes/auth.routes');
 const espacoRoutes = require('./routes/espaco.routes');
 const reservaRoutes = require('./routes/reserva.routes');
+const uploadRoutes = require('./routes/upload.routes');
+const adminRoutes = require('./routes/admin.routes');
+const perfilRoutes = require('./routes/perfil.routes');
+const {
+  avaliacaoRouter,
+  amizadeRouter,
+  comunicadoRouter,
+  notificacaoRouter,
+  feedRouter,
+} = require('./routes/social.routes');
 
 const app = express();
 const emProducao = process.env.NODE_ENV === 'production';
@@ -28,6 +38,9 @@ app.use(
       : undefined
   )
 );
+
+// Rota de upload validado de imagens (limite próprio de 6 MB antes do limite global de 100 KB)
+app.use('/api/uploads', uploadRoutes);
 
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
@@ -63,10 +76,17 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Registro das Rotas da API (Autenticação, Espaços, Crowdsourcing e Reservas Rápidas)
+// Registro das Rotas da API (Auth, Espaços, Reservas, Perfis, Social, Moderação e Etapa 3)
 app.use('/api/auth', authRoutes);
 app.use('/api/espacos', espacoRoutes);
 app.use('/api/reservas', reservaRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/perfis', perfilRoutes);
+app.use('/api/avaliacoes', avaliacaoRouter);
+app.use('/api/amizades', amizadeRouter);
+app.use('/api/comunicados', comunicadoRouter);
+app.use('/api/notificacoes', notificacaoRouter);
+app.use('/api/feed', feedRouter);
 
 // Middleware 404 para rotas de API inexistentes
 app.use('/api/*', (req, res) => {
@@ -76,8 +96,15 @@ app.use('/api/*', (req, res) => {
   });
 });
 
-// Middleware Global de Tratamento de Erros Inesperados (JSON malformado, etc.)
+// Middleware Global de Tratamento de Erros Inesperados (JSON malformado, payload excedido, etc.)
 app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({
+      erro: true,
+      mensagem: 'O arquivo ou conteúdo enviado excede o tamanho máximo permitido.',
+    });
+  }
+
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return res.status(400).json({
       erro: true,
