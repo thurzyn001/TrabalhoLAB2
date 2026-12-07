@@ -406,34 +406,84 @@ function ehAdminLogado() {
   return Boolean(estadoGlobal.usuario && estadoGlobal.usuario.papel === 'ADMIN');
 }
 
+function obterIniciais(nome) {
+  const partes = String(nome || 'US').trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return 'US';
+  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+  return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
+}
+
+function estiloMidiaEnquadrada(posX = 50, posY = 50, zoom = 100) {
+  const x = Math.max(0, Math.min(100, Number(posX ?? 50)));
+  const y = Math.max(0, Math.min(100, Number(posY ?? 50)));
+  const z = Math.max(100, Math.min(200, Number(zoom ?? 100))) / 100;
+  return `object-position: ${x}% ${y}%; transform: scale(${z.toFixed(2)}); transform-origin: ${x}% ${y}%;`;
+}
+
+function renderizarAvatarHtml(entidade, tamanhoClasse = 'w-9 h-9 text-xs') {
+  const nome = entidade?.nome || 'Usuário';
+  if (entidade?.avatarUrl) {
+    const estilo = estiloMidiaEnquadrada(entidade.avatarPosX, entidade.avatarPosY, entidade.avatarZoom);
+    return `
+      <span class="${tamanhoClasse} rounded-full overflow-hidden perfil-avatar-placeholder inline-flex items-center justify-center shrink-0">
+        <img src="${escaparHtml(entidade.avatarUrl)}" alt="${escaparHtml(nome)}" class="w-full h-full object-cover" style="${estilo}" />
+      </span>
+    `;
+  }
+  return `
+    <span class="${tamanhoClasse} rounded-full perfil-avatar-placeholder inline-flex items-center justify-center font-extrabold shrink-0">
+      ${escaparHtml(obterIniciais(nome))}
+    </span>
+  `;
+}
+
 function atualizarInterfaceAutenticacao() {
   const btnAbrirAuth = document.getElementById('btn-abrir-auth');
   const areaLogado = document.getElementById('area-usuario-logado');
   const badgePapel = document.getElementById('badge-papel-usuario');
   const nomeUsuarioEl = document.getElementById('nome-usuario-logado');
+  const navAvatarEl = document.getElementById('nav-avatar-usuario');
   const btnNovoEspaco = document.getElementById('btn-abrir-novo-espaco');
   const btnUsuarios = document.getElementById('btn-abrir-usuarios');
+  const btnNotificacoes = document.getElementById('btn-abrir-notificacoes');
   const containerFiltroMinhas = document.getElementById('container-filtro-minhas');
+  const bannerSuspensao = document.getElementById('banner-conta-suspensa');
+  const textoSuspensao = document.getElementById('texto-banner-suspensao');
 
   if (estadoGlobal.usuario && estadoGlobal.token) {
     btnAbrirAuth?.classList.add('hidden');
     areaLogado?.classList.remove('hidden');
     areaLogado?.classList.add('flex');
+    btnNotificacoes?.classList.remove('hidden');
+    btnNotificacoes?.classList.add('inline-flex');
 
     if (nomeUsuarioEl) {
       nomeUsuarioEl.textContent = estadoGlobal.usuario.nome;
-      nomeUsuarioEl.title = estadoGlobal.usuario.nome;
+      nomeUsuarioEl.title = `${estadoGlobal.usuario.nome} (@${estadoGlobal.usuario.username || 'perfil'})`;
+    }
+
+    if (navAvatarEl) {
+      if (estadoGlobal.usuario.avatarUrl) {
+        const estilo = estiloMidiaEnquadrada(
+          estadoGlobal.usuario.avatarPosX,
+          estadoGlobal.usuario.avatarPosY,
+          estadoGlobal.usuario.avatarZoom
+        );
+        navAvatarEl.innerHTML = `<img src="${escaparHtml(estadoGlobal.usuario.avatarUrl)}" alt="${escaparHtml(estadoGlobal.usuario.nome)}" class="w-full h-full object-cover" style="${estilo}" />`;
+      } else {
+        navAvatarEl.textContent = obterIniciais(estadoGlobal.usuario.nome);
+      }
     }
 
     if (badgePapel) {
       if (estadoGlobal.usuario.papel === 'ADMIN') {
         badgePapel.innerHTML = `${icone('shield', 'w-3 h-3')} <span>ADMIN</span>`;
         badgePapel.className =
-          'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/40';
+          'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/40';
       } else {
         badgePapel.innerHTML = `${icone('graduation', 'w-3 h-3')} <span>USUÁRIO</span>`;
         badgePapel.className =
-          'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
+          'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
       }
     }
 
@@ -448,18 +498,39 @@ function atualizarInterfaceAutenticacao() {
       }
     });
 
-    containerFiltroMinhas?.classList.remove('hidden');
-    containerFiltroMinhas?.classList.add('inline-flex');
+    // Apenas ADMIN precisa alternar entre todas as reservas e "Apenas Minhas"
+    if (ehAdminLogado()) {
+      containerFiltroMinhas?.classList.remove('hidden');
+      containerFiltroMinhas?.classList.add('inline-flex');
+    } else {
+      containerFiltroMinhas?.classList.add('hidden');
+      containerFiltroMinhas?.classList.remove('inline-flex');
+    }
+
+    if (estadoGlobal.usuario.statusConta === 'SUSPENSA') {
+      bannerSuspensao?.classList.remove('hidden');
+      if (textoSuspensao) {
+        const prazo = estadoGlobal.usuario.suspensoAte
+          ? ` até ${formatarDataCompleta(estadoGlobal.usuario.suspensoAte)}`
+          : '';
+        textoSuspensao.textContent = `Ações de reserva, avisos e interações sociais estão bloqueadas${prazo}. Motivo: ${estadoGlobal.usuario.motivoPunicao || 'quebra de regras da comunidade'}.`;
+      }
+    } else {
+      bannerSuspensao?.classList.add('hidden');
+    }
   } else {
     btnAbrirAuth?.classList.remove('hidden');
     areaLogado?.classList.add('hidden');
     areaLogado?.classList.remove('flex');
+    btnNotificacoes?.classList.add('hidden');
+    btnNotificacoes?.classList.remove('inline-flex');
     btnNovoEspaco?.classList.add('hidden');
     btnNovoEspaco?.classList.remove('flex');
     btnUsuarios?.classList.add('hidden');
     btnUsuarios?.classList.remove('flex');
     containerFiltroMinhas?.classList.add('hidden');
     containerFiltroMinhas?.classList.remove('inline-flex');
+    bannerSuspensao?.classList.add('hidden');
   }
 }
 
@@ -586,14 +657,14 @@ function obterEstilosSemaforo(cor) {
   switch (cor) {
     case 'VERDE':
       return {
-        badgeBg: 'bg-emerald-50 border-emerald-300 text-emerald-800',
+        badgeBg: 'badge-lotacao-verde',
         dotClass: 'bg-emerald-500 dot-semaforo-verde',
         barBg: 'bg-emerald-500',
         cardBorder: 'border-slate-200 hover:border-emerald-300',
       };
     case 'AMARELO':
       return {
-        badgeBg: 'bg-amber-50 border-amber-300 text-amber-900',
+        badgeBg: 'badge-lotacao-amarelo',
         dotClass: 'bg-amber-500 dot-semaforo-amarelo',
         barBg: 'bg-amber-500',
         cardBorder: 'border-amber-200 hover:border-amber-400',
@@ -601,11 +672,61 @@ function obterEstilosSemaforo(cor) {
     case 'VERMELHO':
     default:
       return {
-        badgeBg: 'bg-rose-50 border-rose-300 text-rose-800',
+        badgeBg: 'badge-lotacao-vermelho',
         dotClass: 'bg-rose-500 dot-semaforo-vermelho',
         barBg: 'bg-rose-500',
         cardBorder: 'border-rose-200 hover:border-rose-400',
       };
+  }
+}
+
+function alternarMenuFiltros(forcarEstado) {
+  const btn = document.getElementById('btn-menu-filtros');
+  const drawer = document.getElementById('menu-filtros-drawer');
+  if (!btn || !drawer) return;
+
+  const abrir =
+    typeof forcarEstado === 'boolean'
+      ? forcarEstado
+      : !drawer.classList.contains('is-open');
+
+  window.SpotWave?.limparTudo?.();
+  drawer.classList.toggle('is-open', abrir);
+  btn.classList.toggle('is-open', abrir);
+  btn.setAttribute('aria-expanded', String(abrir));
+  drawer.setAttribute('aria-hidden', String(!abrir));
+
+  if (abrir) {
+    setTimeout(() => {
+      document.getElementById('filtro-busca')?.focus();
+    }, 180);
+  }
+}
+
+function atualizarContadorFiltrosAtivos() {
+  const badge = document.getElementById('badge-filtros-ativos');
+  const btnLimparBusca = document.getElementById('btn-limpar-busca-texto');
+  const busca = (document.getElementById('filtro-busca')?.value || '').trim();
+
+  if (btnLimparBusca) {
+    btnLimparBusca.classList.toggle('hidden', busca.length === 0);
+  }
+
+  let ativos = 0;
+  if (busca) ativos += 1;
+  if (document.getElementById('filtro-tipo')?.value) ativos += 1;
+  if (document.getElementById('filtro-silencio')?.value) ativos += 1;
+  if (document.getElementById('filtro-semaforo')?.value) ativos += 1;
+  const ordenar = document.getElementById('filtro-ordenar')?.value;
+  if (ordenar && ordenar !== 'PADRAO') ativos += 1;
+  if (document.getElementById('filtro-tomadas')?.checked) ativos += 1;
+  if (document.getElementById('filtro-wifi')?.checked) ativos += 1;
+  if (document.getElementById('filtro-gratuito')?.checked) ativos += 1;
+  if (document.getElementById('filtro-favoritos')?.checked) ativos += 1;
+
+  if (badge) {
+    badge.textContent = String(ativos);
+    badge.classList.toggle('hidden', ativos === 0);
   }
 }
 
@@ -717,24 +838,79 @@ function renderizarCardEspaco(espaco) {
   const estilos = obterEstilosSemaforo(semaforo.cor);
   const tipoInfo = formatarRotuloTipo(espaco.tipo);
   const silencioInfo = formatarRotuloSilencio(status.nivelSilencioAtual);
-  const capa = imagemCategoriaEspaco(espaco.tipo);
+  const capaPadrao = imagemCategoriaEspaco(espaco.tipo);
+  const capaSrc = espaco.bannerUrl || capaPadrao.src;
+  const capaEstilo = espaco.bannerUrl
+    ? estiloMidiaEnquadrada(espaco.bannerPosX, espaco.bannerPosY, espaco.bannerZoom)
+    : '';
   const semVagas = status.assentosDisponiveis <= 0;
-  const ehFavorito = estadoGlobal.favoritosIds.includes(espaco.id);
+  const social = espaco.social || {
+    totalCurtidas: 0,
+    totalSeguidores: 0,
+    euCurti: false,
+    euSigo: false,
+    amigosEstudandoAgora: [],
+  };
+  const ehSeguido = estadoGlobal.usuario
+    ? Boolean(social.euSigo)
+    : estadoGlobal.favoritosIds.includes(espaco.id);
   const mostrarAdmin = ehAdminLogado();
 
-  const ultimoRelatoHtml = status.ultimoRelato
+  const relato = status.ultimoRelato;
+  const autorRelatoHtml = relato
+    ? relato.usuarioId
+      ? `<button type="button" data-acao="abrir-perfil-usuario" data-usuario-id="${relato.usuarioId}" class="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-indigo-600 transition">
+           ${icone('messageSquare', 'w-3.5 h-3.5 text-slate-500')}
+           <span class="underline decoration-dotted underline-offset-2">${escaparHtml(relato.autor)}</span>
+         </button>`
+      : `<span class="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+           ${icone('messageSquare', 'w-3.5 h-3.5 text-slate-500')}
+           <span>${escaparHtml(relato.autor)}</span>
+         </span>`
+    : '';
+
+  const ultimoRelatoHtml = relato
     ? `
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 text-xs space-y-1">
-        <div class="flex items-center justify-between text-[11px] text-slate-500">
-          <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-            ${icone('messageSquare', 'w-3.5 h-3.5 text-slate-500')}
-            <span>${escaparHtml(status.ultimoRelato.autor)}</span>
-          </span>
-          <span>às ${formatarDataHora(status.ultimoRelato.criadoEm)}</span>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 text-xs space-y-1.5">
+        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+          ${autorRelatoHtml}
+          <span>às ${formatarDataHora(relato.criadoEm)}</span>
         </div>
         <p class="text-slate-600 italic leading-snug">
-          "${escaparHtml(status.ultimoRelato.comentario || `Reportou ambiente ${status.ultimoRelato.nivelBarulhoReportado.toLowerCase()} e lotação ${status.ultimoRelato.percepcaoLotacao.toLowerCase()}.`)}"
+          "${escaparHtml(relato.comentario || `Reportou ambiente ${relato.nivelBarulhoReportado.toLowerCase()} e lotação ${relato.percepcaoLotacao.toLowerCase()}.`)}"
         </p>
+        <div class="flex items-center justify-end gap-1.5 pt-1">
+          <button
+            type="button"
+            data-acao="reagir-aviso"
+            data-avaliacao-id="${relato.id}"
+            data-reacao-tipo="LIKE"
+            title="Marcar aviso como útil"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold transition ${
+              relato.minhaReacao === 'LIKE'
+                ? 'bg-emerald-100 border-emerald-400 text-emerald-800'
+                : 'bg-white border-slate-200 text-slate-600 hover:border-emerald-300'
+            }"
+          >
+            ${icone('thumbsUp', 'w-3 h-3')}
+            <span>${Number(relato.totalLikes || 0)}</span>
+          </button>
+          <button
+            type="button"
+            data-acao="reagir-aviso"
+            data-avaliacao-id="${relato.id}"
+            data-reacao-tipo="DISLIKE"
+            title="Marcar aviso como desatualizado"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold transition ${
+              relato.minhaReacao === 'DISLIKE'
+                ? 'bg-rose-100 border-rose-400 text-rose-800'
+                : 'bg-white border-slate-200 text-slate-600 hover:border-rose-300'
+            }"
+          >
+            ${icone('thumbsDown', 'w-3 h-3')}
+            <span>${Number(relato.totalDislikes || 0)}</span>
+          </button>
+        </div>
       </div>
     `
     : `
@@ -742,6 +918,17 @@ function renderizarCardEspaco(espaco) {
         Nenhum relato colaborativo recente. Seja o primeiro a informar!
       </div>
     `;
+
+  const amigosAqui = Array.isArray(social.amigosEstudandoAgora) ? social.amigosEstudandoAgora : [];
+  const faixaAmigosHtml =
+    amigosAqui.length > 0
+      ? `
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
+          ${icone('users', 'w-3.5 h-3.5 text-emerald-600 shrink-0')}
+          <span class="truncate">${amigosAqui.length === 1 ? `${escaparHtml(amigosAqui[0].nome)} está estudando aqui agora` : `${amigosAqui.length} amigos estudando aqui agora`}</span>
+        </div>
+      `
+      : '';
 
   const barraAdminHtml = mostrarAdmin
     ? `
@@ -784,44 +971,60 @@ function renderizarCardEspaco(espaco) {
   return `
     <article class="card-espaco card-fluido bg-white rounded-2xl border ${estilos.cardBorder} shadow-sm flex flex-col justify-between" data-fluid-tint="${tintSemaforo}">
       <div>
-        <!-- Capa Ilustrada Personalizada por Categoria -->
+        <!-- Capa Ilustrada ou Banner Customizado do Estabelecimento -->
         <div class="capa-espaco-clip relative h-36 sm:h-40 xl:h-44 w-full overflow-hidden rounded-t-[15px] bg-slate-900">
           <img
-            src="${capa.src}"
-            alt="${escaparHtml(capa.alt)}"
+            src="${escaparHtml(capaSrc)}"
+            alt="${escaparHtml(capaPadrao.alt)}"
             loading="lazy"
             class="capa-espaco-img w-full h-full object-cover"
+            ${capaEstilo ? `style="${capaEstilo}"` : ''}
           />
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent"></div>
 
-          <!-- Topo sobre a capa: Categoria + Favorito + Semáforo -->
+          <!-- Topo sobre a capa: Categoria + Badge de Lotação de Alta Opacidade -->
           <div class="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
-            <div class="flex items-center gap-1.5">
-              <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-900/80 text-white backdrop-blur-xs border border-white/15">
-                ${tipoInfo.iconeHtml}
-                <span>${escaparHtml(tipoInfo.texto)}</span>
-              </span>
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-900/90 text-white backdrop-blur-xs border border-white/20 shadow-sm">
+              ${tipoInfo.iconeHtml}
+              <span>${escaparHtml(tipoInfo.texto)}</span>
+            </span>
 
-              <button
-                type="button"
-                data-acao="favoritar-espaco"
-                data-espaco-id="${espaco.id}"
-                title="${ehFavorito ? 'Remover dos favoritos' : 'Salvar nos favoritos'}"
-                aria-label="${ehFavorito ? 'Remover dos favoritos' : 'Salvar nos favoritos'}"
-                class="p-1.5 rounded-lg border backdrop-blur-xs transition inline-flex items-center justify-center ${
-                  ehFavorito
-                    ? 'bg-amber-400/90 border-amber-300 text-slate-950'
-                    : 'bg-slate-900/75 border-white/15 text-slate-200 hover:text-amber-300'
-                }"
-              >
-                ${icone(ehFavorito ? 'starFilled' : 'star', 'w-3.5 h-3.5')}
-              </button>
-            </div>
-
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-extrabold shadow-xs ${estilos.badgeBg}">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-extrabold ${estilos.badgeBg}">
               <span class="w-2.5 h-2.5 rounded-full ${estilos.dotClass}"></span>
               <span>${escaparHtml(semaforo.rotulo)} (${status.taxaOcupacao}%)</span>
             </div>
+          </div>
+
+          <!-- Barra Social Discreta no Rodapé da Capa: Curtir + Seguir -->
+          <div class="absolute bottom-2.5 right-3 flex items-center gap-1.5">
+            <button
+              type="button"
+              data-acao="curtir-espaco"
+              data-espaco-id="${espaco.id}"
+              title="${social.euCurti ? 'Remover curtida' : 'Curtir estabelecimento'}"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border backdrop-blur-xs text-[11px] font-bold transition ${
+                social.euCurti
+                  ? 'bg-rose-500/95 border-rose-300 text-white'
+                  : 'bg-slate-900/85 border-white/20 text-slate-100 hover:bg-slate-800'
+              }"
+            >
+              ${icone(social.euCurti ? 'heartFilled' : 'heart', 'w-3.5 h-3.5')}
+              <span>${Number(social.totalCurtidas || 0)}</span>
+            </button>
+            <button
+              type="button"
+              data-acao="seguir-espaco"
+              data-espaco-id="${espaco.id}"
+              title="${ehSeguido ? 'Deixar de seguir estabelecimento' : 'Seguir estabelecimento'}"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border backdrop-blur-xs text-[11px] font-bold transition ${
+                ehSeguido
+                  ? 'bg-amber-400/95 border-amber-200 text-slate-950'
+                  : 'bg-slate-900/85 border-white/20 text-slate-100 hover:bg-slate-800'
+              }"
+            >
+              ${icone(ehSeguido ? 'starFilled' : 'star', 'w-3.5 h-3.5')}
+              <span>${ehSeguido ? 'Seguindo' : 'Seguir'} (${Number(social.totalSeguidores || 0)})</span>
+            </button>
           </div>
         </div>
 
@@ -836,6 +1039,8 @@ function renderizarCardEspaco(espaco) {
               <span>${escaparHtml(espaco.endereco)}</span>
             </p>
           </div>
+
+          ${faixaAmigosHtml}
 
           <!-- Barra de Ocupação de Assentos/Bancadas -->
           <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70 space-y-2">
@@ -940,8 +1145,8 @@ function renderizarCardEspaco(espaco) {
             data-espaco-id="${espaco.id}"
             class="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-[11px] transition flex items-center justify-center gap-1.5"
           >
-            ${icone('search', 'w-3.5 h-3.5')}
-            <span>Ver Detalhes</span>
+            ${icone('building', 'w-3.5 h-3.5')}
+            <span>Perfil &amp; Avisos</span>
           </button>
         </div>
 
@@ -958,9 +1163,14 @@ function renderizarListaEspacosNaTela() {
   const apenasFavoritos = document.getElementById('filtro-favoritos')?.checked;
 
   let espacosFiltrados = estadoGlobal.espacos || [];
+  if (estadoGlobal.usuario) {
+    const seguidosServidor = espacosFiltrados.filter((e) => e.social?.euSigo).length;
+    const contadorEl = document.getElementById('contador-favoritos');
+    if (contadorEl) contadorEl.textContent = seguidosServidor;
+  }
   if (apenasFavoritos) {
     espacosFiltrados = espacosFiltrados.filter((e) =>
-      estadoGlobal.favoritosIds.includes(e.id)
+      estadoGlobal.usuario ? Boolean(e.social?.euSigo) : estadoGlobal.favoritosIds.includes(e.id)
     );
   }
 
@@ -1211,7 +1421,25 @@ async function carregarReservas(silencioso = false) {
     loadingEl?.classList.add('hidden');
 
     if (listaEl) {
-      if (reservas.length === 0) {
+      if (!estadoGlobal.usuario || !estadoGlobal.token) {
+        listaEl.innerHTML = `
+          <div class="col-span-full py-9 px-4 text-center space-y-3 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            <div class="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+              ${icone('lock', 'w-5 h-5')}
+            </div>
+            <div class="space-y-1">
+              <p class="text-sm font-bold text-slate-800">Suas reservas são privadas</p>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">
+                Por privacidade, cada pessoa visualiza apenas as próprias reservas. Entre na sua conta para acompanhar horários, fazer check-in ou check-out.
+              </p>
+            </div>
+            <button type="button" data-acao="solicitar-login-reserva" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition">
+              ${icone('login', 'w-3.5 h-3.5')}
+              <span>Entrar / Criar Conta</span>
+            </button>
+          </div>
+        `;
+      } else if (reservas.length === 0) {
         listaEl.innerHTML = `
           <div class="col-span-full py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
             Nenhuma reserva encontrada para o filtro selecionado.
@@ -1338,6 +1566,9 @@ function finalizarConfirmacaoModal(confirmado) {
 }
 
 async function abrirModalUsuarios() {
+  if (window.SpotSocial?.abrirModalUsuariosComModeracao) {
+    return window.SpotSocial.abrirModalUsuariosComModeracao();
+  }
   if (!ehAdminLogado()) {
     exibirToast('Acesso restrito a administradores.', 'erro');
     return;
@@ -1615,6 +1846,9 @@ async function excluirEspacoConfirmado(espacoId, botao) {
 }
 
 async function abrirModalDetalhesEspaco(espacoId) {
+  if (window.SpotSocial?.abrirPerfilEstabelecimento) {
+    return window.SpotSocial.abrirPerfilEstabelecimento(espacoId);
+  }
   const corpoEl = document.getElementById('detalhes-corpo');
   const nomeEl = document.getElementById('detalhes-nome');
   const enderecoEl = document.getElementById('detalhes-endereco');
@@ -1719,6 +1953,7 @@ async function sincronizarTudo(silencioso = false) {
     verificarHealthApi(),
     carregarEspacos(silencioso),
     carregarReservas(silencioso),
+    window.SpotSocial?.atualizarBadgeNotificacoes ? window.SpotSocial.atualizarBadgeNotificacoes() : Promise.resolve(),
   ]);
 }
 
@@ -1854,6 +2089,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // Menu Hambúrguer à Esquerda (Pesquisa + Filtros animados para baixo)
+  document.getElementById('btn-menu-filtros')?.addEventListener('click', (evento) => {
+    evento.stopPropagation();
+    alternarMenuFiltros();
+  });
+
+  document.getElementById('btn-fechar-menu-filtros')?.addEventListener('click', () => {
+    alternarMenuFiltros(false);
+  });
+
+  document.getElementById('btn-limpar-busca-texto')?.addEventListener('click', () => {
+    const campo = document.getElementById('filtro-busca');
+    if (campo) {
+      campo.value = '';
+      campo.focus();
+    }
+    atualizarContadorFiltrosAtivos();
+    carregarEspacos();
+  });
+
+  document.addEventListener('click', (evento) => {
+    const drawer = document.getElementById('menu-filtros-drawer');
+    const btnMenu = document.getElementById('btn-menu-filtros');
+    if (!drawer || !drawer.classList.contains('is-open')) return;
+    if (drawer.contains(evento.target) || btnMenu?.contains(evento.target)) return;
+    alternarMenuFiltros(false);
+  });
+
   // Eventos de Filtros Inteligentes e Ordenação
   const idsFiltrosApi = [
     'filtro-tipo',
@@ -1865,25 +2128,33 @@ document.addEventListener('DOMContentLoaded', async () => {
     'filtro-gratuito',
   ];
   idsFiltrosApi.forEach((id) => {
-    document.getElementById(id)?.addEventListener('change', () => carregarEspacos());
+    document.getElementById(id)?.addEventListener('change', () => {
+      atualizarContadorFiltrosAtivos();
+      carregarEspacos();
+    });
   });
 
   document.getElementById('filtro-favoritos')?.addEventListener('change', () => {
+    atualizarContadorFiltrosAtivos();
     renderizarListaEspacosNaTela();
   });
 
   let timeoutBusca = null;
   document.getElementById('filtro-busca')?.addEventListener('input', () => {
+    atualizarContadorFiltrosAtivos();
     clearTimeout(timeoutBusca);
     timeoutBusca = setTimeout(() => carregarEspacos(), 300);
   });
 
   document.getElementById('btn-limpar-filtros')?.addEventListener('click', () => {
     document.getElementById('form-filtros')?.reset();
+    const campoBusca = document.getElementById('filtro-busca');
+    if (campoBusca) campoBusca.value = '';
     document.getElementById('filtro-tomadas').checked = false;
     document.getElementById('filtro-wifi').checked = false;
     document.getElementById('filtro-gratuito').checked = false;
     document.getElementById('filtro-favoritos').checked = false;
+    atualizarContadorFiltrosAtivos();
     carregarEspacos();
   });
 
@@ -1943,7 +2214,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Acessibilidade: fechar modal aberto ao pressionar tecla Escape
+  // Acessibilidade: fechar modal ou menu hambúrguer ao pressionar tecla Escape
   document.addEventListener('keydown', (evento) => {
     if (evento.key !== 'Escape') return;
     const modaisAbertos = Array.from(document.querySelectorAll('[role="dialog"]')).filter(
@@ -1952,6 +2223,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (modaisAbertos.length > 0) {
       const ultimoAberto = modaisAbertos[modaisAbertos.length - 1];
       fecharModal(ultimoAberto.id);
+      return;
+    }
+    const drawer = document.getElementById('menu-filtros-drawer');
+    if (drawer?.classList.contains('is-open')) {
+      alternarMenuFiltros(false);
     }
   });
 
@@ -1967,6 +2243,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (acao === 'abrir-crowd') configurarModalCrowdsourcing(espacoId);
     if (acao === 'abrir-detalhes') abrirModalDetalhesEspaco(espacoId);
     if (acao === 'favoritar-espaco') alternarFavoritoEspaco(espacoId);
+    if (acao === 'curtir-espaco') window.SpotSocial?.alternarCurtidaEspaco(espacoId);
+    if (acao === 'seguir-espaco') window.SpotSocial?.alternarSeguirEspaco(espacoId);
+    if (acao === 'abrir-perfil-usuario') window.SpotSocial?.abrirPerfilUsuario(botao.dataset.usuarioId);
+    if (acao === 'reagir-aviso') window.SpotSocial?.reagirAvaliacao(botao.dataset.avaliacaoId, botao.dataset.reacaoTipo);
     if (acao === 'editar-espaco') abrirModalEdicaoEspaco(espacoId);
     if (acao === 'excluir-espaco') excluirEspacoConfirmado(espacoId, botao);
   });
@@ -2118,7 +2398,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
 
       fecharModal('modal-crowdsourcing');
-      exibirToast('Relato colaborativo enviado! O semáforo foi atualizado.', 'sucesso');
+      exibirToast('Relato colaborativo enviado! Status de lotação atualizado.', 'sucesso');
       await sincronizarTudo(true);
     } catch (erro) {
       exibirToast(erro.message, 'erro');
@@ -2173,3 +2453,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 });
+
+// Expõe utilitários compartilhados para o módulo social/perfis/moderação (public/js/social-ui.js)
+window.SpotApp = {
+  estadoGlobal,
+  requisitarApi,
+  exibirToast,
+  definirBotaoCarregando,
+  escaparHtml,
+  icone,
+  indicadorSemaforo,
+  imagemCategoriaEspaco,
+  formatarDataHora,
+  formatarDataCompleta,
+  formatarRotuloTipo,
+  abrirModal,
+  fecharModal,
+  alternarAbaAuth,
+  ehAdminLogado,
+  sincronizarTudo,
+  atualizarInterfaceAutenticacao,
+  alternarFavoritoEspaco,
+  obterIniciais,
+  estiloMidiaEnquadrada,
+  renderizarAvatarHtml,
+  solicitarConfirmacaoModal,
+};

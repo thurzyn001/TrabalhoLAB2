@@ -667,6 +667,149 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   background: #64748b;
 }
 
+/* ==========================================================================
+   MENU HAMBÚRGUER ANIMADO À ESQUERDA (BARRA DE PESQUISA + FILTROS)
+   ========================================================================== */
+
+.hamburger-box {
+  position: relative;
+  width: 18px;
+  height: 14px;
+  display: inline-block;
+}
+
+.hamburger-line {
+  position: absolute;
+  left: 0;
+  width: 18px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transition:
+    transform 320ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 220ms ease;
+}
+
+.hamburger-line.line-1 { top: 0; }
+.hamburger-line.line-2 { top: 6px; }
+.hamburger-line.line-3 { top: 12px; }
+
+.hamburger-btn.is-open .line-1 {
+  transform: translateY(6px) rotate(45deg);
+}
+
+.hamburger-btn.is-open .line-2 {
+  opacity: 0;
+  transform: scaleX(0.2);
+}
+
+.hamburger-btn.is-open .line-3 {
+  transform: translateY(-6px) rotate(-45deg);
+}
+
+.menu-filtros-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.96);
+  border-top: 1px solid transparent;
+  transition:
+    grid-template-rows 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 280ms ease,
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease;
+}
+
+.menu-filtros-drawer.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  border-top-color: rgba(51, 65, 85, 0.7);
+}
+
+.menu-filtros-drawer-inner {
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   BADGES DE LOTAÇÃO DE ALTA OPACIDADE E CONTRASTE (CLARO & ESCURO)
+   ========================================================================== */
+
+.badge-lotacao-verde {
+  background-color: rgba(236, 253, 245, 0.96) !important;
+  border-color: #10b981 !important;
+  color: #065f46 !important;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.28);
+}
+
+.badge-lotacao-amarelo {
+  background-color: rgba(255, 251, 235, 0.96) !important;
+  border-color: #f59e0b !important;
+  color: #92400e !important;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.28);
+}
+
+.badge-lotacao-vermelho {
+  background-color: rgba(255, 241, 242, 0.96) !important;
+  border-color: #f43f5e !important;
+  color: #9f1239 !important;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.28);
+}
+
+html.dark .badge-lotacao-verde {
+  background-color: rgba(6, 78, 59, 0.94) !important;
+  border-color: #34d399 !important;
+  color: #ecfdf5 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.52);
+}
+
+html.dark .badge-lotacao-amarelo {
+  background-color: rgba(120, 53, 15, 0.94) !important;
+  border-color: #fbbf24 !important;
+  color: #fef3c7 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.52);
+}
+
+html.dark .badge-lotacao-vermelho {
+  background-color: rgba(136, 19, 55, 0.94) !important;
+  border-color: #fb7185 !important;
+  color: #ffe4e6 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.52);
+}
+
+/* ==========================================================================
+   PLACEHOLDERS & EDITOR INTERATIVO DE ENQUADRAMENTO (AVATAR & BANNER)
+   ========================================================================== */
+
+.perfil-banner-placeholder {
+  background: linear-gradient(125deg, #065f46 0%, #1e293b 48%, #312e81 100%);
+  background-image:
+    radial-gradient(circle at 18% 30%, rgba(52, 211, 153, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 82% 70%, rgba(129, 140, 248, 0.3) 0%, transparent 50%),
+    linear-gradient(125deg, #064e3b 0%, #0f172a 52%, #1e1b4b 100%);
+}
+
+.perfil-avatar-placeholder {
+  background: linear-gradient(135deg, #10b981 0%, #4f46e5 100%);
+  color: #ffffff;
+}
+
+.midia-enquadramento-stage {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.midia-enquadramento-stage:active {
+  cursor: grabbing;
+}
+
 /* Garante precedência máxima sobre regras html.dark .bg-* / .border-* durante a onda */
 html .card-fluido.is-wave-active,
 html.dark .card-fluido.is-wave-active {
