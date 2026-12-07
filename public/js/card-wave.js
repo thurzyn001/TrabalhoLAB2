@@ -309,6 +309,80 @@
     };
   }
 
+  function atualizarViewBox(st, w, h) {
+    const pad = Number(config.margemSvgPx) || 28;
+    const vb = `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`;
+    st.svgFundo.setAttribute('viewBox', vb);
+    if (st.svgTopo) {
+      st.svgTopo.setAttribute('viewBox', vb);
+    }
+  }
+
+  function desenharPathEstado(st) {
+    const d = construirPathSuave(st);
+    st.pathCorpo.setAttribute('d', d);
+    if (st.pathBordaTopo) {
+      st.pathBordaTopo.setAttribute('d', d);
+    }
+    if (st.capaEl) {
+      st.capaEl.style.clipPath = `path('${d}')`;
+    }
+  }
+
+  function sincronizarGeometriaCard(card, st) {
+    if (!card || !st || !card.isConnected) return false;
+    const w = card.clientWidth;
+    const h = card.clientHeight;
+    if (w < 12 || h < 12) return false;
+    if (Math.abs(w - st.w) <= 1 && Math.abs(h - st.h) <= 1) return false;
+
+    const { n: novoN } = calcularContagemNos(w, h, st.r);
+    const geom = gerarPerimetroRetangulo(w, h, st.r, novoN);
+    const crescimentoAlvo = Number(config.crescimentoHoverPx) || 2.0;
+    const proporcaoCor = st.diagMaxPx > 0 ? limitar(st.raioCorPx / st.diagMaxPx, 0, 1) : 0;
+
+    Object.assign(st, geom);
+    st.diagMaxPx = Math.hypot(w, h) + 24;
+
+    if (novoN !== st.n) {
+      const escalaIdx = novoN / Math.max(1, st.n);
+      st.n = novoN;
+      st.noEntrada = limitar(Math.round(st.noEntrada * escalaIdx), 0, novoN - 1);
+      st.noSaida = limitar(Math.round(st.noSaida * escalaIdx), 0, novoN - 1);
+      st.raioFrenteNos *= escalaIdx;
+      st.raioSaidaNos *= escalaIdx;
+      st.ultimoNoMovimento = st.ultimoNoMovimento >= 0
+        ? limitar(Math.round(st.ultimoNoMovimento * escalaIdx), 0, novoN - 1)
+        : -1;
+
+      const valorEquilibrio = st.hoverAtivo ? crescimentoAlvo : 0;
+      st.u = new Float32Array(novoN).fill(valorEquilibrio);
+      st.v = new Float32Array(novoN);
+      st.uAlvo = new Float32Array(novoN).fill(valorEquilibrio);
+      st.uAlvoSaida = new Float32Array(novoN).fill(valorEquilibrio);
+    } else if (!ativosLoop.has(card)) {
+      const valorEquilibrio = st.hoverAtivo ? crescimentoAlvo : 0;
+      st.u.fill(valorEquilibrio);
+      st.v.fill(0);
+      st.uAlvo.fill(valorEquilibrio);
+    }
+
+    st.entradaX = st.bx[st.noEntrada];
+    st.entradaY = st.by[st.noEntrada];
+    if (st.hoverAtivo) {
+      st.raioCorPx = Math.max(st.raioCorPx, proporcaoCor * st.diagMaxPx);
+      if (st.raioCorPx > 2) {
+        st.gradBorda.setAttribute('cx', st.entradaX.toFixed(1));
+        st.gradBorda.setAttribute('cy', st.entradaY.toFixed(1));
+        st.gradBorda.setAttribute('r', st.raioCorPx.toFixed(1));
+      }
+    }
+
+    atualizarViewBox(st, w, h);
+    desenharPathEstado(st);
+    return true;
+  }
+
   function prepararEstado(card) {
     const w = card.clientWidth;
     const h = card.clientHeight;
@@ -344,19 +418,24 @@
         progressoSombra: 0,
         ultimoNoMovimento: -1,
         ultimoTimestampMovimento: 0,
+        resizeObserver: null,
       };
-      estados.set(card, st);
-    } else if (Math.abs(w - st.w) > 1 || Math.abs(h - st.h) > 1) {
-      const geom = gerarPerimetroRetangulo(w, h, st.r, st.n);
-      Object.assign(st, geom);
-      st.diagMaxPx = Math.hypot(w, h) + 24;
-    }
 
-    const pad = Number(config.margemSvgPx) || 28;
-    const vb = `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`;
-    st.svgFundo.setAttribute('viewBox', vb);
-    if (st.svgTopo) {
-      st.svgTopo.setAttribute('viewBox', vb);
+      if (typeof globalObj.ResizeObserver === 'function') {
+        const ro = new globalObj.ResizeObserver(() => {
+          const estadoAtual = estados.get(card);
+          if (!estadoAtual) return;
+          sincronizarGeometriaCard(card, estadoAtual);
+        });
+        ro.observe(card);
+        st.resizeObserver = ro;
+      }
+
+      estados.set(card, st);
+      atualizarViewBox(st, w, h);
+    } else {
+      sincronizarGeometriaCard(card, st);
+      atualizarViewBox(st, card.clientWidth, card.clientHeight);
     }
 
     return st;
@@ -422,12 +501,17 @@
   function destruirEstado(card) {
     const st = estados.get(card);
     if (!st) return;
+    st.resizeObserver?.disconnect();
     st.svgFundo?.remove();
     st.svgTopo?.remove();
     if (st.capaEl) {
       st.capaEl.style.removeProperty('clip-path');
     }
     estados.delete(card);
+    ativosLoop.delete(card);
+    if (cardAtual === card) {
+      cardAtual = null;
+    }
     card.classList.remove('is-wave-active', 'is-wave-hovered');
   }
 
@@ -454,6 +538,9 @@
         ativosLoop.delete(card);
         continue;
       }
+
+      // Garante sincronia instantânea caso o card mude de altura/largura durante a animação
+      sincronizarGeometriaCard(card, st);
 
       const n = st.n;
       const metadeN = n * 0.5;
@@ -562,14 +649,7 @@
           ? `drop-shadow(0 ${ySombra}px ${blurSombra}px rgba(${escuro ? '0, 0, 0' : '15, 23, 42'}, ${alphaSombra.toFixed(3)}))`
           : 'none';
 
-      const d = construirPathSuave(st);
-      st.pathCorpo.setAttribute('d', d);
-      if (st.pathBordaTopo) {
-        st.pathBordaTopo.setAttribute('d', d);
-      }
-      if (st.capaEl) {
-        st.capaEl.style.clipPath = `path('${d}')`;
-      }
+      desenharPathEstado(st);
 
       const frenteConcluida = st.raioFrenteNos >= metadeN + largFrente;
       if (st.hoverAtivo && frenteConcluida && erroMax < 0.012 && st.progressoSombra > 0.98) {
@@ -577,10 +657,7 @@
           u[i] = crescimentoAlvo;
           v[i] = 0;
         }
-        const dFinal = construirPathSuave(st);
-        st.pathCorpo.setAttribute('d', dFinal);
-        if (st.pathBordaTopo) st.pathBordaTopo.setAttribute('d', dFinal);
-        if (st.capaEl) st.capaEl.style.clipPath = `path('${dFinal}')`;
+        desenharPathEstado(st);
         ativosLoop.delete(card);
       } else if (
         !st.hoverAtivo &&
@@ -690,7 +767,11 @@
       return;
     }
 
-    const alvo = evento.target?.closest?.(config.seletorCards) || null;
+    const alvoBruto = evento.target?.closest?.(config.seletorCards) || null;
+    const alvo =
+      alvoBruto && alvoBruto.closest?.('.menu-filtros-drawer:not(.is-open)')
+        ? null
+        : alvoBruto;
     if (alvo !== cardAtual) {
       if (cardAtual) {
         sairDoCard(cardAtual, evento);
@@ -748,10 +829,25 @@
   globalObj.addEventListener('blur', lidarSaidaGeral);
   globalObj.addEventListener('resize', limparTudo, { passive: true });
 
+  function sincronizarCard(card) {
+    if (!card) return;
+    const st = estados.get(card);
+    if (st) {
+      sincronizarGeometriaCard(card, st);
+    }
+  }
+
+  function limparCard(card) {
+    if (!card) return;
+    destruirEstado(card);
+  }
+
   globalObj.SpotWave = {
     config,
     reconfigurar,
     limparTudo,
+    limparCard,
+    sincronizarCard,
     ativar,
     desativar,
   };

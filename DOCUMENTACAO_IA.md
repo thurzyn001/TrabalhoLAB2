@@ -520,3 +520,17 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
 3. **Backend (4 Camadas):** [`src/services/auth.service.js`](./src/services/auth.service.js), [`src/middlewares/auth.middleware.js`](./src/middlewares/auth.middleware.js), [`src/services/espaco.service.js`](./src/services/espaco.service.js), [`src/services/reserva.service.js`](./src/services/reserva.service.js), [`src/services/social.service.js`](./src/services/social.service.js), [`src/services/moderacao.service.js`](./src/services/moderacao.service.js), controllers (`espaco`, `social`, `moderacao`) e rotas (`espaco`, `social`, `admin`) — Cadastro de lojas com verificação obrigatória por `ADMIN`, gestão (`POST`/`PATCH`/`DELETE` e comunicados) liberada para `ADMIN` e `DONO` verificado proprietário, reconciliação automática de suspensões de locais, cancelamento de reservas `ATIVA` ao banir estabelecimento e notificações automáticas.
 4. **Frontend (Menu Hambúrguer, Regras, Cadastro de Lojas & Moderação):** [`public/index.html`](./public/index.html), [`public/js/app.js`](./public/js/app.js), [`public/js/social-ui.js`](./public/js/social-ui.js) e [`public/css/styles.css`](./public/css/styles.css) — Mensagem *"Ainda não possui conta? Registre-se aqui"* no login, seletor de conta Pessoal vs Loja/Estabelecimento no registro, abas de Pesquisa/Filtros e **Regras (Usuários & Estabelecimentos)** no menu hambúrguer deslizante, atalhos de **Meus Estabelecimentos (`DONO`)** e **Verificações & Moderação (`ADMIN`, 3 abas: Verificações de Lojas, Moderação de Estabelecimentos e Contas/Usuários)** com contraste WCAG AA claro/escuro.
 5. **Validação & Code Review:** [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) expandido para **38/38 testes aprovados** (`API 33 — CA18` e `API 34 — CA19`) tanto no **PostgreSQL 16** quanto no **Fallback em Memória** (`DB_PORT=59999`), com `npm run check` (`33/33` JS), chaves CSS equilibradas e zero emojis.
+
+
+---
+
+### Interação #27 — Correção do Bug de Redimensionamento dos Cards e do Botão "Ler Regras da Plataforma"
+
+#### Prompt Exato Utilizado na Conversa
+> `"conserte esse bug nos cards e o botao de ler regras da plataforma la em baixo na hora de cadastrar n esta levando a nada"`
+
+#### Diagnóstico & Artefatos Atualizados
+1. **Card com contorno desalinhado ao mudar de tamanho ([`public/js/card-wave.js`](./public/js/card-wave.js)):** a geometria SVG (perímetro, `viewBox` e nós da membrana) só era recalculada ao entrar com o mouse; se o card mudasse de altura/largura durante o hover (abertura/fechamento do menu hambúrguer, troca de abas, reflow), o contorno ficava com o tamanho antigo. Adicionados `ResizeObserver` por card, `sincronizarGeometriaCard()` (reamostra nós, preserva estado e reposiciona o gradiente) executada também a cada frame da animação, limpeza do observer em `destruirEstado()` e `SpotWave.sincronizarCard/limparCard`.
+2. **Botão "Ler Regras da Plataforma" sem efeito ([`public/js/app.js`](./public/js/app.js)):** o clique abria o menu hambúrguer, mas o listener global de "clique fora" (o botão está fora do menu) o fechava imediatamente. Agora o handler usa `stopPropagation()`, rola ao topo e o listener global ignora cliques dentro de `[role="dialog"]`.
+3. **Cache ([`public/index.html`](./public/index.html)):** `card-wave.js?v=8` e `app.js?v=17`.
+4. **Validação:** `npm run check` (`33/33`) e `npm test` **38/38** no PostgreSQL 16 e no Fallback em Memória.

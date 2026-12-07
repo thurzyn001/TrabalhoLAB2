@@ -2222,10 +2222,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btn-link-ir-login')?.addEventListener('click', () => {
     alternarAbaAuth('login');
   });
-  document.getElementById('btn-link-ver-regras-auth')?.addEventListener('click', () => {
+  document.getElementById('btn-link-ver-regras-auth')?.addEventListener('click', (evento) => {
+    // Impede que o listener global de "clique fora" feche o menu logo após abri-lo
+    evento.preventDefault();
+    evento.stopPropagation();
     fecharModal('modal-auth');
     alternarAbaMenuHamburguer('regras');
     alternarMenuFiltros(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.getElementById('menu-aba-regras')?.scrollIntoView?.({ block: 'nearest' });
   });
 
   document.querySelectorAll('[data-tipo-conta]').forEach((btn) => {
@@ -2396,6 +2401,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const btnMenu = document.getElementById('btn-menu-filtros');
     if (!drawer || !drawer.classList.contains('is-open')) return;
     if (drawer.contains(evento.target) || btnMenu?.contains(evento.target)) return;
+    // Cliques dentro de modais (login, cadastro, etc.) nunca fecham o menu hambúrguer
+    if (evento.target.closest?.('[role="dialog"]')) return;
+    // Alvo removido do DOM durante o próprio clique (ex.: re-render) não deve fechar o menu
+    if (!document.body.contains(evento.target)) return;
     alternarMenuFiltros(false);
   });
 
