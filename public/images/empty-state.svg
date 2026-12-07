@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" fill="none">
+  <defs>
+    <linearGradient id="emptyBg" x1="20" y1="15" x2="160" y2="105" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.16"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="16" width="132" height="88" rx="20" fill="url(#emptyBg)" stroke="#64748b" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <!-- Bancada minimalista -->
+  <rect x="48" y="68" width="84" height="8" rx="4" fill="#64748b" fill-opacity="0.35"/>
+  <rect x="56" y="76" width="6" height="18" rx="3" fill="#64748b" fill-opacity="0.3"/>
+  <rect x="118" y="76" width="6" height="18" rx="3" fill="#64748b" fill-opacity="0.3"/>
+  <!-- Lupa vetorial central -->
+  <circle cx="86" cy="48" r="16" fill="#10b981" fill-opacity="0.15" stroke="#10b981" stroke-width="3"/>
+  <path d="M98 60L109 71" stroke="#6366f1" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="81" cy="44" r="3" fill="#10b981"/>
+</svg>
