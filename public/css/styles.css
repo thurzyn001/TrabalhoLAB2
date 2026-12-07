@@ -314,7 +314,7 @@ html.tema-transicionando-fallback footer {
 
 .banner-recomendacao-card {
   background: linear-gradient(95deg, #ecfdf5 0%, #ffffff 52%, #eef2ff 100%);
-  border-color: rgba(16, 185, 129, 0.35);
+  border-color: #e2e8f0;
   color: #0f172a;
 }
 
@@ -329,7 +329,7 @@ html.tema-transicionando-fallback footer {
 
 html.dark .banner-recomendacao-card {
   background: linear-gradient(95deg, #064e3b 0%, #0f172a 52%, #1e1b4b 100%) !important;
-  border-color: rgba(16, 185, 129, 0.38) !important;
+  border-color: #334155 !important;
   color: #ffffff !important;
 }
 

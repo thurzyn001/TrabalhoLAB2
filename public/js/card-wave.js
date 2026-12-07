@@ -62,6 +62,8 @@
   let rafId = null;
   let cardAtual = null;
   let contadorIds = 0;
+  let ultimoPointerX = null;
+  let ultimoPointerY = null;
 
   function prefereMovimentoReduzido() {
     return (
@@ -195,19 +197,18 @@
     const pad = Number(config.margemSvgPx) || 28;
     const tint = card.getAttribute('data-fluid-tint') || 'padrao';
     const corDestaque = CORES_TINT[tint] || CORES_TINT.padrao;
+    const usaCamadaTopo = card.classList.contains('card-espaco');
     const uid = ++contadorIds;
     const idGradBorda = `spot-wave-stroke-${uid}`;
     const idGradBanner = `spot-wave-banner-${uid}`;
 
-    // Camada de fundo (z-index: 0, atrás do texto) -> carrega o fundo cinza/branco + sombra externa + borda
+    // Camada de fundo (z-index: 0, atrás do texto) -> carrega o fundo cinza/branco + sombra externa
     const svgFundo = document.createElementNS(SVG_NS, 'svg');
     svgFundo.setAttribute('class', 'card-wave-svg card-wave-svg-back');
     svgFundo.setAttribute('aria-hidden', 'true');
     svgFundo.style.inset = `-${pad}px`;
     svgFundo.style.width = `calc(100% + ${pad * 2}px)`;
     svgFundo.style.height = `calc(100% + ${pad * 2}px)`;
-
-    const defs = document.createElementNS(SVG_NS, 'defs');
 
     // Gradiente radial centrado no ponto de entrada: propaga a cor da borda da entrada até o lado oposto
     const gradBorda = document.createElementNS(SVG_NS, 'radialGradient');
@@ -232,7 +233,11 @@
     gradBorda.appendChild(stopCor);
     gradBorda.appendChild(stopTransicao);
     gradBorda.appendChild(stopCinza);
-    defs.appendChild(gradBorda);
+
+    const defsFundo = document.createElementNS(SVG_NS, 'defs');
+    if (!usaCamadaTopo) {
+      defsFundo.appendChild(gradBorda);
+    }
 
     let fillCorpo = estilo.bg;
     if (estilo.ehBannerGradiente) {
@@ -260,28 +265,34 @@
         s.setAttribute('stop-color', cor);
         gradBanner.appendChild(s);
       });
-      defs.appendChild(gradBanner);
+      defsFundo.appendChild(gradBanner);
       fillCorpo = `url(#${idGradBanner})`;
     }
 
-    svgFundo.appendChild(defs);
+    if (defsFundo.childNodes.length > 0) {
+      svgFundo.appendChild(defsFundo);
+    }
 
     const pathCorpo = document.createElementNS(SVG_NS, 'path');
     pathCorpo.setAttribute('class', 'card-wave-body');
     pathCorpo.setAttribute('fill', fillCorpo);
-    pathCorpo.setAttribute('stroke', `url(#${idGradBorda})`);
-    pathCorpo.setAttribute('stroke-width', String(config.espessuraBorda));
-    pathCorpo.setAttribute('stroke-linejoin', 'round');
+    if (usaCamadaTopo) {
+      pathCorpo.setAttribute('stroke', 'none');
+    } else {
+      pathCorpo.setAttribute('stroke', estilo.bordaOriginal);
+      pathCorpo.setAttribute('stroke-width', String(config.espessuraBorda));
+      pathCorpo.setAttribute('stroke-linejoin', 'round');
+    }
     svgFundo.appendChild(pathCorpo);
 
     // Insere como primeiro filho para ficar estritamente atrás do conteúdo textual (z-index: 0)
     card.insertBefore(svgFundo, card.firstChild);
 
-    // Para cards com imagem de capa (.card-espaco), adiciona um contorno fino acima da foto
-    // para que a borda colorida não fique atrás da foto do topo
+    // Para cards com imagem de capa (.card-espaco), renderiza o contorno único acima da foto
+    // com seu próprio <defs> local (evita sobreposição dupla de stroke e garante a onda de cor nítida)
     let svgTopo = null;
     let pathBordaTopo = null;
-    if (card.classList.contains('card-espaco')) {
+    if (usaCamadaTopo) {
       svgTopo = document.createElementNS(SVG_NS, 'svg');
       svgTopo.setAttribute('class', 'card-wave-svg card-wave-svg-front');
       svgTopo.setAttribute('aria-hidden', 'true');
@@ -289,9 +300,13 @@
       svgTopo.style.width = `calc(100% + ${pad * 2}px)`;
       svgTopo.style.height = `calc(100% + ${pad * 2}px)`;
 
+      const defsTopo = document.createElementNS(SVG_NS, 'defs');
+      defsTopo.appendChild(gradBorda);
+      svgTopo.appendChild(defsTopo);
+
       pathBordaTopo = document.createElementNS(SVG_NS, 'path');
       pathBordaTopo.setAttribute('fill', 'none');
-      pathBordaTopo.setAttribute('stroke', `url(#${idGradBorda})`);
+      pathBordaTopo.setAttribute('stroke', estilo.bordaOriginal);
       pathBordaTopo.setAttribute('stroke-width', String(config.espessuraBorda));
       pathBordaTopo.setAttribute('stroke-linejoin', 'round');
       svgTopo.appendChild(pathBordaTopo);
@@ -306,6 +321,7 @@
       bordaOriginal: estilo.bordaOriginal,
       pathCorpo,
       pathBordaTopo,
+      pathStroke: usaCamadaTopo ? pathBordaTopo : pathCorpo,
     };
   }
 
@@ -529,7 +545,7 @@
 
     for (const card of Array.from(ativosLoop)) {
       if (!card.isConnected) {
-        ativosLoop.delete(card);
+        destruirEstado(card);
         continue;
       }
 
@@ -623,17 +639,11 @@
       }
 
       // Atualiza frente de cor radial sem deixar ponto residual de 1px ao sair
+      const pathStroke = st.pathStroke || st.pathBordaTopo || st.pathCorpo;
       if (st.raioCorPx <= 2) {
-        st.pathCorpo.setAttribute('stroke', st.bordaOriginal);
-        if (st.pathBordaTopo) {
-          st.pathBordaTopo.setAttribute('stroke', st.bordaOriginal);
-        }
+        pathStroke.setAttribute('stroke', st.bordaOriginal);
       } else {
-        const refGrad = `url(#${st.idGradBorda})`;
-        st.pathCorpo.setAttribute('stroke', refGrad);
-        if (st.pathBordaTopo) {
-          st.pathBordaTopo.setAttribute('stroke', refGrad);
-        }
+        pathStroke.setAttribute('stroke', `url(#${st.idGradBorda})`);
         st.gradBorda.setAttribute('cx', st.entradaX.toFixed(1));
         st.gradBorda.setAttribute('cy', st.entradaY.toFixed(1));
         st.gradBorda.setAttribute('r', st.raioCorPx.toFixed(1));
@@ -762,16 +772,38 @@
     iniciarLoop();
   }
 
+  function resolverCardValido(elemento) {
+    const alvoBruto = elemento?.closest?.(config.seletorCards) || null;
+    if (!alvoBruto) return null;
+    if (alvoBruto.closest?.('.menu-filtros-drawer:not(.is-open)')) {
+      return null;
+    }
+    return alvoBruto;
+  }
+
+  function verificarSaidaSeDeslocou() {
+    if (!cardAtual || ultimoPointerX === null || ultimoPointerY === null) return;
+    if (!cardAtual.isConnected) {
+      destruirEstado(cardAtual);
+      return;
+    }
+    const sobPonteiro = document.elementFromPoint(ultimoPointerX, ultimoPointerY);
+    const alvo = resolverCardValido(sobPonteiro);
+    if (alvo !== cardAtual) {
+      sairDoCard(cardAtual, { clientX: ultimoPointerX, clientY: ultimoPointerY });
+      cardAtual = null;
+    }
+  }
+
   function lidarPointerMove(evento) {
     if (!config.ativo || prefereMovimentoReduzido() || evento.pointerType === 'touch') {
       return;
     }
 
-    const alvoBruto = evento.target?.closest?.(config.seletorCards) || null;
-    const alvo =
-      alvoBruto && alvoBruto.closest?.('.menu-filtros-drawer:not(.is-open)')
-        ? null
-        : alvoBruto;
+    ultimoPointerX = evento.clientX;
+    ultimoPointerY = evento.clientY;
+
+    const alvo = resolverCardValido(evento.target);
     if (alvo !== cardAtual) {
       if (cardAtual) {
         sairDoCard(cardAtual, evento);
@@ -789,6 +821,8 @@
   }
 
   function lidarSaidaGeral() {
+    ultimoPointerX = null;
+    ultimoPointerY = null;
     if (cardAtual) {
       sairDoCard(cardAtual, null);
       cardAtual = null;
@@ -826,6 +860,10 @@
   document.addEventListener('pointermove', lidarPointerMove, { passive: true });
   document.addEventListener('pointercancel', lidarSaidaGeral, { passive: true });
   document.addEventListener('mouseleave', lidarSaidaGeral);
+  document.addEventListener('click', () => {
+    globalObj.requestAnimationFrame(verificarSaidaSeDeslocou);
+  }, { passive: true });
+  globalObj.addEventListener('scroll', verificarSaidaSeDeslocou, { passive: true, capture: true });
   globalObj.addEventListener('blur', lidarSaidaGeral);
   globalObj.addEventListener('resize', limparTudo, { passive: true });
 

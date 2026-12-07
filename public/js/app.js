@@ -806,14 +806,14 @@ function obterEstilosSemaforo(cor) {
         badgeBg: 'badge-lotacao-verde',
         dotClass: 'bg-emerald-500 dot-semaforo-verde',
         barBg: 'bg-emerald-500',
-        cardBorder: 'border-slate-200 hover:border-emerald-300',
+        cardBorder: 'border-slate-200',
       };
     case 'AMARELO':
       return {
         badgeBg: 'badge-lotacao-amarelo',
         dotClass: 'bg-amber-500 dot-semaforo-amarelo',
         barBg: 'bg-amber-500',
-        cardBorder: 'border-amber-200 hover:border-amber-400',
+        cardBorder: 'border-slate-200',
       };
     case 'VERMELHO':
     default:
@@ -821,7 +821,7 @@ function obterEstilosSemaforo(cor) {
         badgeBg: 'badge-lotacao-vermelho',
         dotClass: 'bg-rose-500 dot-semaforo-vermelho',
         barBg: 'bg-rose-500',
-        cardBorder: 'border-rose-200 hover:border-rose-400',
+        cardBorder: 'border-slate-200',
       };
   }
 }
@@ -923,6 +923,7 @@ function renderizarRecomendacao(espacosVisiveis) {
   );
 
   if (comVagas.length === 0) {
+    window.SpotWave?.limparCard?.(bannerEl);
     bannerEl.classList.add('hidden');
     bannerEl.innerHTML = '';
     return;
@@ -945,6 +946,7 @@ function renderizarRecomendacao(espacosVisiveis) {
   const melhor = ordenado[0];
   const st = melhor.statusTempoReal;
 
+  window.SpotWave?.limparCard?.(bannerEl);
   bannerEl.classList.remove('hidden');
   bannerEl.innerHTML = `
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

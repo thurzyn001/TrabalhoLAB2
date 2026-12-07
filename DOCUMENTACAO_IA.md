@@ -546,3 +546,21 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
 1. **Causa Raiz Identificada:** O `prisma/schema.prisma` gera o cliente em `./generated/client` (`prisma/generated/client`), diretório listado no `.gitignore`. Ao executar `npm run dev` diretamente sem rodar `npm run prisma:generate` ou `npm run db:setup` antes, o módulo `../../prisma/generated/client` ainda não existia no disco e interrompia a inicialização do servidor.
 2. **Auto-Geração Resiliente no Carregamento ([`src/lib/prisma.js`](./src/lib/prisma.js)):** Adicionada a função `carregarPrismaClient()` que intercepta `MODULE_NOT_FOUND` para `prisma/generated/client`, invoca automaticamente `prisma generate` uma única vez via `spawnSync` quando a CLI local do Prisma está instalada e, em último caso, permite que o sistema opere via `memoria-fallback.js` sem derrubar o processo Node.js.
 3. **Automação de Setup e Proteção contra Loop de Reload ([`package.json`](./package.json)):** Adicionado o hook `"postinstall": "prisma generate"` (garantindo geração automática logo após `npm install`) e `"nodemonConfig"` ignorando `prisma/generated/**`, `public/uploads/**` e `src/tests/**` para evitar reinicializações em loop do Nodemon ao gerar o cliente ou receber uploads.
+
+---
+
+### Interação #29 — Padronização das Bordas Neutras em Repouso e Propagação Fluida de Cor em Todos os Cards
+
+#### Prompt Exato Utilizado na Conversa
+> `"As cores da Animaçao de fluid q tem o efeito de ir completando a borda junto com a 'onda' ficam ativas sempre alguns cards mas ainda com efeito, mas no segundo e terceiro espaço q é amarelo e vermelho ficam ativas e sem animacao da cor ir completando, exemplifiquei no video, investigue para deixar todos como no primeiro espaço de estudo com a onda e a cor seguindo e desativar sem nao estiver em hover e corrija"`
+
+#### Diagnóstico & Artefatos Atualizados
+1. **Causa Raiz Identificada:**
+   - Os cards de espaço `AMARELO` (`border-amber-200 hover:border-amber-400`) e `VERMELHO` (`border-rose-200 hover:border-rose-400`) em [`public/js/app.js`](./public/js/app.js), os cards de métrica *Assentos Livres* (`border-emerald-200`) e *Reservas Ativas* (`border-indigo-200`) em [`public/index.html`](./public/index.html) e o banner `.banner-recomendacao-card` em [`public/css/styles.css`](./public/css/styles.css) possuíam bordas coloridas fixas em repouso (além de classes `hover:border-*` que mudavam a cor antes do `pointermove`).
+   - Como [`public/js/card-wave.js`](./public/js/card-wave.js) capturava `getComputedStyle(card).borderTopColor` como cor base do gradiente radial (`100%`) e ainda duplicava o contorno em `svgFundo` + `svgTopo` nos `.card-espaco`, o gradiente dos espaços amarelo e vermelho interpolava amarelo para amarelo e vermelho para vermelho (sem contraste para ver a cor avançando com a onda) e mantinha a borda colorida mesmo fora de hover.
+2. **Padronização de Repouso Neutro em Todos os `.card-fluido`:**
+   - [`public/js/app.js`](./public/js/app.js) — `obterEstilosSemaforo()` unificado com `cardBorder: 'border-slate-200'` para `VERDE`, `AMARELO` e `VERMELHO` (mantendo `data-fluid-tint` em `emerald`, `amber` e `rose` para colorir exclusivamente durante o hover) e limpeza preventiva `SpotWave.limparCard(bannerEl)` em `renderizarRecomendacao()`.
+   - [`public/index.html`](./public/index.html) e [`public/css/styles.css`](./public/css/styles.css) — Bordas em repouso dos cards de métrica e de `.banner-recomendacao-card` padronizadas para cinza neutro (`border-slate-200` / `#e2e8f0` claro e `#334155` escuro) e cache atualizado (`styles.css?v=15`, `card-wave.js?v=9`, `app.js?v=18`).
+3. **Contorno Único, `<defs>` Local e Desativação Garantida Fora de Hover ([`public/js/card-wave.js`](./public/js/card-wave.js)):**
+   - Em `.card-espaco`, o contorno único (`pathBordaTopo`) recebe seu próprio `<defs>` com `radialGradient` enquanto `pathCorpo` renderiza apenas o preenchimento e a sombra (`stroke="none"`), eliminando dupla sobreposição de borda.
+   - Adicionada verificação de saída em `scroll` e pós-`click` (`verificarSaidaSeDeslocou`) e limpeza completa de nós desconectados (`destruirEstado`), garantindo que nenhum card permaneça colorido fora de hover.
