@@ -45,7 +45,10 @@ async function carregarUsuarioSessao(carga) {
     nome: usuarioAtualizado.nome,
     username: usuarioAtualizado.username || `usuario_${usuarioAtualizado.id}`,
     email: usuarioAtualizado.email,
+    emailContato: usuarioAtualizado.emailContato || null,
     papel: usuarioAtualizado.papel,
+    statusVerificacao: usuarioAtualizado.statusVerificacao || 'APROVADO',
+    motivoRejeicao: usuarioAtualizado.motivoRejeicao || null,
     statusConta: usuarioAtualizado.statusConta || 'ATIVA',
     suspensoAte: usuarioAtualizado.suspensoAte || null,
     motivoPunicao: usuarioAtualizado.motivoPunicao || null,
@@ -163,9 +166,51 @@ function exigirAdmin(req, res, next) {
   }
 }
 
+/**
+ * Middleware que exige perfil ADMIN ou DONO com verificação aprovada (RN05 / RN07 / RN13).
+ */
+function exigirAdminOuDonoVerificado(req, res, next) {
+  try {
+    if (!req.usuario) {
+      throw criarErroDominio('Autenticação obrigatória.', 401);
+    }
+
+    if (req.usuario.papel === 'ADMIN') {
+      return next();
+    }
+
+    if (req.usuario.papel === 'DONO') {
+      if (req.usuario.statusVerificacao === 'APROVADO') {
+        return next();
+      }
+      if (req.usuario.statusVerificacao === 'REJEITADO') {
+        const motivo = req.usuario.motivoRejeicao
+          ? ` Motivo: ${req.usuario.motivoRejeicao}`
+          : '';
+        throw criarErroDominio(
+          `Acesso negado: sua verificação de estabelecimento foi recusada pela administração.${motivo}`,
+          403
+        );
+      }
+      throw criarErroDominio(
+        'Acesso pendente: sua conta de estabelecimento precisa ser verificada por um administrador antes de cadastrar ou gerenciar locais.',
+        403
+      );
+    }
+
+    throw criarErroDominio(
+      'Acesso negado: esta operação é exclusiva para donos de estabelecimento verificados ou administradores.',
+      403
+    );
+  } catch (erro) {
+    return tratarErroController(res, erro, 'verificar permissão de estabelecimento');
+  }
+}
+
 module.exports = {
   autenticarOpcional,
   exigirAutenticacao,
   exigirContaAtiva,
   exigirAdmin,
+  exigirAdminOuDonoVerificado,
 };

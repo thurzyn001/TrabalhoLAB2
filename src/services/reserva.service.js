@@ -2,11 +2,13 @@ const prisma = require('../lib/prisma');
 const {
   criarErroDominio,
   sanitizarReservaParaExibicao,
+  reconciliarSuspensoesEspacos,
   reconciliarReservasExpiradas,
   buscarEspacoPorId,
   NIVEIS_SILENCIO_VALIDOS,
   PERCEPCOES_LOTACAO_VALIDAS,
 } = require('./espaco.service');
+const { formatarDataPtBr } = require('./auth.service');
 
 const STATUS_RESERVA_VALIDOS = ['ATIVA', 'EM_ANDAMENTO', 'CONCLUIDA', 'CANCELADA'];
 const DURACOES_PERMITIDAS_HORAS = [2, 3, 4];
@@ -226,6 +228,7 @@ async function criarReserva(dados = {}, usuarioAutenticado = null) {
       // Lock pessimista por linha no espaço no PostgreSQL para serializar reservas concorrentes (CA10)
       await tx.$queryRaw`SELECT id FROM espacos WHERE id = ${espacoIdNum} FOR UPDATE`;
 
+      await reconciliarSuspensoesEspacos(tx, espacoIdNum);
       await reconciliarReservasExpiradas(tx, espacoIdNum);
 
       const espaco = await tx.espaco.findUnique({
@@ -241,6 +244,30 @@ async function criarReserva(dados = {}, usuarioAutenticado = null) {
 
       if (!espaco) {
         throw criarErroDominio(`Espaço com ID ${espacoIdNum} não encontrado.`, 404);
+      }
+
+      if (espaco.statusModeracao === 'PENDENTE_VERIFICACAO') {
+        throw criarErroDominio(
+          'Este estabelecimento ainda aguarda verificação administrativa e não aceita reservas no momento.',
+          403
+        );
+      }
+
+      if (espaco.statusModeracao === 'BANIDO') {
+        const motivo = espaco.motivoPunicao ? ` Motivo: ${espaco.motivoPunicao}` : '';
+        throw criarErroDominio(
+          `Este estabelecimento foi banido por quebra de regras e não aceita reservas.${motivo}`,
+          403
+        );
+      }
+
+      if (espaco.statusModeracao === 'SUSPENSO') {
+        const prazo = espaco.suspensoAte ? ` até ${formatarDataPtBr(espaco.suspensoAte)}` : '';
+        const motivo = espaco.motivoPunicao ? ` Motivo: ${espaco.motivoPunicao}` : '';
+        throw criarErroDominio(
+          `Este estabelecimento está temporariamente suspenso${prazo} e não aceita novas reservas.${motivo}`,
+          403
+        );
       }
 
       const reservasAtivas = espaco.reservas || [];

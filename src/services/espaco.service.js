@@ -5,6 +5,41 @@ const NIVEIS_SILENCIO_VALIDOS = ['SILENCIOSO', 'MODERADO', 'MOVIMENTADO'];
 const PERCEPCOES_LOTACAO_VALIDAS = ['VAZIO', 'MODERADO', 'LOTADO'];
 const CORES_SEMAFORO_VALIDAS = ['VERDE', 'AMARELO', 'VERMELHO'];
 const ORDENACOES_VALIDAS = ['PADRAO', 'MENOR_LOTACAO', 'MAIS_VAGAS', 'NOME'];
+const REGEX_EMAIL_CONTATO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validarEmailContatoEspaco(valor) {
+  if (valor === undefined) return undefined;
+  if (valor === null || String(valor).trim() === '') return null;
+  const limpo = String(valor).trim().toLowerCase();
+  if (limpo.length > 160 || !REGEX_EMAIL_CONTATO.test(limpo)) {
+    throw criarErroDominio(
+      'Informe um e-mail de contato válido para o estabelecimento (até 160 caracteres).',
+      400
+    );
+  }
+  return limpo;
+}
+
+/**
+ * Reconcilia automaticamente suspensões de estabelecimentos cujo prazo já expirou (RN13).
+ */
+async function reconciliarSuspensoesEspacos(clienteTx = null, espacoId = null) {
+  const agora = new Date();
+  const where = {
+    statusModeracao: 'SUSPENSO',
+    suspensoAte: { lte: agora },
+    ...(espacoId ? { id: Number(espacoId) } : {}),
+  };
+  const cliente = clienteTx || prisma;
+  await cliente.espaco.updateMany({
+    where,
+    data: {
+      statusModeracao: 'ATIVO',
+      suspensoAte: null,
+      motivoPunicao: null,
+    },
+  });
+}
 
 const PESO_PERCEPCAO_LOTACAO = {
   VAZIO: 20,
@@ -348,14 +383,44 @@ function formatarEspacoParaResposta(
   const seguidores = Array.isArray(espaco.seguidores) ? espaco.seguidores : [];
   const comunicados = Array.isArray(espaco.comunicados) ? espaco.comunicados : [];
   const amigosAqui = amigosPorEspaco ? amigosPorEspaco.get(Number(espaco.id)) || [] : [];
+  const ehAdmin = usuarioAutenticado?.papel === 'ADMIN';
+  const ehDonoDoLocal =
+    Boolean(meuId) &&
+    espaco.donoId !== null &&
+    espaco.donoId !== undefined &&
+    Number(espaco.donoId) === meuId;
+  const ehDonoVerificado =
+    ehDonoDoLocal &&
+    usuarioAutenticado?.papel === 'DONO' &&
+    usuarioAutenticado?.statusVerificacao === 'APROVADO' &&
+    usuarioAutenticado?.statusConta === 'ATIVA';
+  const statusModeracao = espaco.statusModeracao || 'ATIVO';
 
   const base = {
     id: espaco.id,
+    donoId: espaco.donoId ?? null,
     nome: espaco.nome,
     tipo: espaco.tipo,
     endereco: espaco.endereco,
+    emailContato: espaco.emailContato || null,
     descricao: espaco.descricao,
     regrasLocal: espaco.regrasLocal || null,
+    statusModeracao,
+    suspensoAte: espaco.suspensoAte || null,
+    motivoPunicao: espaco.motivoPunicao || null,
+    punidoEm: espaco.punidoEm || null,
+    podeGerenciar:
+      ehAdmin || (ehDonoVerificado && statusModeracao !== 'BANIDO' && statusModeracao !== 'SUSPENSO'),
+    podeExcluir: ehAdmin || ehDonoVerificado,
+    dono: espaco.dono
+      ? {
+          id: espaco.dono.id,
+          nome: espaco.dono.nome,
+          username: espaco.dono.username || `usuario_${espaco.dono.id}`,
+          statusVerificacao: espaco.dono.statusVerificacao || 'APROVADO',
+          ...(ehAdmin || ehDonoDoLocal ? { email: espaco.dono.email } : {}),
+        }
+      : null,
     avatarUrl: espaco.avatarUrl || null,
     avatarPosX: Number.isFinite(espaco.avatarPosX) ? espaco.avatarPosX : 50,
     avatarPosY: Number.isFinite(espaco.avatarPosY) ? espaco.avatarPosY : 50,
@@ -550,11 +615,31 @@ async function listarEspacos(filtros = {}, usuarioAutenticado = null) {
     ];
   }
 
+  const apenasMeus = String(filtros.apenasMeus || '').toLowerCase() === 'true';
+  if (apenasMeus) {
+    if (!usuarioAutenticado?.id) {
+      return [];
+    }
+    where.donoId = Number(usuarioAutenticado.id);
+  } else {
+    where.statusModeracao = { in: ['ATIVO', 'SUSPENSO'] };
+  }
+
+  await reconciliarSuspensoesEspacos();
   await reconciliarReservasExpiradas();
 
   const espacos = await prisma.espaco.findMany({
     where,
     include: {
+      dono: {
+        select: {
+          id: true,
+          nome: true,
+          username: true,
+          email: true,
+          statusVerificacao: true,
+        },
+      },
       reservas: {
         where: {
           status: { in: ['ATIVA', 'EM_ANDAMENTO'] },
@@ -644,11 +729,21 @@ async function buscarEspacoPorId(id, usuarioAutenticado = null) {
     throw criarErroDominio('ID do espaço inválido. Informe um número inteiro positivo.', 400);
   }
 
+  await reconciliarSuspensoesEspacos(null, idNumerico);
   await reconciliarReservasExpiradas();
 
   const espaco = await prisma.espaco.findUnique({
     where: { id: idNumerico },
     include: {
+      dono: {
+        select: {
+          id: true,
+          nome: true,
+          username: true,
+          email: true,
+          statusVerificacao: true,
+        },
+      },
       reservas: {
         where: {
           status: { in: ['ATIVA', 'EM_ANDAMENTO'] },
@@ -689,18 +784,31 @@ async function buscarEspacoPorId(id, usuarioAutenticado = null) {
     throw criarErroDominio(`Espaço com ID ${idNumerico} não encontrado.`, 404);
   }
 
+  const statusMod = espaco.statusModeracao || 'ATIVO';
+  const ehAdmin = usuarioAutenticado?.papel === 'ADMIN';
+  const ehDono =
+    Boolean(usuarioAutenticado?.id) &&
+    espaco.donoId !== null &&
+    espaco.donoId !== undefined &&
+    Number(espaco.donoId) === Number(usuarioAutenticado.id);
+
+  if ((statusMod === 'PENDENTE_VERIFICACAO' || statusMod === 'BANIDO') && !ehAdmin && !ehDono) {
+    throw criarErroDominio(`Espaço com ID ${idNumerico} não encontrado.`, 404);
+  }
+
   const amigosPorEspaco = await mapearAmigosEstudandoPorEspaco(usuarioAutenticado);
   return formatarEspacoParaResposta(espaco, true, usuarioAutenticado, amigosPorEspaco);
 }
 
 /**
- * Cadastra um novo espaço parceiro na plataforma (exclusivo ADMIN).
+ * Cadastra um novo espaço parceiro na plataforma (ADMIN ou DONO verificado - RN05/RN07/RN13).
  */
-async function criarEspaco(dados = {}) {
+async function criarEspaco(dados = {}, usuarioAutenticado = null) {
   const {
     nome,
     tipo,
     endereco,
+    emailContato,
     descricao,
     capacidadeTotal,
     temTomadas = true,
@@ -710,6 +818,15 @@ async function criarEspaco(dados = {}) {
     valorConsumoMinimo = null,
     horarioFuncionamento,
   } = dados;
+
+  if (usuarioAutenticado && usuarioAutenticado.papel === 'DONO') {
+    if (usuarioAutenticado.statusVerificacao !== 'APROVADO') {
+      throw criarErroDominio(
+        'Sua conta de estabelecimento precisa ser verificada por um administrador antes de cadastrar locais.',
+        403
+      );
+    }
+  }
 
   const nomeLimpo = String(nome || '').trim();
   if (nomeLimpo.length < 3 || nomeLimpo.length > 120) {
@@ -766,6 +883,7 @@ async function criarEspaco(dados = {}) {
   }
 
   const valorConsumoValidado = parseValorConsumoMinimo(consumoMinimo, valorConsumoMinimo);
+  const emailContatoValidado = validarEmailContatoEspaco(emailContato);
   const regrasLocalLimpa =
     dados.regrasLocal && String(dados.regrasLocal).trim() !== ''
       ? String(dados.regrasLocal).trim().slice(0, 400)
@@ -774,13 +892,31 @@ async function criarEspaco(dados = {}) {
   const avatarUrl = validarUrlMidiaEspaco(dados.avatarUrl, 'avatar do espaço') ?? null;
   const bannerUrl = validarUrlMidiaEspaco(dados.bannerUrl, 'banner do espaço') ?? null;
 
+  let donoIdFinal = null;
+  let emailContatoFinal = emailContatoValidado ?? null;
+  if (usuarioAutenticado?.papel === 'DONO') {
+    donoIdFinal = Number(usuarioAutenticado.id);
+    if (!emailContatoFinal) {
+      emailContatoFinal = usuarioAutenticado.emailContato || usuarioAutenticado.email || null;
+    }
+  } else if (dados.donoId !== undefined && dados.donoId !== null && dados.donoId !== '') {
+    const donoNum = Number(dados.donoId);
+    if (!Number.isInteger(donoNum) || donoNum <= 0) {
+      throw criarErroDominio('donoId inválido.', 400);
+    }
+    donoIdFinal = donoNum;
+  }
+
   const novoEspaco = await prisma.espaco.create({
     data: {
+      donoId: donoIdFinal,
       nome: nomeLimpo,
       tipo: tipoUpper,
       endereco: enderecoLimpo,
+      emailContato: emailContatoFinal,
       descricao: descricaoLimpa,
       regrasLocal: regrasLocalLimpa,
+      statusModeracao: 'ATIVO',
       avatarUrl,
       avatarPosX: validarPosicaoMidia(dados.avatarPosX, 'avatarPosX', 0, 100, 50),
       avatarPosY: validarPosicaoMidia(dados.avatarPosY, 'avatarPosY', 0, 100, 50),
@@ -798,6 +934,9 @@ async function criarEspaco(dados = {}) {
       horarioFuncionamento: horarioLimpo,
     },
     include: {
+      dono: {
+        select: { id: true, nome: true, username: true, email: true, statusVerificacao: true },
+      },
       reservas: true,
       avaliacoes: true,
       curtidas: true,
@@ -806,18 +945,19 @@ async function criarEspaco(dados = {}) {
     },
   });
 
-  return formatarEspacoParaResposta(novoEspaco, true);
+  return formatarEspacoParaResposta(novoEspaco, true, usuarioAutenticado);
 }
 
 /**
- * Atualiza parcialmente os dados de um espaço existente (RN07 / CA08 - exclusivo ADMIN).
+ * Atualiza parcialmente os dados de um espaço existente (RN07 / CA08 - ADMIN ou DONO proprietário verificado).
  */
-async function atualizarEspaco(id, dados = {}) {
+async function atualizarEspaco(id, dados = {}, usuarioAutenticado = null) {
   const idNumerico = Number(id);
   if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
     throw criarErroDominio('ID do espaço inválido.', 400);
   }
 
+  await reconciliarSuspensoesEspacos(null, idNumerico);
   await reconciliarReservasExpiradas();
 
   const espacoAtual = await prisma.espaco.findUnique({
@@ -833,6 +973,35 @@ async function atualizarEspaco(id, dados = {}) {
 
   if (!espacoAtual) {
     throw criarErroDominio(`Espaço com ID ${idNumerico} não encontrado.`, 404);
+  }
+
+  if (usuarioAutenticado && usuarioAutenticado.papel !== 'ADMIN') {
+    const ehProprietario =
+      usuarioAutenticado.papel === 'DONO' &&
+      usuarioAutenticado.statusVerificacao === 'APROVADO' &&
+      espacoAtual.donoId !== null &&
+      Number(espacoAtual.donoId) === Number(usuarioAutenticado.id);
+
+    if (!ehProprietario) {
+      throw criarErroDominio(
+        'Acesso negado: você só pode editar estabelecimentos vinculados à sua própria conta verificada.',
+        403
+      );
+    }
+
+    if (espacoAtual.statusModeracao === 'BANIDO') {
+      throw criarErroDominio(
+        `Este estabelecimento está banido por quebra de regras e não pode ser editado.${espacoAtual.motivoPunicao ? ` Motivo: ${espacoAtual.motivoPunicao}` : ''}`,
+        403
+      );
+    }
+
+    if (espacoAtual.statusModeracao === 'SUSPENSO') {
+      throw criarErroDominio(
+        `Este estabelecimento está suspenso temporariamente e não pode ser editado até o fim da punição.${espacoAtual.motivoPunicao ? ` Motivo: ${espacoAtual.motivoPunicao}` : ''}`,
+        403
+      );
+    }
   }
 
   const dataAtualizacao = {};
@@ -851,6 +1020,10 @@ async function atualizarEspaco(id, dados = {}) {
       throw criarErroDominio('O endereço do espaço deve ter entre 5 e 200 caracteres.', 400);
     }
     dataAtualizacao.endereco = enderecoLimpo;
+  }
+
+  if (dados.emailContato !== undefined) {
+    dataAtualizacao.emailContato = validarEmailContatoEspaco(dados.emailContato);
   }
 
   if (dados.descricao !== undefined) {
@@ -982,6 +1155,9 @@ async function atualizarEspaco(id, dados = {}) {
     where: { id: idNumerico },
     data: dataAtualizacao,
     include: {
+      dono: {
+        select: { id: true, nome: true, username: true, email: true, statusVerificacao: true },
+      },
       reservas: {
         where: {
           status: { in: ['ATIVA', 'EM_ANDAMENTO'] },
@@ -1003,13 +1179,13 @@ async function atualizarEspaco(id, dados = {}) {
     },
   });
 
-  return formatarEspacoParaResposta(atualizado, true);
+  return formatarEspacoParaResposta(atualizado, true, usuarioAutenticado);
 }
 
 /**
- * Remove um espaço parceiro e seus vínculos em cascata (RN07 - exclusivo ADMIN).
+ * Remove um espaço parceiro e seus vínculos em cascata (RN07/RN13 - ADMIN ou DONO proprietário verificado).
  */
-async function excluirEspaco(id) {
+async function excluirEspaco(id, usuarioAutenticado = null) {
   const idNumerico = Number(id);
   if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
     throw criarErroDominio('ID do espaço inválido.', 400);
@@ -1021,6 +1197,21 @@ async function excluirEspaco(id) {
 
   if (!espaco) {
     throw criarErroDominio(`Espaço com ID ${idNumerico} não encontrado.`, 404);
+  }
+
+  if (usuarioAutenticado && usuarioAutenticado.papel !== 'ADMIN') {
+    const ehProprietario =
+      usuarioAutenticado.papel === 'DONO' &&
+      usuarioAutenticado.statusVerificacao === 'APROVADO' &&
+      espaco.donoId !== null &&
+      Number(espaco.donoId) === Number(usuarioAutenticado.id);
+
+    if (!ehProprietario) {
+      throw criarErroDominio(
+        'Acesso negado: você só pode excluir estabelecimentos vinculados à sua própria conta verificada.',
+        403
+      );
+    }
   }
 
   await prisma.espaco.delete({
@@ -1078,12 +1269,24 @@ async function criarAvaliacaoCrowdsourcing(espacoId, dados = {}, usuarioAutentic
     throw criarErroDominio('ID do espaço inválido.', 400);
   }
 
+  await reconciliarSuspensoesEspacos(null, idNumerico);
+
   const espacoExiste = await prisma.espaco.findUnique({
     where: { id: idNumerico },
   });
 
   if (!espacoExiste) {
     throw criarErroDominio(`Espaço com ID ${idNumerico} não encontrado.`, 404);
+  }
+
+  if (
+    espacoExiste.statusModeracao === 'BANIDO' ||
+    espacoExiste.statusModeracao === 'PENDENTE_VERIFICACAO'
+  ) {
+    throw criarErroDominio(
+      'Este estabelecimento não está disponível para receber avaliações no momento.',
+      403
+    );
   }
 
   const {
@@ -1148,6 +1351,8 @@ module.exports = {
   mascararEmail,
   sanitizarReservaParaExibicao,
   parseValorConsumoMinimo,
+  validarEmailContatoEspaco,
+  reconciliarSuspensoesEspacos,
   reconciliarReservasExpiradas,
   classificarSemaforo,
   calcularStatusTempoReal,

@@ -36,6 +36,7 @@ async function listarEspacos(req, res) {
       busca: req.query.busca,
       corSemaforo: req.query.corSemaforo,
       ordenarPor: req.query.ordenarPor,
+      apenasMeus: req.query.apenasMeus,
     };
 
     const espacos = await espacoService.listarEspacos(filtros, req.usuario || null);
@@ -60,12 +61,12 @@ async function buscarEspacoPorId(req, res) {
 }
 
 /**
- * POST /api/espacos (Exclusivo ADMIN)
+ * POST /api/espacos (ADMIN ou DONO verificado)
  * Cadastra um novo espaço parceiro na plataforma.
  */
 async function criarEspaco(req, res) {
   try {
-    const novoEspaco = await espacoService.criarEspaco(req.body);
+    const novoEspaco = await espacoService.criarEspaco(req.body, req.usuario || null);
     return res.status(201).json(novoEspaco);
   } catch (erro) {
     return tratarErroController(res, erro, 'cadastrar novo espaço');
@@ -73,13 +74,17 @@ async function criarEspaco(req, res) {
 }
 
 /**
- * PATCH /api/espacos/:id (Exclusivo ADMIN)
+ * PATCH /api/espacos/:id (ADMIN ou DONO proprietário verificado)
  * Atualiza dados cadastrais, infraestrutura ou capacidadeTotal de um espaço.
  */
 async function atualizarEspaco(req, res) {
   try {
     const { id } = req.params;
-    const espacoAtualizado = await espacoService.atualizarEspaco(id, req.body);
+    const espacoAtualizado = await espacoService.atualizarEspaco(
+      id,
+      req.body,
+      req.usuario || null
+    );
     return res.status(200).json(espacoAtualizado);
   } catch (erro) {
     return tratarErroController(res, erro, 'atualizar dados do espaço');
@@ -87,13 +92,13 @@ async function atualizarEspaco(req, res) {
 }
 
 /**
- * DELETE /api/espacos/:id (Exclusivo ADMIN)
+ * DELETE /api/espacos/:id (ADMIN ou DONO proprietário verificado)
  * Remove um espaço parceiro da plataforma.
  */
 async function excluirEspaco(req, res) {
   try {
     const { id } = req.params;
-    const resultado = await espacoService.excluirEspaco(id);
+    const resultado = await espacoService.excluirEspaco(id, req.usuario || null);
     return res.status(200).json(resultado);
   } catch (erro) {
     return tratarErroController(res, erro, 'excluir espaço');

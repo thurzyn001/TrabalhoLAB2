@@ -37,4 +37,61 @@ router.get(
   moderacaoController.listarHistoricoModeracao
 );
 
+// Rotas administrativas de verificação de donos de loja (/api/admin/verificacoes)
+router.get(
+  '/verificacoes',
+  exigirAutenticacao,
+  exigirAdmin,
+  moderacaoController.listarVerificacoesDonos
+);
+router.post(
+  '/verificacoes/:id/aprovar',
+  exigirAutenticacao,
+  exigirContaAtiva,
+  exigirAdmin,
+  moderacaoController.aprovarVerificacaoDono
+);
+router.post(
+  '/verificacoes/:id/rejeitar',
+  exigirAutenticacao,
+  exigirContaAtiva,
+  exigirAdmin,
+  moderacaoController.rejeitarVerificacaoDono
+);
+
+// Rotas administrativas de moderação de estabelecimentos (/api/admin/espacos)
+router.get(
+  '/espacos',
+  exigirAutenticacao,
+  exigirAdmin,
+  moderacaoController.listarEspacosModeracao
+);
+router.post(
+  '/espacos/:id/suspender',
+  exigirAutenticacao,
+  exigirContaAtiva,
+  exigirAdmin,
+  moderacaoController.suspenderEspaco
+);
+router.post(
+  '/espacos/:id/banir',
+  exigirAutenticacao,
+  exigirContaAtiva,
+  exigirAdmin,
+  moderacaoController.banirEspaco
+);
+router.post(
+  '/espacos/:id/reativar',
+  exigirAutenticacao,
+  exigirContaAtiva,
+  exigirAdmin,
+  moderacaoController.reativarEspaco
+);
+router.get(
+  '/espacos/:id/moderacao',
+  exigirAutenticacao,
+  exigirAdmin,
+  moderacaoController.listarHistoricoModeracaoEspaco
+);
+
 module.exports = router;

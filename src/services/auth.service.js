@@ -4,10 +4,15 @@ const {
   verificarSenha,
   gerarTokenAcesso,
 } = require('../lib/seguranca');
-const { criarErroDominio } = require('./espaco.service');
+const {
+  criarErroDominio,
+  parseValorConsumoMinimo,
+  NIVEIS_SILENCIO_VALIDOS,
+} = require('./espaco.service');
 
 const REGEX_EMAIL_SIMPLES = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const REGEX_USERNAME = /^[a-z0-9_]{3,28}$/;
+const TIPOS_ESPACO_REGISTRO = ['BIBLIOTECA', 'CAFETERIA', 'COWORKING'];
 
 function normalizarUsernameBase(texto) {
   const limpo = String(texto || '')
@@ -104,6 +109,10 @@ function sanitizarUsuarioPublico(usuario, { incluirEmail = true } = {}) {
     nome: usuario.nome,
     username: usuario.username || `usuario_${usuario.id}`,
     papel: usuario.papel,
+    emailContato: usuario.emailContato || null,
+    statusVerificacao: usuario.statusVerificacao || 'APROVADO',
+    verificadoEm: usuario.verificadoEm || null,
+    motivoRejeicao: usuario.motivoRejeicao || null,
     bio: usuario.bio || '',
     tagsEstudo: tagsLista,
     avatarUrl: usuario.avatarUrl || null,
@@ -138,29 +147,170 @@ function sanitizarUsuarioPublico(usuario, { incluirEmail = true } = {}) {
     if (typeof usuario._count.curtidasRecebidas === 'number') {
       publico.totalCurtidas = usuario._count.curtidasRecebidas;
     }
+    if (typeof usuario._count.espacosProprios === 'number') {
+      publico.totalEspacosProprios = usuario._count.espacosProprios;
+    }
   }
 
   return publico;
 }
 
+function extrairValidarDadosLojaInicial(dados = {}, emailContatoFallback) {
+  const est =
+    dados.estabelecimento && typeof dados.estabelecimento === 'object'
+      ? dados.estabelecimento
+      : dados.nomeEstabelecimento
+        ? {
+            nome: dados.nomeEstabelecimento,
+            tipo: dados.tipoEstabelecimento,
+            endereco: dados.enderecoEstabelecimento,
+            descricao: dados.descricaoEstabelecimento,
+            capacidadeTotal: dados.capacidadeEstabelecimento,
+            horarioFuncionamento: dados.horarioEstabelecimento,
+            nivelSilencioPadrao: dados.silencioEstabelecimento,
+            temTomadas: dados.tomadasEstabelecimento,
+            wifiRapido: dados.wifiEstabelecimento,
+            consumoMinimo: dados.consumoMinimoEstabelecimento,
+            valorConsumoMinimo: dados.valorConsumoEstabelecimento,
+            regrasLocal: dados.regrasEstabelecimento,
+          }
+        : null;
+
+  if (!est || !String(est.nome || '').trim()) {
+    return null;
+  }
+
+  const nome = String(est.nome).trim();
+  if (nome.length < 3 || nome.length > 120) {
+    throw criarErroDominio(
+      'O nome do estabelecimento deve ter entre 3 e 120 caracteres.',
+      400
+    );
+  }
+
+  const tipoUpper = String(est.tipo || 'CAFETERIA').toUpperCase().trim();
+  if (!TIPOS_ESPACO_REGISTRO.includes(tipoUpper)) {
+    throw criarErroDominio(
+      `Categoria de estabelecimento inválida. Valores aceitos: ${TIPOS_ESPACO_REGISTRO.join(', ')}.`,
+      400
+    );
+  }
+
+  const endereco = String(est.endereco || '').trim();
+  if (endereco.length < 5 || endereco.length > 200) {
+    throw criarErroDominio(
+      'O endereço do estabelecimento é obrigatório (entre 5 e 200 caracteres).',
+      400
+    );
+  }
+
+  const descricao =
+    est.descricao && String(est.descricao).trim() !== ''
+      ? String(est.descricao).trim()
+      : null;
+  if (descricao && descricao.length > 500) {
+    throw criarErroDominio(
+      'A descrição do estabelecimento deve ter no máximo 500 caracteres.',
+      400
+    );
+  }
+
+  const capacidadeInt = Number(est.capacidadeTotal ?? 10);
+  if (!Number.isInteger(capacidadeInt) || capacidadeInt < 1 || capacidadeInt > 500) {
+    throw criarErroDominio(
+      'A capacidade total de assentos deve ser um número inteiro entre 1 e 500.',
+      400
+    );
+  }
+
+  const horario = String(est.horarioFuncionamento || '08:00 às 20:00').trim();
+  if (!horario || horario.length > 80) {
+    throw criarErroDominio(
+      'O horário de funcionamento deve ter até 80 caracteres.',
+      400
+    );
+  }
+
+  const silencioUpper = String(est.nivelSilencioPadrao || 'MODERADO').toUpperCase().trim();
+  if (!NIVEIS_SILENCIO_VALIDOS.includes(silencioUpper)) {
+    throw criarErroDominio(
+      `Nível de silêncio padrão inválido. Valores aceitos: ${NIVEIS_SILENCIO_VALIDOS.join(', ')}.`,
+      400
+    );
+  }
+
+  const consumoMinimo = Boolean(est.consumoMinimo);
+  const valorConsumoMinimo = parseValorConsumoMinimo(consumoMinimo, est.valorConsumoMinimo);
+  const regrasLocal =
+    est.regrasLocal && String(est.regrasLocal).trim() !== ''
+      ? String(est.regrasLocal).trim().slice(0, 400)
+      : null;
+
+  return {
+    nome,
+    tipo: tipoUpper,
+    endereco,
+    emailContato: emailContatoFallback,
+    descricao,
+    regrasLocal,
+    capacidadeTotal: capacidadeInt,
+    temTomadas: est.temTomadas === undefined ? true : Boolean(est.temTomadas),
+    wifiRapido: est.wifiRapido === undefined ? true : Boolean(est.wifiRapido),
+    nivelSilencioPadrao: silencioUpper,
+    consumoMinimo,
+    valorConsumoMinimo,
+    horarioFuncionamento: horario,
+    statusModeracao: 'PENDENTE_VERIFICACAO',
+  };
+}
+
 /**
- * Registra uma nova conta na plataforma com papel estrito 'USUARIO' (RN05 & RN10).
+ * Registra uma nova conta na plataforma:
+ * - Conta pessoal (padrão): papel 'USUARIO', ativa imediatamente.
+ * - Conta de loja/estabelecimento (tipoConta = 'ESTABELECIMENTO' | 'DONO'):
+ *   papel 'DONO', statusVerificacao 'PENDENTE' (exige aprovação de ADMIN - RN13).
+ * Nunca aceita auto-promoção para ADMIN via payload público.
  */
 async function registrarUsuario(dados = {}) {
-  const { nome, email, senha, username } = dados;
+  const { nome, email, senha, username, tipoConta, emailContato } = dados;
 
   if (!nome || String(nome).trim().length < 2 || String(nome).trim().length > 120) {
-    throw criarErroDominio('O nome do usuário é obrigatório (entre 2 e 120 caracteres).', 400);
+    throw criarErroDominio('O nome do usuário ou responsável é obrigatório (entre 2 e 120 caracteres).', 400);
   }
 
   const emailNormalizado = String(email || '').trim().toLowerCase();
   if (!emailNormalizado || emailNormalizado.length > 160 || !REGEX_EMAIL_SIMPLES.test(emailNormalizado)) {
-    throw criarErroDominio('Informe um endereço de e-mail válido (até 160 caracteres).', 400);
+    throw criarErroDominio('Informe um endereço de e-mail de login válido (até 160 caracteres).', 400);
   }
 
   if (!senha || String(senha).length < 6 || String(senha).length > 128) {
     throw criarErroDominio('A senha deve possuir entre 6 e 128 caracteres.', 400);
   }
+
+  const tipoUpper = String(tipoConta || 'USUARIO').toUpperCase().trim();
+  const ehContaLoja = tipoUpper === 'ESTABELECIMENTO' || tipoUpper === 'DONO' || tipoUpper === 'LOJA';
+  if (!ehContaLoja && tipoUpper !== 'USUARIO' && tipoUpper !== 'PESSOAL') {
+    throw criarErroDominio(
+      'Tipo de conta inválido. Escolha USUARIO (conta pessoal) ou ESTABELECIMENTO (dono de loja).',
+      400
+    );
+  }
+
+  let emailContatoNormalizado = null;
+  if (ehContaLoja) {
+    const bruto =
+      emailContato !== undefined && String(emailContato).trim() !== ''
+        ? String(emailContato).trim().toLowerCase()
+        : emailNormalizado;
+    if (bruto.length > 160 || !REGEX_EMAIL_SIMPLES.test(bruto)) {
+      throw criarErroDominio('Informe um e-mail de contato válido para o estabelecimento.', 400);
+    }
+    emailContatoNormalizado = bruto;
+  }
+
+  const dadosLojaInicial = ehContaLoja
+    ? extrairValidarDadosLojaInicial(dados, emailContatoNormalizado)
+    : null;
 
   const existente = await prisma.usuario.findUnique({
     where: { email: emailNormalizado },
@@ -173,23 +323,64 @@ async function registrarUsuario(dados = {}) {
   const usernameFinal = await gerarUsernameUnico(nome, emailNormalizado, username);
   const senhaHash = gerarHashSenha(String(senha));
 
-  const novoUsuario = await prisma.usuario.create({
-    data: {
-      nome: String(nome).trim(),
-      username: usernameFinal,
-      email: emailNormalizado,
-      senhaHash,
-      papel: 'USUARIO', // Nunca aceita auto-promoção para ADMIN via registro público
-    },
+  const { novoUsuario, espacoCriado } = await prisma.$transaction(async (tx) => {
+    const u = await tx.usuario.create({
+      data: {
+        nome: String(nome).trim(),
+        username: usernameFinal,
+        email: emailNormalizado,
+        emailContato: emailContatoNormalizado,
+        senhaHash,
+        papel: ehContaLoja ? 'DONO' : 'USUARIO', // Nunca aceita auto-promoção para ADMIN
+        statusVerificacao: ehContaLoja ? 'PENDENTE' : 'APROVADO',
+      },
+    });
+
+    let espacoNovo = null;
+    if (ehContaLoja && dadosLojaInicial) {
+      espacoNovo = await tx.espaco.create({
+        data: {
+          ...dadosLojaInicial,
+          donoId: u.id,
+        },
+      });
+    }
+
+    if (ehContaLoja) {
+      const adminsAtivos = await tx.usuario.findMany({
+        where: { papel: 'ADMIN', statusConta: 'ATIVA' },
+        select: { id: true },
+      });
+      const detalheLoja = espacoNovo
+        ? ` junto com o estabelecimento "${espacoNovo.nome}"`
+        : '';
+      for (const adm of adminsAtivos) {
+        await tx.notificacao.create({
+          data: {
+            usuarioId: adm.id,
+            tipo: 'VERIFICACAO_CONTA',
+            titulo: 'Nova conta de estabelecimento aguardando verificação',
+            mensagem: `${u.nome} (${emailContatoNormalizado}) solicitou verificação de loja${detalheLoja}.`,
+            referenciaTipo: 'VERIFICACAO',
+            referenciaId: u.id,
+          },
+        });
+      }
+    }
+
+    return { novoUsuario: u, espacoCriado: espacoNovo };
   });
 
   const usuarioPublico = sanitizarUsuarioPublico(novoUsuario);
   const token = gerarTokenAcesso(usuarioPublico);
 
   return {
-    mensagem: 'Conta criada e autenticada com sucesso!',
+    mensagem: ehContaLoja
+      ? 'Cadastro de estabelecimento enviado! Sua conta aguarda verificação por um administrador.'
+      : 'Conta criada e autenticada com sucesso!',
     token,
     usuario: usuarioPublico,
+    ...(espacoCriado ? { espacoPendente: espacoCriado } : {}),
   };
 }
 
@@ -231,9 +422,15 @@ async function autenticarUsuario(dados = {}) {
     usuario.statusConta === 'SUSPENSA'
       ? ` Atenção: sua conta está suspensa até ${formatarDataPtBr(usuario.suspensoAte)} (${usuario.motivoPunicao || 'quebra de regras'}).`
       : '';
+  const avisoVerificacao =
+    usuario.papel === 'DONO' && usuario.statusVerificacao === 'PENDENTE'
+      ? ' Sua conta de estabelecimento ainda aguarda verificação por um administrador.'
+      : usuario.papel === 'DONO' && usuario.statusVerificacao === 'REJEITADO'
+        ? ` Verificação de estabelecimento recusada (${usuario.motivoRejeicao || 'verifique as regras'}).`
+        : '';
 
   return {
-    mensagem: `Login realizado com sucesso!${avisoSuspensao}`,
+    mensagem: `Login realizado com sucesso!${avisoSuspensao}${avisoVerificacao}`,
     token,
     usuario: usuarioPublico,
   };
@@ -283,6 +480,7 @@ async function listarUsuarios() {
           avaliacoes: true,
           seguidoresUsuarios: true,
           curtidasRecebidas: true,
+          espacosProprios: true,
         },
       },
     },

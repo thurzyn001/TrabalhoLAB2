@@ -3,7 +3,7 @@ const socialController = require('../controllers/social.controller');
 const {
   exigirAutenticacao,
   exigirContaAtiva,
-  exigirAdmin,
+  exigirAdminOuDonoVerificado,
 } = require('../middlewares/auth.middleware');
 
 const avaliacaoRouter = express.Router();
@@ -17,7 +17,7 @@ amizadeRouter.patch('/:id/responder', exigirAutenticacao, exigirContaAtiva, soci
 amizadeRouter.delete('/:id', exigirAutenticacao, exigirContaAtiva, socialController.removerAmizade);
 
 const comunicadoRouter = express.Router();
-comunicadoRouter.delete('/:id', exigirAutenticacao, exigirContaAtiva, exigirAdmin, socialController.excluirComunicadoEspaco);
+comunicadoRouter.delete('/:id', exigirAutenticacao, exigirContaAtiva, exigirAdminOuDonoVerificado, socialController.excluirComunicadoEspaco);
 
 const notificacaoRouter = express.Router();
 notificacaoRouter.get('/', exigirAutenticacao, socialController.listarNotificacoes);

@@ -779,7 +779,7 @@ async function listarComunicadosEspaco(espacoId) {
   });
 }
 
-async function criarComunicadoEspaco(espacoId, dados = {}, adminAutenticado) {
+async function criarComunicadoEspaco(espacoId, dados = {}, autorAutenticado) {
   const idEspaco = Number(espacoId);
   if (!Number.isInteger(idEspaco) || idEspaco <= 0) {
     throw criarErroDominio('ID do espaço inválido.', 400);
@@ -788,6 +788,26 @@ async function criarComunicadoEspaco(espacoId, dados = {}, adminAutenticado) {
   const espaco = await prisma.espaco.findUnique({ where: { id: idEspaco } });
   if (!espaco) {
     throw criarErroDominio(`Espaço com ID ${idEspaco} não encontrado.`, 404);
+  }
+
+  if (autorAutenticado.papel !== 'ADMIN') {
+    const ehProprietario =
+      autorAutenticado.papel === 'DONO' &&
+      autorAutenticado.statusVerificacao === 'APROVADO' &&
+      espaco.donoId !== null &&
+      Number(espaco.donoId) === Number(autorAutenticado.id);
+    if (!ehProprietario) {
+      throw criarErroDominio(
+        'Acesso negado: apenas administradores ou o dono verificado deste local podem publicar comunicados oficiais.',
+        403
+      );
+    }
+    if (espaco.statusModeracao && espaco.statusModeracao !== 'ATIVO') {
+      throw criarErroDominio(
+        'Não é possível publicar comunicados enquanto o estabelecimento estiver suspenso, banido ou pendente de verificação.',
+        403
+      );
+    }
   }
 
   const titulo = String(dados.titulo || '').trim();
@@ -802,7 +822,7 @@ async function criarComunicadoEspaco(espacoId, dados = {}, adminAutenticado) {
   const comunicado = await prisma.comunicadoEspaco.create({
     data: {
       espacoId: idEspaco,
-      autorId: Number(adminAutenticado.id),
+      autorId: Number(autorAutenticado.id),
       titulo,
       conteudo,
       fixado: dados.fixado === undefined ? true : Boolean(dados.fixado),
@@ -818,7 +838,7 @@ async function criarComunicadoEspaco(espacoId, dados = {}, adminAutenticado) {
   });
 
   for (const seg of seguidores) {
-    if (Number(seg.usuarioId) === Number(adminAutenticado.id)) continue;
+    if (Number(seg.usuarioId) === Number(autorAutenticado.id)) continue;
     await criarNotificacaoSegura({
       usuarioId: seg.usuarioId,
       tipo: 'COMUNICADO_ESPACO',
@@ -835,15 +855,32 @@ async function criarComunicadoEspaco(espacoId, dados = {}, adminAutenticado) {
   };
 }
 
-async function excluirComunicadoEspaco(comunicadoId) {
+async function excluirComunicadoEspaco(comunicadoId, usuarioAutenticado = null) {
   const idNum = Number(comunicadoId);
   if (!Number.isInteger(idNum) || idNum <= 0) {
     throw criarErroDominio('ID do comunicado inválido.', 400);
   }
 
-  const existente = await prisma.comunicadoEspaco.findUnique({ where: { id: idNum } });
+  const existente = await prisma.comunicadoEspaco.findUnique({
+    where: { id: idNum },
+    include: { espaco: { select: { id: true, donoId: true } } },
+  });
   if (!existente) {
     throw criarErroDominio('Comunicado não encontrado.', 404);
+  }
+
+  if (usuarioAutenticado && usuarioAutenticado.papel !== 'ADMIN') {
+    const ehProprietario =
+      usuarioAutenticado.papel === 'DONO' &&
+      usuarioAutenticado.statusVerificacao === 'APROVADO' &&
+      existente.espaco?.donoId !== null &&
+      Number(existente.espaco?.donoId) === Number(usuarioAutenticado.id);
+    if (!ehProprietario) {
+      throw criarErroDominio(
+        'Acesso negado: apenas administradores ou o dono verificado do estabelecimento podem excluir este comunicado.',
+        403
+      );
+    }
   }
 
   await prisma.comunicadoEspaco.delete({ where: { id: idNum } });

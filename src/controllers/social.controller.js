@@ -103,7 +103,7 @@ async function criarComunicadoEspaco(req, res) {
 
 async function excluirComunicadoEspaco(req, res) {
   try {
-    const resultado = await socialService.excluirComunicadoEspaco(req.params.id);
+    const resultado = await socialService.excluirComunicadoEspaco(req.params.id, req.usuario);
     return res.status(200).json(resultado);
   } catch (erro) {
     return tratarErroController(res, erro, 'excluir comunicado');
