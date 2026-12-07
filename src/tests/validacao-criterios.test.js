@@ -786,6 +786,97 @@ async function main() {
         else process.env.AUTH_SECRET = secretAnterior;
       }
     });
+
+    await executarTeste('API 25 — RN05.3: ADMIN só cancela reserva alheia (403 em checkin/checkout) e titular faz check-out sem avaliação', async () => {
+      // 1. Estudante cria reserva própria
+      const resCriar1 = await fetch(`${baseUrl}/api/reservas`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tokenEstudante01}`,
+        },
+        body: JSON.stringify({
+          espacoId: 5,
+          identificadorAssento: `Bancada Admin Bloqueio - ${Date.now()}`,
+          duracaoHoras: 2,
+        }),
+      });
+      assert.strictEqual(resCriar1.status, 201);
+      const idReservaAlheia = (await resCriar1.json()).reserva.id;
+      reservasTemporariasIds.push(idReservaAlheia);
+
+      // ADMIN tenta check-in em reserva de terceiro -> 403 Forbidden
+      const resAdminCheckIn = await fetch(
+        `${baseUrl}/api/reservas/${idReservaAlheia}/checkin`,
+        {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${tokenAdmin}` },
+        }
+      );
+      assert.strictEqual(resAdminCheckIn.status, 403);
+
+      // ADMIN tenta check-out + avaliação em reserva de terceiro -> 403 Forbidden
+      const resAdminCheckOut = await fetch(
+        `${baseUrl}/api/reservas/${idReservaAlheia}/checkout`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${tokenAdmin}`,
+          },
+          body: JSON.stringify({
+            avaliacao: {
+              nivelBarulhoReportado: 'SILENCIOSO',
+              percepcaoLotacao: 'VAZIO',
+            },
+          }),
+        }
+      );
+      assert.strictEqual(resAdminCheckOut.status, 403);
+
+      // ADMIN cancela reserva de terceiro -> 200 OK
+      const resAdminCancelar = await fetch(
+        `${baseUrl}/api/reservas/${idReservaAlheia}/cancelar`,
+        {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${tokenAdmin}` },
+        }
+      );
+      assert.strictEqual(resAdminCancelar.status, 200);
+
+      // 2. Titular cria reserva e faz Check-out direto sem avaliação -> 200 OK (avaliacaoCriada === null)
+      const resCriar2 = await fetch(`${baseUrl}/api/reservas`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tokenEstudante01}`,
+        },
+        body: JSON.stringify({
+          espacoId: 5,
+          identificadorAssento: `Bancada Checkout Direto - ${Date.now()}`,
+          duracaoHoras: 2,
+        }),
+      });
+      assert.strictEqual(resCriar2.status, 201);
+      const idReservaDireta = (await resCriar2.json()).reserva.id;
+      reservasTemporariasIds.push(idReservaDireta);
+
+      const resCheckoutDireto = await fetch(
+        `${baseUrl}/api/reservas/${idReservaDireta}/checkout`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${tokenEstudante01}`,
+          },
+          body: JSON.stringify({}),
+        }
+      );
+      assert.strictEqual(resCheckoutDireto.status, 200);
+      const bodyCheckoutDireto = await resCheckoutDireto.json();
+      assert.strictEqual(bodyCheckoutDireto.reserva.status, 'CONCLUIDA');
+      assert.strictEqual(bodyCheckoutDireto.avaliacaoCriada, null);
+    });
   } finally {
     // Limpeza determinística dos dados temporários criados pela suíte E2E (ordem segura de FKs)
     for (const id of avaliacoesTemporariasIds) {

@@ -851,9 +851,8 @@ function obterBadgeStatusReserva(status) {
   }
 }
 
-function usuarioAtualPodeGerenciarReserva(reserva) {
+function usuarioAtualEhTitularReserva(reserva) {
   if (!estadoGlobal.usuario || !estadoGlobal.token) return false;
-  if (estadoGlobal.usuario.papel === 'ADMIN') return true;
   if (reserva.usuarioId === null || reserva.usuarioId === undefined) return false;
   return Number(estadoGlobal.usuario.id) === Number(reserva.usuarioId);
 }
@@ -862,7 +861,8 @@ function renderizarCardReserva(reserva) {
   const podeCheckIn = reserva.status === 'ATIVA';
   const ativaOuAndamento =
     reserva.status === 'ATIVA' || reserva.status === 'EM_ANDAMENTO';
-  const temPermissao = usuarioAtualPodeGerenciarReserva(reserva);
+  const ehTitular = usuarioAtualEhTitularReserva(reserva);
+  const adminEmReservaAlheia = ehAdminLogado() && !ehTitular;
   const minRestantes = Number(reserva.tempoRestanteMinutos || 0);
   const alertaQuaseExpirando = ativaOuAndamento && minRestantes > 0 && minRestantes <= 30;
 
@@ -880,7 +880,7 @@ function renderizarCardReserva(reserva) {
 
   let rodapeAcoesHtml = '';
   if (ativaOuAndamento) {
-    if (temPermissao) {
+    if (ehTitular) {
       rodapeAcoesHtml = `
         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
           ${
@@ -904,7 +904,7 @@ function renderizarCardReserva(reserva) {
             data-reserva-id="${reserva.id}"
             class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
           >
-            👋 Fazer Check-out + Avaliar
+            👋 Fazer Check-out
           </button>
 
           <button
@@ -914,6 +914,20 @@ function renderizarCardReserva(reserva) {
             class="ml-auto px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition"
           >
             Cancelar
+          </button>
+        </div>
+      `;
+    } else if (adminEmReservaAlheia) {
+      rodapeAcoesHtml = `
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80 text-[11px] text-slate-500">
+          <span>🛡️ Gestão Admin (check-out exclusivo do titular)</span>
+          <button
+            type="button"
+            data-acao="cancelar-reserva"
+            data-reserva-id="${reserva.id}"
+            class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition shrink-0"
+          >
+            🚫 Cancelar Reserva
           </button>
         </div>
       `;
@@ -1301,10 +1315,27 @@ function configurarModalCrowdsourcing(espacoId) {
   abrirModal('modal-crowdsourcing');
 }
 
+function atualizarVisibilidadeAvaliacaoCheckout(incluir) {
+  const camposEl = document.getElementById('checkout-campos-avaliacao');
+  const btnSubmit = document.getElementById('btn-submit-checkout');
+  if (camposEl) {
+    camposEl.classList.toggle('hidden', !incluir);
+  }
+  if (btnSubmit) {
+    btnSubmit.textContent = incluir
+      ? '🚀 Concluir Check-out e Avaliar'
+      : '👋 Confirmar Check-out';
+  }
+}
+
 function configurarModalCheckout(reservaId) {
   const reserva = estadoGlobal.reservas.find((r) => r.id === Number(reservaId));
   document.getElementById('checkout-reserva-id').value = reservaId;
   document.getElementById('checkout-comentario').value = '';
+
+  const chkAvaliacao = document.getElementById('checkout-incluir-avaliacao');
+  if (chkAvaliacao) chkAvaliacao.checked = false;
+  atualizarVisibilidadeAvaliacaoCheckout(false);
 
   const resumoEl = document.getElementById('modal-checkout-resumo');
   if (resumoEl && reserva) {
@@ -1802,20 +1833,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Submissão: Check-out Rápido + Avaliação Colaborativa (Crowdsourcing)
+  // Alternar campos opcionais de avaliação no modal de Check-out
+  document.getElementById('checkout-incluir-avaliacao')?.addEventListener('change', (evento) => {
+    atualizarVisibilidadeAvaliacaoCheckout(Boolean(evento.target.checked));
+  });
+
+  // Submissão: Check-out Rápido + Avaliação Colaborativa Opcional (Crowdsourcing)
   document.getElementById('form-checkout')?.addEventListener('submit', async (evento) => {
     evento.preventDefault();
     const btnSubmit = document.getElementById('btn-submit-checkout');
     const reservaId = document.getElementById('checkout-reserva-id').value;
+    const incluirAvaliacao = Boolean(
+      document.getElementById('checkout-incluir-avaliacao')?.checked
+    );
 
-    const payload = {
-      avaliacao: {
-        nivelBarulhoReportado: document.getElementById('checkout-barulho').value,
-        percepcaoLotacao: document.getElementById('checkout-lotacao').value,
-        tomadasDisponiveis: document.getElementById('checkout-tomadas').checked,
-        comentario: document.getElementById('checkout-comentario').value.trim(),
-      },
-    };
+    const payload = incluirAvaliacao
+      ? {
+          avaliacao: {
+            nivelBarulhoReportado: document.getElementById('checkout-barulho').value,
+            percepcaoLotacao: document.getElementById('checkout-lotacao').value,
+            tomadasDisponiveis: document.getElementById('checkout-tomadas').checked,
+            comentario: document.getElementById('checkout-comentario').value.trim(),
+          },
+        }
+      : {};
 
     try {
       definirBotaoCarregando(btnSubmit, true, 'Liberando vaga...');

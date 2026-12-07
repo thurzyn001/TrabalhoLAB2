@@ -32,12 +32,13 @@ function enriquecerReservaComTempoRestante(reserva) {
 }
 
 /**
- * Garante que apenas usuários autenticados realizem check-in, check-out ou cancelamento:
- * - ADMIN pode gerenciar qualquer reserva;
- * - Reservas sem titular vinculado (usuarioId null) só podem ser gerenciadas por ADMIN;
- * - Reservas vinculadas só podem ser alteradas pelo titular ou por ADMIN (RN05.3 / CA11).
+ * Garante o controle estrito de propriedade e papel nas mutações de reserva (RN05.3 / CA11):
+ * - Qualquer mutação exige autenticação válida (401);
+ * - Check-in e Check-out (com avaliação opcional) são exclusivos do titular da reserva;
+ * - ADMIN pode cancelar reservas de terceiros ou sem titular (usuarioId null), mas recebe 403
+ *   caso tente realizar check-in ou check-out/avaliação em reserva que não seja sua.
  */
-function validarPermissaoMutacaoReserva(reserva, usuarioAutenticado) {
+function validarPermissaoMutacaoReserva(reserva, usuarioAutenticado, tipoAcao = 'GERAL') {
   if (!usuarioAutenticado) {
     throw criarErroDominio(
       'Autenticação obrigatória. Faça login para realizar check-in, check-out ou cancelar reservas.',
@@ -45,23 +46,36 @@ function validarPermissaoMutacaoReserva(reserva, usuarioAutenticado) {
     );
   }
 
-  if (usuarioAutenticado.papel === 'ADMIN') {
+  const ehTitular =
+    reserva.usuarioId !== null &&
+    reserva.usuarioId !== undefined &&
+    Number(usuarioAutenticado.id) === Number(reserva.usuarioId);
+
+  if (ehTitular) {
     return;
+  }
+
+  if (usuarioAutenticado.papel === 'ADMIN') {
+    if (tipoAcao === 'CANCELAR') {
+      return;
+    }
+    throw criarErroDominio(
+      'Acesso negado: administradores podem apenas cancelar reservas de outros usuários; check-in, check-out e avaliação são exclusivos do titular.',
+      403
+    );
   }
 
   if (reserva.usuarioId === null || reserva.usuarioId === undefined) {
     throw criarErroDominio(
-      'Acesso negado: reservas sem titular vinculado só podem ser gerenciadas por administradores.',
+      'Acesso negado: reservas sem titular vinculado só podem ser canceladas por administradores.',
       403
     );
   }
 
-  if (Number(usuarioAutenticado.id) !== Number(reserva.usuarioId)) {
-    throw criarErroDominio(
-      'Acesso negado: você só pode realizar check-in, check-out ou cancelamento nas suas próprias reservas.',
-      403
-    );
-  }
+  throw criarErroDominio(
+    'Acesso negado: você só pode realizar check-in, check-out ou cancelamento nas suas próprias reservas.',
+    403
+  );
 }
 
 /**
@@ -315,7 +329,7 @@ async function realizarCheckIn(reservaId, usuarioAutenticado = null) {
     throw criarErroDominio(`Reserva com ID ${idNum} não encontrada.`, 404);
   }
 
-  validarPermissaoMutacaoReserva(reserva, usuarioAutenticado);
+  validarPermissaoMutacaoReserva(reserva, usuarioAutenticado, 'CHECKIN');
 
   if (reserva.status !== 'ATIVA') {
     throw criarErroDominio(
@@ -368,7 +382,7 @@ async function realizarCheckOut(reservaId, corpoRequisicao = {}, usuarioAutentic
     throw criarErroDominio(`Reserva com ID ${idNum} não encontrada.`, 404);
   }
 
-  validarPermissaoMutacaoReserva(reserva, usuarioAutenticado);
+  validarPermissaoMutacaoReserva(reserva, usuarioAutenticado, 'CHECKOUT');
 
   if (reserva.status !== 'ATIVA' && reserva.status !== 'EM_ANDAMENTO') {
     throw criarErroDominio(
@@ -413,7 +427,7 @@ async function realizarCheckOut(reservaId, corpoRequisicao = {}, usuarioAutentic
       usuarioId: usuarioAutenticado?.id
         ? Number(usuarioAutenticado.id)
         : reserva.usuarioId ?? null,
-      autor: reserva.nomeUsuario,
+      autor: usuarioAutenticado?.nome || reserva.nomeUsuario,
       nivelBarulhoReportado: barulhoUpper,
       percepcaoLotacao: lotacaoUpper,
       tomadasDisponiveis:
@@ -498,7 +512,7 @@ async function cancelarReserva(reservaId, usuarioAutenticado = null) {
     throw criarErroDominio(`Reserva com ID ${idNum} não encontrada.`, 404);
   }
 
-  validarPermissaoMutacaoReserva(reserva, usuarioAutenticado);
+  validarPermissaoMutacaoReserva(reserva, usuarioAutenticado, 'CANCELAR');
 
   if (reserva.status === 'CONCLUIDA' || reserva.status === 'CANCELADA') {
     throw criarErroDominio(

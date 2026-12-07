@@ -98,7 +98,7 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
    - O auto-cadastro (`POST /api/auth/registro`) cria exclusivamente contas com papel `USUARIO`, bloqueando qualquer tentativa de escalonamento de privilégio via payload.
 3. **Autenticação Obrigatória, Privacidade e Proteção de Propriedade nas Reservas:**
    - A criação e as mutações de reservas (`POST /api/reservas`, `PATCH /api/reservas/:id/checkin`, `checkout` e `cancelar`) exigem sessão autenticada válida (`401 Unauthorized` para usuários deslogados).
-   - Reservas vinculadas a um `usuarioId` só podem ser alteradas pelo próprio titular ou por um `ADMIN` (`403 Forbidden`). Reservas legadas/seed sem `usuarioId` só podem ser administradas por `ADMIN` (`403 Forbidden` para `USUARIO` comum).
+   - **Exclusividade de Check-in, Check-out e Avaliação pelo Titular:** Somente o próprio titular da reserva (`usuarioId === usuarioAutenticado.id`) pode realizar **Check-in** e **Check-out** (com avaliação colaborativa opcional no modal). Administradores (`ADMIN`) podem apenas **cancelar** reservas de terceiros ou reservas sem titular (`usuarioId: null`) para gestão operacional do espaço, recebendo `403 Forbidden` se tentarem efetuar check-in ou check-out/avaliação em reservas alheias.
    - **Privacidade de E-mails:** Nas listagens públicas (`GET /api/reservas` e `GET /api/espacos/:id`), `emailUsuario` é mascarado (`es***@spotstudy.local`) para visitantes e terceiros, sendo exibido por completo apenas ao próprio titular e a administradores (`ADMIN`).
 4. **Seed Obrigatório de Contas:**
    - O script `prisma/seed.js` (e o motor de contingência em memória) deve provisionar contas prontas de demonstração tanto de `ADMIN` quanto de `USUARIO`.
@@ -249,9 +249,9 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 - **Dado** duas requisições concorrentes de `POST /api/reservas` tentando reservar o mesmo assento simultaneamente no mesmo espaço,
 - **Então** apenas uma delas deve ser confirmada (`201 Created`) e a outra deve ser rejeitada (`400 Bad Request` ou `409 Conflict`), preservada por transação ACID e índice único parcial no PostgreSQL.
 
-### CA11 — Privacidade de E-mails e Proteção de Reservas sem Titular — *[Refinamento]*
+### CA11 — Privacidade de E-mails e Restrição de Mutação por Papel nas Reservas — *[Refinamento]*
 - **Dado** uma consulta de reservas feita por um visitante ou por outro estudante comum,
-- **Então** o campo `emailUsuario` de terceiros deve ser retornado mascarado, e tentativas de um `USUARIO` comum alterar reserva sem titular (`usuarioId: null`) devem retornar `403 Forbidden`.
+- **Então** o campo `emailUsuario` de terceiros deve ser retornado mascarado, tentativas de um `USUARIO` comum alterar reserva sem titular (`usuarioId: null`) devem retornar `403 Forbidden`, e um `ADMIN` pode apenas cancelar reservas de terceiros (recebendo `403 Forbidden` em `checkin` ou `checkout` de reservas que não sejam suas).
 
 ### CA12 — Validação de Valores Numéricos, Headers de Segurança e *Rate Limiting* — *[Refinamento]*
 - **Dado** um `POST` ou `PATCH /api/espacos` com `valorConsumoMinimo` negativo ou inválido (`NaN`), **Então** a API deve retornar `400 Bad Request`.

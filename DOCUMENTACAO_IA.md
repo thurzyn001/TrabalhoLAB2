@@ -370,3 +370,19 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
 - **Serialização de Transações no Fallback em Memória:** Durante a revisão de `src/lib/memoria-fallback.js`, adicionou-se uma fila *mutex* (`filaTransacao`) ao redor do *snapshot* `structuredClone`, impedindo que duas transações concorrentes no modo offline restaurem um *snapshot* antigo e desfaçam um commit paralelo já confirmado.
 - **Prevenção de Deadlock Inter-Espaços:** A reconciliação de reservas expiradas dentro da transação de `criarReserva` foi restringida ao `espacoId` bloqueado via `FOR UPDATE`, evitando disputa de locks entre reservas simultâneas de espaços diferentes.
 - **Exportação e Fail-Fast de `obterSegredoAuth`:** A própria suíte `API 24` detectou inicialmente a ausência de exportação de `obterSegredoAuth` em `src/lib/seguranca.js`, prontamente corrigida e validada junto à aprovação integral de `28/28` testes tanto no PostgreSQL 16 quanto no fallback em memória.
+
+---
+
+### 📌 Interação #17 — Refinamento de RBAC no Check-out (`ADMIN` só cancela reservas alheias) e Avaliação Opcional
+
+#### Prompts Exatos Utilizados na Conversa
+1. **Apontamento em Teste Manual (Human-in-the-Loop):**
+   > `"testei agora e um admin pode fazer checkout e avaliar reservas de outras? acho q o botao tambem pode mudar para apenas fazer chechout"`
+2. **Definição Explícita da Regra de Negócio:**
+   > `"ele pode cancelar uma reserva, mas nao fazer o checkout nem avalia-la"` + `"Tornar a avaliação opcional no modal (pode fazer Check-out direto ou marcar para avaliar)"`
+
+#### Artefatos Atualizados
+1. [`docs/SPEC.md`](./docs/SPEC.md) — Atualização de `RN05.3` e `CA11` formalizando que check-in, check-out e avaliação são exclusivos do titular da reserva, enquanto `ADMIN` pode apenas cancelar reservas alheias ou sem titular.
+2. [`src/services/reserva.service.js`](./src/services/reserva.service.js) — `validarPermissaoMutacaoReserva(reserva, usuarioAutenticado, tipoAcao)` bloqueia com `403 Forbidden` tentativas de `ADMIN` realizar `CHECKIN` ou `CHECKOUT` em reservas que não sejam suas, mantendo `CANCELAR` autorizado; em `realizarCheckOut`, o campo `autor` da avaliação utiliza `usuarioAutenticado.nome`.
+3. [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Renomeação do botão para **`👋 Fazer Check-out`**, ocultação de check-in/check-out para `ADMIN` em reservas de terceiros (exibindo apenas `🚫 Cancelar Reserva`), e checkbox opcional *"Quero avaliar o ambiente agora (opcional)"* no modal de check-out permitindo liberar a vaga diretamente sem avaliar.
+4. [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Adição do teste `API 25` validando `403` para `ADMIN` em check-in/check-out alheio, `200` para cancelamento administrativo e `200` (`avaliacaoCriada: null`) para check-out direto do titular (**`29/29` testes aprovados**).
