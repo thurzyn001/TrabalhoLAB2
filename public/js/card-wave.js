@@ -8,6 +8,9 @@
  *   onda suave se propaga a partir dali em ambas as direções até o lado oposto,
  *   levando junto a cor da borda e o leve crescimento externo (+2.0px) com a
  *   mesma sensação física em cards pequenos, médios e largos;
+ * - Ao sair do card, o ponto exato de saída sofre um impulso externo simétrico
+ *   (~+3px acima da borda, como uma flecha atravessando para fora) e a membrana
+ *   relaxa em onda suave a partir dali até retornar ao repouso;
  * - Leve elevação (-2px inteiros) e sombra externa no contorno vetorial,
  *   sem jamais aplicar scale() ou blur sobre o texto (100% nítido).
  *
@@ -29,11 +32,12 @@
     nosMaximos: 760,              // Máximo de pontos (mantém ~4.2px/nó até em painéis largos como filtros)
     margemSvgPx: 28,              // Folga externa para crescimento + sombra externa
     profundidadeEntrada: 0.74,    // Afundamento calibrado no padrão dos 5 cards do topo (~3px)
-    larguraImpactoPx: 28,         // Largura física constante do ponto de entrada (em px)
+    larguraImpactoPx: 28,         // Largura física constante do ponto de entrada e saída (em px)
     crescimentoHoverPx: 2.0,      // Leve crescimento externo uniforme em todos os cards
-    framesPropagacaoFrente: 34,   // Tempo constante (~0.55s) para a onda percorrer qualquer card
+    framesPropagacaoFrente: 34,   // Tempo constante (~0.55s) para a onda percorrer qualquer card na entrada
+    framesPropagacaoSaida: 30,    // Propagação suave da onda de saída a partir do ponto atravessado (~0.48s)
     larguraTransicaoFrentePx: 48, // Suavidade física da frente de onda (em px)
-    forcaSaida: 0.38,             // Soltura bem leve ao retirar o cursor
+    forcaSaida: 0.9,              // Impulso externo simétrico no ponto de saída (~+3px, "flecha atravessando")
     forcaBordaMovimento: 0.2,     // Micro-ondulação sutil ao deslizar perto da borda
     distanciaBordaPx: 28,         // Faixa de proximidade da borda
     velocidadeOnda: 0.28,         // Constante c^2 da equação de onda (estável <= 0.35)
@@ -326,12 +330,16 @@
         u: new Float32Array(n),
         v: new Float32Array(n),
         uAlvo: new Float32Array(n),
+        uAlvoSaida: new Float32Array(n),
         hoverAtivo: false,
         noEntrada: 0,
         entradaX: w * 0.5,
         entradaY: h * 0.5,
+        noSaida: 0,
         raioFrenteNos: 0,
+        raioSaidaNos: 0,
         raioCorPx: 0,
+        raioCorSaidaInicial: 0,
         diagMaxPx: Math.hypot(w, h) + 24,
         progressoSombra: 0,
         ultimoNoMovimento: -1,
@@ -431,6 +439,7 @@
     const maxAmp = Number(config.deslocamentoMaxPx) || 6.5;
     const subpassos = Math.max(1, Math.min(4, Number(config.subpassosPorFrame) || 2));
     const framesFrente = Math.max(12, Number(config.framesPropagacaoFrente) || 34);
+    const framesSaida = Math.max(12, Number(config.framesPropagacaoSaida) || 30);
     const largFrentePx = Number(config.larguraTransicaoFrentePx) || 48;
     const crescimentoAlvo = Number(config.crescimentoHoverPx) || 2.0;
 
@@ -449,25 +458,28 @@
       const n = st.n;
       const metadeN = n * 0.5;
       const velFrente = metadeN / framesFrente;
+      const velFrenteSaida = metadeN / framesSaida;
       const largFrente = Math.max(8, largFrentePx / (st.pxPorNo || 4.2));
       const u = st.u;
       const v = st.v;
       const uAlvo = st.uAlvo;
 
-      // Avança ou recua a frente de onda a partir do ponto exato de entrada
+      // Avança a frente de entrada ou propaga a frente de saída ("flecha atravessando")
+      const frenteSaidaConcluida = !st.hoverAtivo && st.raioSaidaNos >= metadeN + largFrente;
       if (st.hoverAtivo) {
         st.raioFrenteNos = Math.min(metadeN + largFrente + 4, st.raioFrenteNos + velFrente);
         const fracCor = limitar(st.raioFrenteNos / (metadeN + largFrente), 0, 1);
         st.raioCorPx = Math.max(0, fracCor * st.diagMaxPx);
         st.progressoSombra += (1 - st.progressoSombra) * 0.14;
       } else {
-        st.raioFrenteNos = Math.max(0, st.raioFrenteNos - velFrente * 2.1);
-        st.raioCorPx = Math.max(0, st.raioCorPx - Math.max(18, st.diagMaxPx * 0.13));
-        st.progressoSombra *= 0.78;
+        st.raioSaidaNos = Math.min(metadeN + largFrente + 4, st.raioSaidaNos + velFrenteSaida);
+        const fracSaida = limitar(st.raioSaidaNos / (metadeN + largFrente), 0, 1);
+        st.raioCorPx = Math.max(0, (1 - fracSaida) * st.raioCorSaidaInicial);
+        st.progressoSombra *= 0.88;
         if (st.progressoSombra < 0.01) st.progressoSombra = 0;
       }
 
-      // Define o equilíbrio (leve crescimento externo) apenas atrás da frente de onda
+      // Define o equilíbrio: cresce atrás da frente na entrada e relaxa atrás da frente na saída
       for (let i = 0; i < n; i += 1) {
         if (st.hoverAtivo) {
           let dist = Math.abs(i - st.noEntrada);
@@ -479,13 +491,29 @@
           );
           uAlvo[i] = ativacao * crescimentoAlvo;
         } else {
-          uAlvo[i] = 0;
+          let distSaida = Math.abs(i - st.noSaida);
+          if (distSaida > metadeN) distSaida = n - distSaida;
+          // Atrás da frente de saída relaxa para 0; à frente preserva somente o que já havia expandido
+          const remanescente = smoothstep(
+            st.raioSaidaNos - largFrente,
+            st.raioSaidaNos + largFrente,
+            distSaida
+          );
+          uAlvo[i] = remanescente * st.uAlvoSaida[i];
         }
       }
 
-      // Equação da onda 1D amortecida (retorno mais limpo ao sair do card)
-      const dampAtual = st.hoverAtivo ? damp : Math.min(damp, 0.885);
-      const kAtual = st.hoverAtivo ? kRest : Math.max(kRest, 0.028);
+      // Equação da onda 1D amortecida (mantém ondulação fluida durante a travessia da saída)
+      const dampAtual = st.hoverAtivo
+        ? damp
+        : frenteSaidaConcluida
+          ? Math.min(damp, 0.895)
+          : Math.min(damp, 0.932);
+      const kAtual = st.hoverAtivo
+        ? kRest
+        : frenteSaidaConcluida
+          ? Math.max(kRest, 0.024)
+          : Math.max(kRest, 0.015);
       for (let sub = 0; sub < subpassos; sub += 1) {
         for (let i = 0; i < n; i += 1) {
           const ant = i === 0 ? n - 1 : i - 1;
@@ -554,7 +582,13 @@
         if (st.pathBordaTopo) st.pathBordaTopo.setAttribute('d', dFinal);
         if (st.capaEl) st.capaEl.style.clipPath = `path('${dFinal}')`;
         ativosLoop.delete(card);
-      } else if (!st.hoverAtivo && erroMax < 0.04 && st.progressoSombra <= 0.01 && st.raioCorPx <= 0) {
+      } else if (
+        !st.hoverAtivo &&
+        frenteSaidaConcluida &&
+        erroMax < 0.035 &&
+        st.progressoSombra <= 0.01 &&
+        st.raioCorPx <= 0
+      ) {
         destruirEstado(card);
         ativosLoop.delete(card);
       }
@@ -579,6 +613,7 @@
     st.entradaX = st.bx[indice];
     st.entradaY = st.by[indice];
     st.raioFrenteNos = 0;
+    st.raioSaidaNos = 0;
     st.raioCorPx = 0;
 
     const intensidade = Number(config.profundidadeEntrada) || 0.74;
@@ -625,14 +660,24 @@
     const st = estados.get(card);
     if (!st) return;
 
+    let indiceSaida = st.ultimoNoMovimento >= 0 ? st.ultimoNoMovimento : st.noEntrada;
     if (evento && typeof evento.clientX === 'number') {
       const rect = card.getBoundingClientRect();
-      const lx = evento.clientX - rect.left;
-      const ly = evento.clientY - rect.top;
+      const lx = limitar(evento.clientX - rect.left, 0, rect.width);
+      const ly = limitar(evento.clientY - rect.top, 0, rect.height);
       const { indice } = encontrarNoMaisProximo(st, lx, ly);
-      const larguraSaidaNos = Math.max(2.5, 22 / (st.pxPorNo || 4.2));
-      aplicarImpulso(st, indice, Number(config.forcaSaida) || 0.38, larguraSaidaNos);
+      indiceSaida = indice;
     }
+
+    st.noSaida = indiceSaida;
+    st.raioSaidaNos = 0;
+    st.uAlvoSaida.set(st.uAlvo);
+    st.raioCorSaidaInicial = st.raioCorPx;
+
+    // Impulso externo no ponto exato de saída ("flecha atravessando" para fora),
+    // com a mesma largura física do impacto de entrada
+    const larguraSaidaNos = Math.max(2.5, (Number(config.larguraImpactoPx) || 28) / (st.pxPorNo || 4.2));
+    aplicarImpulso(st, indiceSaida, Number(config.forcaSaida) || 0.9, larguraSaidaNos);
 
     st.hoverAtivo = false;
     card.classList.remove('is-wave-hovered');
