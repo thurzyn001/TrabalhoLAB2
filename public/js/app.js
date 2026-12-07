@@ -136,14 +136,17 @@ function alternarFavoritoEspaco(espacoId) {
   renderizarListaEspacosNaTela();
 }
 
-function aplicarTema(escuro) {
+let timerTransicaoTema = null;
+let transicaoTemaAtual = null;
+
+function atualizarDomTema(escuro) {
   estadoGlobal.modoEscuro = Boolean(escuro);
   document.documentElement.classList.toggle('dark', estadoGlobal.modoEscuro);
+
   const btnTema = document.getElementById('btn-toggle-tema');
   if (btnTema) {
-    btnTema.innerHTML = estadoGlobal.modoEscuro
-      ? icone('sun', 'w-4 h-4 text-amber-300')
-      : icone('moon', 'w-4 h-4');
+    btnTema.classList.toggle('is-dark', estadoGlobal.modoEscuro);
+    btnTema.setAttribute('aria-checked', String(estadoGlobal.modoEscuro));
     btnTema.title = estadoGlobal.modoEscuro
       ? 'Alternar para modo claro'
       : 'Alternar para modo escuro';
@@ -153,6 +156,59 @@ function aplicarTema(escuro) {
   } catch (_erro) {
     // ignora restrições de storage
   }
+}
+
+function aplicarTema(escuro, animar = false) {
+  const novoEscuro = Boolean(escuro);
+
+  // Limpa overlays SVG ativos antes da troca de tema para evitar fundo desatualizado
+  window.SpotWave?.limparTudo?.();
+
+  const prefereReduzido =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!animar || prefereReduzido) {
+    atualizarDomTema(novoEscuro);
+    return;
+  }
+
+  // Caminho principal: View Transitions API (crossfade 100% GPU a 60/120fps sem lag de CPU)
+  if (typeof document.startViewTransition === 'function') {
+    if (transicaoTemaAtual) {
+      try {
+        transicaoTemaAtual.skipTransition();
+      } catch (_erro) {
+        // ignora se já finalizada
+      }
+      transicaoTemaAtual = null;
+    }
+
+    const btnTema = document.getElementById('btn-toggle-tema');
+    btnTema?.classList.add('vt-ativa');
+
+    const vt = document.startViewTransition(() => {
+      atualizarDomTema(novoEscuro);
+    });
+    transicaoTemaAtual = vt;
+
+    vt.finished
+      .catch(() => {})
+      .finally(() => {
+        if (transicaoTemaAtual === vt) {
+          transicaoTemaAtual = null;
+          btnTema?.classList.remove('vt-ativa');
+        }
+      });
+    return;
+  }
+
+  // Fallback leve para navegadores sem View Transitions (sem seletor universal *)
+  document.documentElement.classList.add('tema-transicionando-fallback');
+  atualizarDomTema(novoEscuro);
+  clearTimeout(timerTransicaoTema);
+  timerTransicaoTema = setTimeout(() => {
+    document.documentElement.classList.remove('tema-transicionando-fallback');
+  }, 460);
 }
 
 function inicializarTema() {
@@ -625,20 +681,20 @@ function renderizarRecomendacao(espacosVisiveis) {
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
             ${icone('target', 'w-3.5 h-3.5')}
             <span>Recomendação Agora</span>
           </span>
-          <span class="inline-flex items-center gap-1.5 text-xs text-slate-300">
+          <span class="inline-flex items-center gap-1.5 text-xs text-slate-600">
             ${indicadorSemaforo(st.semaforo.cor, 'w-2 h-2')}
-            <span><strong>${st.assentosDisponiveis}</strong> de ${melhor.capacidadeTotal} assentos livres (${st.taxaOcupacao}% ocupado)</span>
+            <span><strong class="text-slate-900">${st.assentosDisponiveis}</strong> de ${melhor.capacidadeTotal} assentos livres (${st.taxaOcupacao}% ocupado)</span>
           </span>
         </div>
-        <h3 class="text-base sm:text-lg font-extrabold text-white">
+        <h3 class="text-base sm:text-lg font-extrabold text-slate-900">
           ${escaparHtml(melhor.nome)}
         </h3>
-        <p class="text-xs text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span class="inline-flex items-center gap-1">${icone('mapPin', 'w-3.5 h-3.5 text-emerald-300')} ${escaparHtml(melhor.endereco)}</span>
+        <p class="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="inline-flex items-center gap-1">${icone('mapPin', 'w-3.5 h-3.5 text-emerald-600')} ${escaparHtml(melhor.endereco)}</span>
           <span class="inline-flex items-center gap-1">${icone('clock', 'w-3.5 h-3.5 text-slate-400')} ${escaparHtml(melhor.horarioFuncionamento)}</span>
         </p>
       </div>
@@ -646,7 +702,7 @@ function renderizarRecomendacao(espacosVisiveis) {
       <button
         type="button"
         data-recomendacao-espaco-id="${melhor.id}"
-        class="self-start sm:self-center shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shadow-md"
+        class="btn-cta-recomendacao self-start sm:self-center shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-extrabold text-xs transition shadow-md"
       >
         ${icone('chair', 'w-4 h-4')}
         <span>Garantir Assento Aqui</span>
@@ -726,10 +782,10 @@ function renderizarCardEspaco(espaco) {
         : 'rose';
 
   return `
-    <article class="card-espaco card-fluido bg-white rounded-2xl overflow-hidden border ${estilos.cardBorder} shadow-sm flex flex-col justify-between" data-fluid-tint="${tintSemaforo}">
+    <article class="card-espaco card-fluido bg-white rounded-2xl border ${estilos.cardBorder} shadow-sm flex flex-col justify-between" data-fluid-tint="${tintSemaforo}">
       <div>
         <!-- Capa Ilustrada Personalizada por Categoria -->
-        <div class="relative h-32 w-full overflow-hidden bg-slate-900">
+        <div class="capa-espaco-clip relative h-36 sm:h-40 xl:h-44 w-full overflow-hidden rounded-t-[15px] bg-slate-900">
           <img
             src="${capa.src}"
             alt="${escaparHtml(capa.alt)}"
@@ -1095,7 +1151,7 @@ function renderizarCardReserva(reserva) {
           : 'indigo';
 
   return `
-    <div class="card-fluido rounded-xl p-4 border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3" data-fluid-tint="${tintReserva}">
+    <div class="card-fluido card-fluido-compacto rounded-xl p-4 border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3" data-fluid-tint="${tintReserva}">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-700">
@@ -1677,9 +1733,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   await validarSessaoSalvaNoServidor();
   await sincronizarTudo();
 
-  // Botão de Modo Escuro / Claro
+  // Botão de Modo Escuro / Claro (Slide Switch com transição gradual)
   document.getElementById('btn-toggle-tema')?.addEventListener('click', () => {
-    aplicarTema(!estadoGlobal.modoEscuro);
+    aplicarTema(!estadoGlobal.modoEscuro, true);
   });
 
   // Toggle Auto-Sync 30s
