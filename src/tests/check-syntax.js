@@ -4,6 +4,8 @@ const { spawnSync } = require('child_process');
 
 const raiz = path.resolve(__dirname, '..', '..');
 const alvos = [
+  path.join(raiz, 'api'),
+  path.join(raiz, 'scripts'),
   path.join(raiz, 'src'),
   path.join(raiz, 'prisma', 'seed.js'),
   path.join(raiz, 'public', 'js'),

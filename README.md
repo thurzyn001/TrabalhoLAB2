@@ -43,6 +43,7 @@ Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou 
 | **Ambiente Dev** | Nodemon | Reload automático em desenvolvimento local |
 | **Banco de Dados** | PostgreSQL | Versão `16-alpine` provisionado via **Docker Compose** com volume nomeado |
 | **ORM & Migrations** | Prisma ORM | `prisma` e `@prisma/client` com relacionamentos `1:N` |
+| **Deploy & Storage Cloud** | Vercel + Vercel Blob | Functions serverless (`api/index.js`), CDN (`public/`), `@vercel/blob` e PostgreSQL na nuvem |
 | **Frontend** | HTML5 + Tailwind CSS + JS | Interface responsiva consumindo a API via **Fetch API** nativa |
 | **Gestão & Versionamento** | Git + GitHub Projects | Quadro Kanban + **Semantic Commits** (`feat:`, `fix:`, `docs:`, `chore:`) |
 
@@ -55,6 +56,10 @@ TrabalhoLAB2/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml           # Pipeline de CI (Node 22, Prisma Generate, Syntax Check e Testes E2E)
+├── api/
+│   └── index.js             # Entrypoint serverless da API Express na Vercel
+├── scripts/
+│   └── vercel-build.js      # Build Vercel: prisma generate + migrate deploy + seed não-destrutivo
 ├── docs/
 │   ├── kanban-prints/       # Prints da evolução do quadro de tarefas no GitHub Projects
 │   ├── arquitetura.md       # Especificação técnica, MER do banco de dados e contratos da API
@@ -82,6 +87,7 @@ TrabalhoLAB2/
 ├── .env.example             # Modelo de variáveis de ambiente seguras
 ├── .gitignore               # Arquivos ignorados pelo Git
 ├── docker-compose.yml       # Orquestração do container PostgreSQL com volume nomeado
+├── vercel.json              # Configuração de rotas serverless (/api/*), CDN (public/) e build Vercel
 ├── README.md                # Apresentação do projeto, pré-requisitos e guia de execução local
 └── DOCUMENTACAO_IA.md       # Registro analítico obrigatório de prompts e Code Review humano
 ```
@@ -152,6 +158,17 @@ npm test
 npm run dev
 ```
 Acesse a aplicação no navegador em: **`http://localhost:3000`**
+
+---
+
+## Deploy na Vercel (Produção)
+
+1. Conecte o repositório na Vercel com **Node.js `24.x`** (compatível com `engines.node`).
+2. Configure as variáveis de ambiente no projeto da Vercel:
+   - `AUTH_SECRET`: segredo aleatório forte com pelo menos 32 caracteres.
+   - `BLOB_READ_WRITE_TOKEN`: gerado automaticamente ao conectar uma **Vercel Blob Store** (acesso público) para uploads de avatares e banners.
+   - `DATABASE_URL` (e opcionalmente `DATABASE_URL_POOLED`): geradas automaticamente ao conectar um banco PostgreSQL via **Vercel Marketplace** (ex.: Prisma Postgres ou Neon).
+3. Durante o deploy, `npm run vercel-build` (`scripts/vercel-build.js`) gera o Prisma Client para Linux (`rhel-openssl-3.0.x`), executa `prisma migrate deploy` quando `DATABASE_URL` remota estiver configurada e popula o seed inicial de forma não destrutiva apenas se o banco estiver vazio.
 
 ---
 

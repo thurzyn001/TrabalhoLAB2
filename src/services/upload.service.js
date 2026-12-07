@@ -18,6 +18,21 @@ const LIMITES_UPLOAD = {
   },
 };
 
+function obterTokenVercelBlob() {
+  return String(process.env.BLOB_READ_WRITE_TOKEN || '').trim();
+}
+
+function ehUrlVercelBlob(url) {
+  return (
+    typeof url === 'string' &&
+    /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/.+/i.test(url.trim())
+  );
+}
+
+async function carregarSdkVercelBlob() {
+  return import('@vercel/blob');
+}
+
 /**
  * Inspeciona magic bytes reais do buffer para impedir arquivos disfarçados ou SVG com XSS.
  */
@@ -55,7 +70,9 @@ function detectarTipoImagemPorMagicBytes(buffer) {
 }
 
 /**
- * Valida e persiste uma imagem enviada em Data URL / Base64 em public/uploads/.
+ * Valida e persiste uma imagem enviada em Data URL / Base64.
+ * - Com BLOB_READ_WRITE_TOKEN configurado: envia ao Vercel Blob (acesso público).
+ * - Em ambiente local sem token: grava em public/uploads/.
  */
 async function salvarImagemUpload({ tipo, imagemBase64 }) {
   const tipoUpper = String(tipo || '').toUpperCase().trim();
@@ -112,9 +129,36 @@ async function salvarImagemUpload({ tipo, imagemBase64 }) {
     );
   }
 
-  await fs.promises.mkdir(DIRETORIO_UPLOADS, { recursive: true });
   const prefixo = tipoUpper.toLowerCase();
   const nomeArquivo = `${prefixo}-${crypto.randomUUID()}.${formatoReal.ext}`;
+  const tokenBlob = obterTokenVercelBlob();
+
+  if (tokenBlob) {
+    const { put } = await carregarSdkVercelBlob();
+    const blob = await put(`uploads/${nomeArquivo}`, buffer, {
+      access: 'public',
+      contentType: formatoReal.mime,
+      addRandomSuffix: false,
+      token: tokenBlob,
+    });
+
+    return {
+      url: blob.url,
+      tipo: tipoUpper,
+      mimeType: formatoReal.mime,
+      tamanhoBytes: buffer.length,
+      armazenamento: 'VERCEL_BLOB',
+    };
+  }
+
+  if (process.env.VERCEL) {
+    throw criarErroDominio(
+      'Armazenamento de imagens em nuvem (Vercel Blob) não está configurado neste ambiente.',
+      503
+    );
+  }
+
+  await fs.promises.mkdir(DIRETORIO_UPLOADS, { recursive: true });
   const caminhoDestino = path.join(DIRETORIO_UPLOADS, nomeArquivo);
 
   await fs.promises.writeFile(caminhoDestino, buffer);
@@ -124,14 +168,29 @@ async function salvarImagemUpload({ tipo, imagemBase64 }) {
     tipo: tipoUpper,
     mimeType: formatoReal.mime,
     tamanhoBytes: buffer.length,
+    armazenamento: 'LOCAL',
   };
 }
 
 /**
- * Remove com segurança uma imagem anteriormente salva em /uploads/ (proteção contra path traversal).
+ * Remove com segurança uma imagem anteriormente salva em /uploads/ ou no Vercel Blob.
  */
 async function removerArquivoUploadLocal(url) {
-  if (!url || typeof url !== 'string' || !url.startsWith('/uploads/')) return;
+  if (!url || typeof url !== 'string') return;
+
+  if (ehUrlVercelBlob(url)) {
+    const tokenBlob = obterTokenVercelBlob();
+    if (!tokenBlob) return;
+    try {
+      const { del } = await carregarSdkVercelBlob();
+      await del(url, { token: tokenBlob });
+    } catch (_erro) {
+      // ignora falha de limpeza remota para não bloquear atualização de perfil
+    }
+    return;
+  }
+
+  if (!url.startsWith('/uploads/') || process.env.VERCEL) return;
   const nomeSeguro = path.basename(url);
   if (!nomeSeguro || nomeSeguro === '.gitkeep') return;
   const caminho = path.join(DIRETORIO_UPLOADS, nomeSeguro);
@@ -145,6 +204,7 @@ async function removerArquivoUploadLocal(url) {
 
 module.exports = {
   LIMITES_UPLOAD,
+  ehUrlVercelBlob,
   detectarTipoImagemPorMagicBytes,
   salvarImagemUpload,
   removerArquivoUploadLocal,

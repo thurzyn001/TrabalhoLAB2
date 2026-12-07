@@ -594,3 +594,30 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
    - **Seguir (`+ Seguir (N)` / `✓ Seguindo (N)`, índigo):** exige login (`POST /api/espacos/:id/seguir`), nunca redireciona para favoritos quando deslogado, atualiza imediatamente `totalSeguidores` e conta em seu próprio filtro `#filtro-seguidos` (*Espaços Seguidos*).
    - **Favoritar (`☆` / `★`, âmbar):** marcação pessoal independente sem contador falso, funcionando tanto deslogado quanto logado com toast sempre consistente (*salvo/removido dos seus favoritos*) e filtro dedicado `#filtro-favoritos` (*Meus Favoritos*).
    - Cache atualizado em [`public/index.html`](./public/index.html) (`styles.css?v=16`, `app.js?v=19`, `social-ui.js?v=4`).
+
+---
+
+### Interação #32 — Preparação Arquitetural e Deploy em Produção na Vercel (Serverless + Vercel Blob + PostgreSQL Remoto)
+
+#### Prompt Exato Utilizado na Conversa
+> `"agora vamos colocar na vercell"`
+
+#### Decisões Human-in-the-Loop Aprovadas pela Dupla
+1. **Banco de Dados na Nuvem:** Suporte completo a PostgreSQL remoto gerenciado (Prisma Postgres / Neon / Supabase) com migrations e seed inicial não destrutivo automatizados no build.
+2. **Armazenamento de Uploads:** Provisionamento de **Vercel Blob** (`@vercel/blob`) para persistência de avatares e banners em ambiente serverless somente leitura, preservando `public/uploads/` em desenvolvimento local.
+3. **Execução Completa:** Atualização prévia de documentação (`Spec-First`), ajustes em `prisma/schema.prisma`, `vercel.json`, backend, suíte de testes, configuração da Vercel e deploy em produção.
+
+#### Artefatos Criados/Atualizados e Pontos Auditados
+1. **Especificação e Documentação (`Spec-First`):** Atualizados [`docs/arquitetura.md`](./docs/arquitetura.md), [`.env.example`](./.env.example) e [`README.md`](./README.md) descrevendo a arquitetura na Vercel (`api/index.js`, CDN `public/`, `DATABASE_URL_POOLED` e `BLOB_READ_WRITE_TOKEN`).
+2. **Runtime Serverless e Build Prisma ([`vercel.json`](./vercel.json), [`api/index.js`](./api/index.js), [`scripts/vercel-build.js`](./scripts/vercel-build.js), [`prisma/schema.prisma`](./prisma/schema.prisma) e [`package.json`](./package.json)):**
+   - Adicionado `binaryTargets = ["native", "rhel-openssl-3.0.x"]` no `generator client` do Prisma e inclusão explícita `prisma/generated/client/**` em `vercel.json`.
+   - Criado entrypoint [`api/index.js`](./api/index.js) exportando `src/app.js` com rewrite `/api/(.*)` e entrega estática de `public/` via CDN (`outputDirectory: "public"`).
+   - Criado [`scripts/vercel-build.js`](./scripts/vercel-build.js) (`npm run vercel-build`): executa `prisma generate`, aplica `prisma migrate deploy` automaticamente quando uma `DATABASE_URL` remota (não-localhost) está presente e executa o seed oficial somente se a tabela `usuarios` estiver vazia (`count === 0`), evitando qualquer perda de dados em redeploys.
+3. **Suporte a PostgreSQL Remoto & Connection Pooling ([`src/lib/prisma.js`](./src/lib/prisma.js)):**
+   - Corrigido o pré-check TCP anteriormente fixo em `127.0.0.1`, passando a extrair host/porta dinamicamente da URL de banco (`obterUrlBancoRuntime` priorizando `DATABASE_URL_POOLED` / `POSTGRES_PRISMA_URL` sobre `DATABASE_URL`).
+   - Para bancos remotos na nuvem, delega o handshake TLS/pooler diretamente ao `PrismaClient` com cooldown de reconexão em caso de erro de rede; localmente preserva o pré-check ultrarrápido de `250ms` e o fallback em memória.
+4. **Uploads Validados no Vercel Blob ([`src/services/upload.service.js`](./src/services/upload.service.js)):**
+   - Integrado `@vercel/blob` (`put` com acesso público e `del` na limpeza de imagens substituídas) sempre que `BLOB_READ_WRITE_TOKEN` estiver definido, mantendo todas as validações por magic bytes (`JPG`/`PNG`/`WebP`, bloqueio de SVG) e rejeitando com `503` (sem crash `EROFS`) caso a Vercel esteja sem token configurado.
+5. **Testes Automatizados ([`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) e [`src/tests/check-syntax.js`](./src/tests/check-syntax.js)):**
+   - Adicionados testes `DEPLOY 01` e `DEPLOY 02` validando resolução de URL pooled/remota, detecção local vs nuvem, reconhecimento de URLs Vercel Blob e proteção `503` em ambiente Vercel sem token.
+   - Suíte validada integralmente: `npm run check` (`35/35` arquivos JS) e `npm test` (`40/40` testes aprovados).

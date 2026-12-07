@@ -169,11 +169,20 @@ erDiagram
 - `POSTGRES_PASSWORD=postgres`
 - `POSTGRES_DB=waze_espacos_db`
 - `DB_PORT=5432`
-- `DATABASE_URL="postgresql://postgres:postgres@localhost:5432/waze_espacos_db?schema=public"`
+- `DATABASE_URL="postgresql://postgres:postgres@localhost:5432/waze_espacos_db?schema=public"` *(Em produção na Vercel, conexão direta do PostgreSQL na nuvem para migrations e runtime)*
+- `DATABASE_URL_POOLED=""` *(Opcional — URL pooled PgBouncer em produção na Vercel, ex.: Prisma Postgres / Neon; usada automaticamente no runtime quando presente)*
+- `BLOB_READ_WRITE_TOKEN=""` *(Opcional — Token do Vercel Blob para persistência de uploads de avatares e banners na nuvem; ausente localmente, mantendo escrita em `public/uploads/`)*
 - `AUTH_SECRET="spotstudy_waze_dev_secret_2026"` *(Parte 2 — Chave HMAC-SHA256 obrigatória com ≥ 32 caracteres em `NODE_ENV=production`)*
 - `AUTH_EXPIRACAO_HORAS=24` *(Parte 2 — Tempo de validade do token de sessão)*
 - `CORS_ORIGIN=""` *(Opcional — Lista de origens permitidas separadas por vírgula; vazio permite todas em dev)*
 - `AUTH_RATE_LIMIT_MAX=30` *(Opcional — Limite de tentativas por IP a cada 15 minutos nas rotas `/api/auth/login` e `/registro`)*
+
+### Arquitetura de Deploy na Vercel (Serverless + CDN + Storage)
+- **Frontend Estático (`public/`):** Servido diretamente pela CDN global da Vercel (`outputDirectory: "public"` em `vercel.json`).
+- **API REST Express (`api/index.js`):** Entrypoint serverless exportando `src/app.js`, atendendo todas as rotas `/api/*` via rewrite em `vercel.json` com inclusão explícita de `prisma/generated/client/**` (`binaryTargets = ["native", "rhel-openssl-3.0.x"]`).
+- **Build & Migrations (`scripts/vercel-build.js`):** Gera o Prisma Client e, quando uma `DATABASE_URL` remota (não-localhost) está configurada, aplica automaticamente `prisma migrate deploy` e popula o seed inicial de forma não destrutiva apenas se o banco estiver vazio (`usuarios === 0`).
+- **Conexão PostgreSQL Remota (`src/lib/prisma.js`):** Prioriza `DATABASE_URL_POOLED` (ou `POSTGRES_PRISMA_URL`) sobre `DATABASE_URL` no runtime, identifica dinamicamente host/porta remotos sem depender de `127.0.0.1` e preserva a contingência automática em memória caso o banco esteja indisponível.
+- **Uploads na Nuvem (`src/services/upload.service.js`):** Quando `BLOB_READ_WRITE_TOKEN` está configurado, persiste avatares e banners validados por magic bytes no **Vercel Blob** (`@vercel/blob`) e remove blobs antigos ao substituir imagens; em ambiente local sem token, preserva o armazenamento em `public/uploads/`.
 
 ---
 
@@ -403,7 +412,7 @@ Lista os usuários cadastrados na plataforma (omitindo `senhaHash`), exibindo **
 ### 5.5. Recursos Sociais, Perfis, Uploads, Moderação e Etapa 3 — *[Parte 2 / Social]*
 
 - **Uploads Validados (`/api/uploads`):**
-  - `POST /api/uploads/imagem` *(Autenticado)* — valida formato por magic bytes (`JPEG`, `PNG`, `WebP`) e tamanho máximo (`2 MB` avatar, `4 MB` banner), grava arquivo em `public/uploads/` com UUID aleatório e retorna `{ url }`.
+  - `POST /api/uploads/imagem` *(Autenticado)* — valida formato por magic bytes (`JPEG`, `PNG`, `WebP`) e tamanho máximo (`2 MB` avatar, `4 MB` banner), grava no **Vercel Blob** quando `BLOB_READ_WRITE_TOKEN` está configurado ou em `public/uploads/` localmente com UUID aleatório e retorna `{ url }`.
 - **Perfis de Pessoas (`/api/perfis`):**
   - `GET /api/perfis` — busca perfis por nome ou `@username` com contadores sociais e status de amizade/seguidor;
   - `GET /api/perfis/meu` & `PATCH /api/perfis/meu` *(Autenticado)* — consulta/atualiza `nome`, `username`, `bio`, `tagsEstudo`, `avatarUrl`/`avatarPosX`/`avatarPosY`/`avatarZoom`, `bannerUrl`/`bannerPosX`/`bannerPosY`/`bannerZoom` e `visibilidadePresenca`;

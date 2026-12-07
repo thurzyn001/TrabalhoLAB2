@@ -8,6 +8,7 @@
   },
   "scripts": {
     "postinstall": "prisma generate",
+    "vercel-build": "node scripts/vercel-build.js",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "check": "node src/tests/check-syntax.js",
@@ -42,6 +43,7 @@
   "license": "MIT",
   "dependencies": {
     "@prisma/client": "^6.5.0",
+    "@vercel/blob": "^2.9.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2"

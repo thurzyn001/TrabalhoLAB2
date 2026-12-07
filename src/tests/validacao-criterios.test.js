@@ -1,5 +1,10 @@
 const assert = require('assert');
-const { removerArquivoUploadLocal } = require('../services/upload.service');
+const {
+  ehUrlVercelBlob,
+  salvarImagemUpload,
+  removerArquivoUploadLocal,
+} = require('../services/upload.service');
+const { ehUrlBancoRemoto } = require('../../scripts/vercel-build');
 const app = require('../app');
 const prisma = require('../lib/prisma');
 const { obterSegredoAuth } = require('../lib/seguranca');
@@ -92,6 +97,74 @@ async function main() {
     assert.strictEqual(status9.taxaOcupacao, 90);
     assert.strictEqual(status9.assentosDisponiveis, 1);
     assert.strictEqual(status9.semaforo.cor, 'VERMELHO');
+  });
+
+  await executarTeste('DEPLOY 01 — Resolução de URL PostgreSQL remota/pooled e detecção local vs nuvem', () => {
+    const urlPooled = prisma.obterUrlBancoRuntime({
+      DATABASE_URL: 'postgresql://user:pass@db.exemplo.local:5432/spotstudy',
+      DATABASE_URL_POOLED: 'postgresql://user:pass@pooled.db.exemplo.local:6543/spotstudy',
+    });
+    assert.strictEqual(
+      urlPooled,
+      'postgresql://user:pass@pooled.db.exemplo.local:6543/spotstudy'
+    );
+
+    const destinoLocal = prisma.extrairDestinoPostgres(
+      'postgresql://postgres:postgres@localhost:5432/waze_espacos_db'
+    );
+    assert.deepStrictEqual(destinoLocal, {
+      host: 'localhost',
+      porta: 5432,
+      ehLocal: true,
+    });
+
+    const destinoRemoto = prisma.extrairDestinoPostgres(
+      'postgresql://user:pass@ep-demo.aws.neon.tech/neondb?sslmode=require'
+    );
+    assert.deepStrictEqual(destinoRemoto, {
+      host: 'ep-demo.aws.neon.tech',
+      porta: 5432,
+      ehLocal: false,
+    });
+
+    assert.strictEqual(prisma.extrairDestinoPostgres('http://nao-postgres.local'), null);
+    assert.strictEqual(ehUrlBancoRemoto('postgresql://postgres:postgres@127.0.0.1:5432/db'), false);
+    assert.strictEqual(ehUrlBancoRemoto('postgresql://user:pass@db.prisma.io:5432/postgres'), true);
+  });
+
+  await executarTeste('DEPLOY 02 — Validação de URL Vercel Blob e proteção contra escrita em disco na Vercel sem token', async () => {
+    assert.strictEqual(
+      ehUrlVercelBlob('https://abc123.public.blob.vercel-storage.com/uploads/avatar-demo.png'),
+      true
+    );
+    assert.strictEqual(ehUrlVercelBlob('/uploads/avatar-demo.png'), false);
+    assert.strictEqual(ehUrlVercelBlob('https://exemplo.local/uploads/avatar.png'), false);
+
+    const vercelAnterior = process.env.VERCEL;
+    const tokenAnterior = process.env.BLOB_READ_WRITE_TOKEN;
+    try {
+      process.env.VERCEL = '1';
+      delete process.env.BLOB_READ_WRITE_TOKEN;
+
+      // PNG mínimo válido de 1x1 pixel (68 bytes)
+      const pngBase64 =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+      let erroCapturado = null;
+      try {
+        await salvarImagemUpload({ tipo: 'AVATAR', imagemBase64: pngBase64 });
+      } catch (erro) {
+        erroCapturado = erro;
+      }
+
+      assert.ok(erroCapturado, 'Deve rejeitar upload sem BLOB_READ_WRITE_TOKEN na Vercel');
+      assert.strictEqual(erroCapturado.statusCode, 503);
+    } finally {
+      if (vercelAnterior === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = vercelAnterior;
+      if (tokenAnterior === undefined) delete process.env.BLOB_READ_WRITE_TOKEN;
+      else process.env.BLOB_READ_WRITE_TOKEN = tokenAnterior;
+    }
   });
 
   // --------------------------------------------------------------------------
