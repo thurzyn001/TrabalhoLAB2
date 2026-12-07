@@ -1,4 +1,4 @@
-# 🤖 Documentação Analítica de Uso de IA e Code Review (`DOCUMENTACAO_IA.md`)
+# <img src="./public/images/logo-spotstudy.svg" width="28" height="28" alt="SpotStudy" align="absmiddle" /> Documentação Analítica de Uso de IA e Code Review (`DOCUMENTACAO_IA.md`)
 
 **Projeto:** SpotStudy — Espaços de Estudo e Coworking  
 **Disciplina:** Laboratório de Programação — Ciência da Computação  
@@ -22,7 +22,7 @@ Neste projeto, a Inteligência Artificial não é utilizada para geração ad-ho
 
 ## 2. Registro Analítico de Prompts e Interações por Fase
 
-### 📌 Interação #01 — FASE 0: Especificação, Arquitetura e Planejamento
+### Interação #01 — FASE 0: Especificação, Arquitetura e Planejamento
 
 #### Contexto e Objetivo do Prompt
 Definir o papel da IA como Arquiteto de Sistemas especialista em Spec-Driven Development, impor o bloqueio estrito de geração de código na Fase 0 e produzir toda a documentação base do **MVP Nº 20 ("Waze" de Espaços de Estudo e Coworking)**.
@@ -30,7 +30,7 @@ Definir o papel da IA como Arquiteto de Sistemas especialista em Spec-Driven Dev
 #### Síntese do Prompt Enviado
 - **Role:** Engenheiro de Software Sênior / Arquiteto SDD.
 - **Restrição Crítica (Regra de Ouro):** Proibição total de gerar código de aplicação na Fase 0; foco exclusivo nos arquivos Markdown de especificação e parada obrigatória para validação humana.
-- **Escopo de Negócio:** Semáforo de lotação em tempo real (🟢 `< 60%`, 🟡 `60%–89%`, 🔴 `>= 90%`), filtros inteligentes (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`), reserva rápida de assento/bancada (blocos de 2 a 4 horas com check-in/check-out) e crowdsourcing em tempo real.
+- **Escopo de Negócio:** Semáforo de lotação em tempo real (`VERDE` `< 60%`, `AMARELO` `60%–89%`, `VERMELHO` `>= 90%`), filtros inteligentes (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`), reserva rápida de assento/bancada (blocos de 2 a 4 horas com check-in/check-out) e crowdsourcing em tempo real.
 - **Restrições de Stack:** Node.js LTS (22.x–24.x), Express, Nodemon, PostgreSQL (15–16) em Docker Compose com volume nomeado, Prisma ORM com relacionamentos `1:N` e Frontend com Fetch API.
 
 #### Artefatos Gerados pela IA na Fase 0
@@ -48,7 +48,7 @@ Durante a revisão dos documentos gerados na Fase 0, destacam-se as seguintes de
 
 ---
 
-### 📌 Interação #02 — FASE 1: Infraestrutura Docker, Setup Node.js e Modelagem Prisma ORM
+### Interação #02 — FASE 1: Infraestrutura Docker, Setup Node.js e Modelagem Prisma ORM
 
 #### Contexto e Objetivo do Prompt
 Após aprovação humana da Fase 0 (`"Aprovado, avance para a fase 1"`), o objetivo desta fase foi provisionar toda a infraestrutura de dados, configuração de pacotes Node.js LTS (22.x–24.x), containerização do PostgreSQL 16 via Docker Compose com volume nomeado e modelagem relacional `1:N` no Prisma ORM com script de Seed idempotente.
@@ -61,9 +61,9 @@ Após aprovação humana da Fase 0 (`"Aprovado, avance para a fase 1"`), o objet
 5. [`prisma/schema.prisma`](./prisma/schema.prisma) — Modelagem das tabelas `espacos`, `reservas` e `avaliacoes_crowdsourcing`, Enums tipados e relacionamentos `1:N` com `onDelete: Cascade`.
 6. [`src/lib/prisma.js`](./src/lib/prisma.js) — Singleton do `PrismaClient` prevenindo exaustão de conexões durante o hot-reload do `nodemon`.
 7. [`prisma/seed.js`](./prisma/seed.js) — População inicial com 5 espaços distribuídos estrategicamente nas 3 cores do semáforo:
-   - 🟢 **Verde (`< 60%`):** Biblioteca Central Acadêmica (`30%`), Bistrô & Leitura do Parque (`25%`) e Sala de Estudos Bloco B (`17%`);
-   - 🟡 **Amarelo (`60%–89%`):** Café & Código Estação (`70%`);
-   - 🔴 **Vermelho (`>= 90%`):** Hub Criativo Coworking (`90%`).
+   - <img src="./public/images/badge-verde.svg" width="12" height="12" alt="Verde" /> **Verde (`< 60%`):** Biblioteca Central Acadêmica (`30%`), Bistrô & Leitura do Parque (`25%`) e Sala de Estudos Bloco B (`17%`);
+   - <img src="./public/images/badge-amarelo.svg" width="12" height="12" alt="Amarelo" /> **Amarelo (`60%–89%`):** Café & Código Estação (`70%`);
+   - <img src="./public/images/badge-vermelho.svg" width="12" height="12" alt="Vermelho" /> **Vermelho (`>= 90%`):** Hub Criativo Coworking (`90%`).
 
 #### Análise Crítica e Code Review da Fase 1
 - **Escolha da Versão do Prisma (`^6.5.0`):** Auditamos a compatibilidade do `schema.prisma` garantindo o uso da série `6.x` estável com `url = env("DATABASE_URL")` e configuração declarativa de seed no `package.json`.
@@ -72,13 +72,13 @@ Após aprovação humana da Fase 0 (`"Aprovado, avance para a fase 1"`), o objet
 
 ---
 
-### 📌 Interação #03 — FASE 2: Backend Core — Espaços, Semáforo em Tempo Real, Filtros e Crowdsourcing
+### Interação #03 — FASE 2: Backend Core — Espaços, Semáforo em Tempo Real, Filtros e Crowdsourcing
 
 #### Contexto e Objetivo do Prompt
 Após aprovação da Fase 1 (`"vamos pra parte 2"`), o objetivo foi implementar o núcleo do servidor Express em camadas (`src/routes`, `src/controllers`, `src/services`), contendo o algoritmo do Semáforo Visual em Tempo Real (`RN01`), os Filtros Inteligentes (`RN02`) e os endpoints de atualização colaborativa via Crowdsourcing (`RN04`).
 
 #### Artefatos Gerados pela IA na Fase 2
-1. [`src/services/espaco.service.js`](./src/services/espaco.service.js) — Camada de domínio com cálculo do semáforo (`🟢 < 60%`, `🟡 60%–89%`, `🔴 >= 90%`), calibração por relatos das últimas 2 horas, filtros combinados (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`, `tipo`, `busca`, `corSemaforo`) e criação de relatos colaborativos.
+1. [`src/services/espaco.service.js`](./src/services/espaco.service.js) — Camada de domínio com cálculo do semáforo (`VERDE < 60%`, `AMARELO 60%–89%`, `VERMELHO >= 90%`), calibração por relatos das últimas 2 horas, filtros combinados (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`, `tipo`, `busca`, `corSemaforo`) e criação de relatos colaborativos.
 2. [`src/controllers/espaco.controller.js`](./src/controllers/espaco.controller.js) — Controladores HTTP com blocos `try/catch` em 100% dos métodos e função `tratarErroController` que mapeia erros de domínio (`400`, `404`) e falhas internas (`500`).
 3. [`src/routes/espaco.routes.js`](./src/routes/espaco.routes.js) — Mapeamento RESTful para `/api/espacos` e `/api/espacos/:id/avaliacoes`.
 4. [`src/app.js`](./src/app.js) — Configuração de middlewares Express (`cors`, `express.json`, `express.static`), endpoint `/api/health` com verificação ativa do PostgreSQL (`SELECT 1`) e middleware de proteção contra JSON malformado (`400 Bad Request`).
@@ -91,7 +91,7 @@ Após aprovação da Fase 1 (`"vamos pra parte 2"`), o objetivo foi implementar 
 
 ---
 
-### 📌 Interação #04 — FASE 3: Backend Reservas — Reserva Rápida (2 a 4h), Check-in e Check-out Colaborativo
+### Interação #04 — FASE 3: Backend Reservas — Reserva Rápida (2 a 4h), Check-in e Check-out Colaborativo
 
 #### Contexto e Objetivo do Prompt
 Após aprovação da Fase 2 (`"aprovado, avance para fase 3"`), o objetivo foi implementar o módulo completo de Reservas Rápidas de Assento/Bancada (`RN03`), garantindo blocos estritos de 2 a 4 horas, prevenção de overbooking (`CA03`), prevenção de conflito de assento e fluxo completo de Check-in, Check-out Colaborativo (`CA04` e `RN04`) e Cancelamento.
@@ -109,7 +109,7 @@ Após aprovação da Fase 2 (`"aprovado, avance para fase 3"`), o objetivo foi i
 
 ---
 
-### 📌 Interação #05 — FASE 4: Frontend — Interface Web Responsiva e Integração via Fetch API
+### Interação #05 — FASE 4: Frontend — Interface Web Responsiva e Integração via Fetch API
 
 #### Contexto e Objetivo do Prompt
 Após aprovação da Fase 3 (`"vamos pra fase 4"`), o objetivo foi desenvolver a camada de apresentação completa em `public/` consumindo a API Node.js via **Fetch API**, tratando explicitamente estados de carregamento (`loading`), feedback visual de ações (Toasts e badges dinâmicos) e erros de rede (`CA05`).
@@ -122,11 +122,11 @@ Após aprovação da Fase 3 (`"vamos pra fase 4"`), o objetivo foi desenvolver a
 #### Análise Crítica e Code Review da Fase 4
 - **Prevenção de XSS (Cross-Site Scripting):** Na revisão do código de renderização dinâmica do DOM (`renderizarCardEspaco` e `renderizarCardReserva`), garantimos que todo conteúdo textual oriundo do banco/usuários (`nome`, `autor`, `comentario`, `identificadorAssento`) passe pela função `escaparHtml()` antes de ser injetado em template literals.
 - **Prevenção de Duplo Clique e Race Conditions (`CA05`):** A função `definirBotaoCarregando()` desabilita o botão de submit (`disabled = true`) e exibe spinner enquanto a requisição `fetch()` está pendente, evitando reservas ou relatos duplicados.
-- **Feedback Visual de Lotação 100% (`CA03`):** Quando `assentosDisponiveis <= 0`, o botão de reserva no card é automaticamente bloqueado com o rótulo `"🔴 Lotação Máxima Atingida (0 vagas)"`, alinhando a restrição visual da UI com a trava de segurança do Backend.
+- **Feedback Visual de Lotação 100% (`CA03`):** Quando `assentosDisponiveis <= 0`, o botão de reserva no card é automaticamente bloqueado com o rótulo `"Lotação Máxima Atingida (0 vagas)"`, alinhando a restrição visual da UI com a trava de segurança do Backend.
 
 ---
 
-### 📌 Interação #06 — FASE 5: Testes Automatizados, Fechamento Analítico e Consolidação de Commits
+### Interação #06 — FASE 5: Testes Automatizados, Fechamento Analítico e Consolidação de Commits
 
 #### Contexto e Objetivo do Prompt
 Após aprovação da Fase 4 (`"aprovado vamos para fase, prepare os commits e como rodar"`), o objetivo final foi implementar a suíte automatizada de validação dos Critérios de Aceitação (`CA01`–`CA04`), finalizar o diário analítico de Engenharia de Software assistida por IA e consolidar o roteiro de commits semânticos e execução local.
@@ -147,16 +147,16 @@ A adoção rigorosa do **Spec-Driven Development (SDD)** com bloqueio de fase (*
 
 | Critério de Engenharia | O que o Revisor Humano Auditou | Status da Revisão |
 | :--- | :--- | :--- |
-| **1. Isolamento de Credenciais** | `docker-compose.yml` e Prisma leem credenciais exclusivamente do `.env` e `.env` consta no `.gitignore`. | ✅ Aprovado |
-| **2. Persistência Docker** | Declaração do volume nomeado `pgdata_waze_estudo` mapeado para `/var/lib/postgresql/data`. | ✅ Aprovado |
-| **3. Integridade Prisma `1:N`** | Chaves estrangeiras (`espacoId`) e `onDelete: Cascade` nos models `Reserva` e `AvaliacaoCrowdsourcing`. | ✅ Aprovado |
-| **4. Tratamento de Erros HTTP** | Todos os métodos em `src/controllers/` possuem bloco `try/catch` e retornam status semânticos (`200`, `201`, `400`, `404`, `500`). | ✅ Aprovado |
-| **5. Regras de Negócio no Backend** | Restrição de 2 a 4 horas e limiares do semáforo (`<60%`, `60-89%`, `>=90%`) validados na camada `src/services/`. | ✅ Aprovado |
-| **6. UX e Estados da Fetch API** | Todas as chamadas `fetch()` no frontend ativam estado `loading`, desabilitam botões durante o envio e exibem erros da API ao usuário. | ✅ Aprovado |
-| **7. Governança de Agentes (`AGENTS.md`)** | Regras de SDD, camadas, paridade Prisma/Fallback, prevenção XSS (`escaparHtml`), `.env`, anonimização e testes (`npm test`) formalizadas para a Parte 2. | ✅ Aprovado |
-| **8. Autenticação & RBAC Nativo (`RN05`)** | Hashing `crypto.scrypt` + `timingSafeEqual`, tokens `HMAC-SHA256`, omissão total de `senhaHash`, bloqueio de auto-promoção a `ADMIN` e códigos `401`/`403`/`409`. | ✅ Aprovado |
-| **9. Expiração, CRUD e Anonimização** | Reconciliação automática de reservas vencidas (`RN06`), integridade de capacidade no `PATCH /api/espacos/:id` (`CA08`) e ausência total de nomes/locais reais. | ✅ Aprovado |
-| **10. Hardening ACID, Privacidade, A11y e CI** | Transação ACID interativa + lock `FOR UPDATE` + índice único parcial (`CA10`), *rate limiting* `429`, mascaramento de e-mail e RBAC `403` em reservas sem titular (`CA11`), validações numéricas (`CA12`), painel Admin de usuários, A11y/Dark Mode, `npm run check` e CI (`.github/workflows/ci.yml`). | ✅ Aprovado |
+| **1. Isolamento de Credenciais** | `docker-compose.yml` e Prisma leem credenciais exclusivamente do `.env` e `.env` consta no `.gitignore`. | Aprovado |
+| **2. Persistência Docker** | Declaração do volume nomeado `pgdata_waze_estudo` mapeado para `/var/lib/postgresql/data`. | Aprovado |
+| **3. Integridade Prisma `1:N`** | Chaves estrangeiras (`espacoId`) e `onDelete: Cascade` nos models `Reserva` e `AvaliacaoCrowdsourcing`. | Aprovado |
+| **4. Tratamento de Erros HTTP** | Todos os métodos em `src/controllers/` possuem bloco `try/catch` e retornam status semânticos (`200`, `201`, `400`, `404`, `500`). | Aprovado |
+| **5. Regras de Negócio no Backend** | Restrição de 2 a 4 horas e limiares do semáforo (`<60%`, `60-89%`, `>=90%`) validados na camada `src/services/`. | Aprovado |
+| **6. UX e Estados da Fetch API** | Todas as chamadas `fetch()` no frontend ativam estado `loading`, desabilitam botões durante o envio e exibem erros da API ao usuário. | Aprovado |
+| **7. Governança de Agentes (`AGENTS.md`)** | Regras de SDD, camadas, paridade Prisma/Fallback, prevenção XSS (`escaparHtml`), `.env`, anonimização e testes (`npm test`) formalizadas para a Parte 2. | Aprovado |
+| **8. Autenticação & RBAC Nativo (`RN05`)** | Hashing `crypto.scrypt` + `timingSafeEqual`, tokens `HMAC-SHA256`, omissão total de `senhaHash`, bloqueio de auto-promoção a `ADMIN` e códigos `401`/`403`/`409`. | Aprovado |
+| **9. Expiração, CRUD e Anonimização** | Reconciliação automática de reservas vencidas (`RN06`), integridade de capacidade no `PATCH /api/espacos/:id` (`CA08`) e ausência total de nomes/locais reais. | Aprovado |
+| **10. Hardening ACID, Privacidade, A11y e CI** | Transação ACID interativa + lock `FOR UPDATE` + índice único parcial (`CA10`), *rate limiting* `429`, mascaramento de e-mail e RBAC `403` em reservas sem titular (`CA11`), validações numéricas (`CA12`), painel Admin de usuários, A11y/Dark Mode, `npm run check` e CI (`.github/workflows/ci.yml`). | Aprovado |
 
 ---
 
@@ -180,7 +180,7 @@ A adoção rigorosa do **Spec-Driven Development (SDD)** com bloqueio de fase (*
 
 ## 5. Registro Analítico da Parte 2 — Governança de Agentes (`AGENTS.md`) e Evolução
 
-### 📌 Interação #07 — Provisionamento Local, Migration Inicial e Auditoria de Infraestrutura
+### Interação #07 — Provisionamento Local, Migration Inicial e Auditoria de Infraestrutura
 
 #### Prompts Exatos Utilizados na Conversa
 1. **Prompt de Setup e Execução Local:**
@@ -201,7 +201,7 @@ Preparar e validar o ambiente completo de execução local no Windows para inici
 
 ---
 
-### 📌 Interação #08 — Abertura da Parte 2: Criação das Regras de Engenharia em `AGENTS.md`
+### Interação #08 — Abertura da Parte 2: Criação das Regras de Engenharia em `AGENTS.md`
 
 #### Prompt Exato Utilizado na Conversa
 > `"a parte 2 do trabalho é melhorar ele, vamos começar criando o agents.md para as regras e na documentaçao ia, os prompsts q usei nesse conversa para gerar ele"`
@@ -227,7 +227,7 @@ Durante a inspeção do [`AGENTS.md`](./AGENTS.md) gerado, validamos três ponto
 
 ---
 
-### 📌 Interação #09 — FASE 6 (Parte 2): Definição do Escopo e Especificação SDD das 5 Melhorias + Login/RBAC
+### Interação #09 — FASE 6 (Parte 2): Definição do Escopo e Especificação SDD das 5 Melhorias + Login/RBAC
 
 #### Prompts Exatos Utilizados na Conversa
 1. **Solicitação de Sugestão de Backlog da Parte 2:**
@@ -255,7 +255,7 @@ Seguindo estritamente a **Regra #1 e Regra #2 do [`AGENTS.md`](./AGENTS.md)** (*
 
 ---
 
-### 📌 Interação #10 — Revisão de Privacidade e Anonimização Total do Repositório
+### Interação #10 — Revisão de Privacidade e Anonimização Total do Repositório
 
 #### Prompt Exato Utilizado na Conversa
 > `"remova todos os nomes reais de pessoas e lugares, adicione essa regra tbm"`
@@ -270,7 +270,7 @@ Durante o *Code Review* humano da especificação da Parte 2, identificou-se a n
 
 ---
 
-### 📌 Interação #11 — FASES 7 a 10 (Parte 2): Implementação Completa (Auth RBAC, Seed, Expiração, CRUD, UI e Testes E2E)
+### Interação #11 — FASES 7 a 10 (Parte 2): Implementação Completa (Auth RBAC, Seed, Expiração, CRUD, UI e Testes E2E)
 
 #### Prompt Exato Utilizado na Conversa
 > `"sim"` *(aprovação humana da especificação SDD e das contas fictícias da Parte 2 para execução completa das Fases 7 a 10)*
@@ -289,7 +289,7 @@ Com a especificação e a regra de anonimização homologadas pela dupla, implem
    - [`src/services/espaco.service.js`](./src/services/espaco.service.js), [`src/controllers/espaco.controller.js`](./src/controllers/espaco.controller.js) e [`src/routes/espaco.routes.js`](./src/routes/espaco.routes.js) — Reconciliação transacional `reconciliarReservasExpiradas()`, `PATCH /api/espacos/:id` (com trava `CA08` contra capacidade menor que reservas ativas), `DELETE /api/espacos/:id` e validação estrita de `corSemaforo` e `ordenarPor`.
    - [`src/services/reserva.service.js`](./src/services/reserva.service.js), [`src/controllers/reserva.controller.js`](./src/controllers/reserva.controller.js), [`src/routes/reserva.routes.js`](./src/routes/reserva.routes.js) e [`src/app.js`](./src/app.js) — Cálculo de `tempoRestanteMinutos`, filtro `?apenasMinhas=true` e proteção de titularidade (`401`/`403`).
 3. **Frontend Responsivo e Testes Automatizados (Fases 9 e 10):**
-   - [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Modal de Login/Cadastro com atalhos Demo, visibilidade condicional `ADMIN` (Criar/Editar/Excluir espaço), Mapa Visual interativo de Assentos no modal de reserva, Banner *"Recomendação Waze Agora"*, Ordenação, Favoritos (`⭐`) e *Auto-Sync* (`30s`).
+   - [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Modal de Login/Cadastro com atalhos Demo, visibilidade condicional `ADMIN` (Criar/Editar/Excluir espaço), Mapa Visual interativo de Assentos no modal de reserva, Banner *"Recomendação Agora"*, Ordenação, Favoritos e *Auto-Sync* (`30s`).
    - [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Ampliação de `12` para **`22` testes automatizados** (`CA01` a `CA09`), aprovados integralmente (`22/22`) no PostgreSQL 16 e no Fallback em Memória.
 
 #### Pontos Auditados no Code Review Humano (Fases 7 a 10)
@@ -299,7 +299,7 @@ Com a especificação e a regra de anonimização homologadas pela dupla, implem
 
 ---
 
-### 📌 Interação #12 — Bugfix de Segurança no Check-out, Refinamento de Marca (`SpotStudy`) e Modo Escuro
+### Interação #12 — Bugfix de Segurança no Check-out, Refinamento de Marca (`SpotStudy`) e Modo Escuro
 
 #### Prompt Exato Utilizado na Conversa
 > `"consegui fazer um checkout sem estar logado, corrija isto, alem de remover o acesso rapido a contas do seed. e deixe o tirula so como spotstudy, sem waze ou mvp numero 20 parte 2, e adicone um botao de modo escuro"`
@@ -309,24 +309,24 @@ Correção imediata de uma brecha de autorização encontrada em teste manual pe
 
 #### Artefatos Modificados
 1. [`src/routes/reserva.routes.js`](./src/routes/reserva.routes.js) e [`src/services/reserva.service.js`](./src/services/reserva.service.js) — Aplicação do middleware obrigatório `exigirAutenticacao` nas rotas `PATCH /:id/checkin`, `checkout` e `cancelar`, bloqueando qualquer usuário não autenticado com `401 Unauthorized`.
-2. [`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js) — Título padronizado apenas para **SpotStudy**, remoção do bloco de acesso rápido às contas do seed no modal de login, ocultação de botões de check-in/check-out/cancelar para visitantes deslogados e inclusão do botão **Modo Escuro / Claro (`🌙`/`☀️`)** persistido em `localStorage`.
+2. [`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js) — Título padronizado apenas para **SpotStudy**, remoção do bloco de acesso rápido às contas do seed no modal de login, ocultação de botões de check-in/check-out/cancelar para visitantes deslogados e inclusão do botão **Modo Escuro / Claro** persistido em `localStorage`.
 3. [`docs/SPEC.md`](./docs/SPEC.md) e [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Atualização da `RN05.3` e inclusão de asserções `401 Unauthorized` para check-in e check-out sem token.
 
 ---
 
-### 📌 Interação #13 — Exigência de Login Obrigatório para Criação de Reservas (`POST /api/reservas`)
+### Interação #13 — Exigência de Login Obrigatório para Criação de Reservas (`POST /api/reservas`)
 
 #### Prompt Exato Utilizado na Conversa
 > `"quero q a reserva so possa ser feita se logado tbm, consegu fazer sem logar aqui"`
 
 #### Artefatos Modificados
 1. [`src/routes/reserva.routes.js`](./src/routes/reserva.routes.js) e [`src/services/reserva.service.js`](./src/services/reserva.service.js) — Inclusão do middleware `exigirAutenticacao` em `POST /api/reservas` e trava explícita `401 Unauthorized` no service quando não houver usuário autenticado.
-2. [`public/js/app.js`](./public/js/app.js) e [`public/index.html`](./public/index.html) — Botões de reserva exibem `"🔐 Entrar para Garantir Lugar"` quando deslogado, direcionando ao modal de autenticação antes de permitir abrir o mapa de assentos, além de versionamento de cache (`?v=2`) nos assets estáticos.
+2. [`public/js/app.js`](./public/js/app.js) e [`public/index.html`](./public/index.html) — Botões de reserva exibem `"Entrar para Garantir Lugar"` quando deslogado, direcionando ao modal de autenticação antes de permitir abrir o mapa de assentos, além de versionamento de cache (`?v=2`) nos assets estáticos.
 3. [`docs/SPEC.md`](./docs/SPEC.md) e [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Atualização da `RN05.3` e asserção explícita `401 Unauthorized` para `POST /api/reservas` sem token (`22/22` testes aprovados).
 
 ---
 
-### 📌 Interação #14 — Padronização da Marca `SpotStudy` na Documentação e Cabeçalhos
+### Interação #14 — Padronização da Marca `SpotStudy` na Documentação e Cabeçalhos
 
 #### Prompt Exato Utilizado na Conversa
 > `"acho q so faltou atualizar os docs, olhei agora ainda esta mvp n 20 e coisas assim, da uma olhada"`
@@ -336,7 +336,7 @@ Correção imediata de uma brecha de autorização encontrada em teste manual pe
 
 ---
 
-### 📌 Interação #15 — Auditoria Completa do Repositório (Lista das 10 Melhorias)
+### Interação #15 — Auditoria Completa do Repositório (Lista das 10 Melhorias)
 
 #### Prompt Exato Utilizado na Conversa
 > `"revise o código e os artefatos neste repositorio e crie uma lista de 10 melhorias"`
@@ -346,7 +346,7 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
 
 ---
 
-### 📌 Interação #16 — FASE 11 (Hardening): Implementação das 10 Melhorias, Testes Isolados e CI
+### Interação #16 — FASE 11 (Hardening): Implementação das 10 Melhorias, Testes Isolados e CI
 
 #### Prompt Exato Utilizado na Conversa
 > `"Implemente todas, atualizando ou criando a documentaçao e testes necessarios, execute os testes e crie o commit"`
@@ -362,7 +362,7 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
    - [`src/middlewares/seguranca.middleware.js`](./src/middlewares/seguranca.middleware.js) — Headers defensivos (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) e *rate limiter* nativo em memória (`429 Too Many Requests`) nas rotas de login e cadastro.
    - [`src/lib/seguranca.js`](./src/lib/seguranca.js), [`src/app.js`](./src/app.js), [`src/routes/auth.routes.js`](./src/routes/auth.routes.js), [`src/controllers/espaco.controller.js`](./src/controllers/espaco.controller.js), [`src/routes/espaco.routes.js`](./src/routes/espaco.routes.js), [`src/services/auth.service.js`](./src/services/auth.service.js), [`src/services/espaco.service.js`](./src/services/espaco.service.js) e [`.env.example`](./.env.example) — Fail-fast para `AUTH_SECRET` (`>= 32` chars) em produção, omissão de `detalhes` em erros `500` em produção, limite de payload `100kb`, CORS configurável via `CORS_ORIGIN`, `modoPersistencia` transparente em `/api/health`, validação rigorosa de `valorConsumoMinimo`/`capacidadeTotal`/tamanhos de strings, mascaramento de e-mails para terceiros e restrição `403` para reservas sem titular (`usuarioId: null`).
 4. **Frontend (Painel Admin de Usuários, A11y, Confirmação Estilizada e Contraste Dark Mode):**
-   - [`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js) — Modal `👥 Usuários` (`GET /api/auth/usuarios`) visível para `ADMIN`, modal estilizado de confirmação substituindo `window.confirm()`, acessibilidade (`role="dialog"`, `aria-modal`, `aria-live="polite"`, fechamento por `Esc`/backdrop e foco), alternador de visibilidade de senha (`👁️`/`🙈`), badge de modo de persistência (`PostgreSQL` vs `Fallback Memória`), renomeação `#banner-recomendacao` e contraste WCAG AA no modo escuro.
+   - [`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js) — Modal `Usuários` (`GET /api/auth/usuarios`) visível para `ADMIN`, modal estilizado de confirmação substituindo `window.confirm()`, acessibilidade (`role="dialog"`, `aria-modal`, `aria-live="polite"`, fechamento por `Esc`/backdrop e foco), alternador de visibilidade de senha, badge de modo de persistência (`PostgreSQL` vs `Fallback Memória`), renomeação `#banner-recomendacao` e contraste WCAG AA no modo escuro.
 5. **Scripts, Verificador de Sintaxe, Testes Isolados e CI:**
    - [`package.json`](./package.json), [`src/tests/check-syntax.js`](./src/tests/check-syntax.js), [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) e [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — Correção de `db:setup` (`prisma migrate deploy && prisma db seed`), criação de `npm run check`, limpeza automática dos dados temporários de teste no bloco `finally`, ampliação para **`28/28` testes aprovados** (incluindo corrida concorrente `CA10`, privacidade/RBAC `CA11`, validação `CA12`, rollback ACID e rate limit `429`) e pipeline CI no GitHub Actions.
 
@@ -373,7 +373,7 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
 
 ---
 
-### 📌 Interação #17 — Refinamento de RBAC no Check-out (`ADMIN` só cancela reservas alheias) e Avaliação Opcional
+### Interação #17 — Refinamento de RBAC no Check-out (`ADMIN` só cancela reservas alheias) e Avaliação Opcional
 
 #### Prompts Exatos Utilizados na Conversa
 1. **Apontamento em Teste Manual (Human-in-the-Loop):**
@@ -384,5 +384,39 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
 #### Artefatos Atualizados
 1. [`docs/SPEC.md`](./docs/SPEC.md) — Atualização de `RN05.3` e `CA11` formalizando que check-in, check-out e avaliação são exclusivos do titular da reserva, enquanto `ADMIN` pode apenas cancelar reservas alheias ou sem titular.
 2. [`src/services/reserva.service.js`](./src/services/reserva.service.js) — `validarPermissaoMutacaoReserva(reserva, usuarioAutenticado, tipoAcao)` bloqueia com `403 Forbidden` tentativas de `ADMIN` realizar `CHECKIN` ou `CHECKOUT` em reservas que não sejam suas, mantendo `CANCELAR` autorizado; em `realizarCheckOut`, o campo `autor` da avaliação utiliza `usuarioAutenticado.nome`.
-3. [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Renomeação do botão para **`👋 Fazer Check-out`**, ocultação de check-in/check-out para `ADMIN` em reservas de terceiros (exibindo apenas `🚫 Cancelar Reserva`), e checkbox opcional *"Quero avaliar o ambiente agora (opcional)"* no modal de check-out permitindo liberar a vaga diretamente sem avaliar.
+3. [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Renomeação do botão para **`Fazer Check-out`**, ocultação de check-in/check-out para `ADMIN` em reservas de terceiros (exibindo apenas `Cancelar Reserva`), e checkbox opcional *"Quero avaliar o ambiente agora (opcional)"* no modal de check-out permitindo liberar a vaga diretamente sem avaliar.
 4. [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js) — Adição do teste `API 25` validando `403` para `ADMIN` em check-in/check-out alheio, `200` para cancelamento administrativo e `200` (`avaliacaoCriada: null`) para check-out direto do titular (**`29/29` testes aprovados**).
+
+---
+
+### Interação #18 — Remoção de Rótulo Redundante em Reservas e Substituição Integral de Emojis por Ícones SVG e Imagens Personalizadas
+
+#### Prompt Exato Utilizado na Conversa
+> `"remova isso Gestão Admin (check-out exclusivo do titular) e tambem susbtitua em todo lugar q for possível neste repositório, os emojis por icones e imagens personalizadas"`
+
+#### Artefatos Criados / Modificados
+1. **Ativos Visuais Personalizados (`public/images/`):**
+   - [`public/images/logo-spotstudy.svg`](./public/images/logo-spotstudy.svg) — Logotipo vetorial geométrico do SpotStudy (usado na navbar, favicon, rodapé e cabeçalhos Markdown).
+   - [`public/images/empty-state.svg`](./public/images/empty-state.svg) — Ilustração vetorial de estado vazio para buscas sem resultado.
+   - [`public/images/badge-verde.svg`](./public/images/badge-verde.svg), [`public/images/badge-amarelo.svg`](./public/images/badge-amarelo.svg) e [`public/images/badge-vermelho.svg`](./public/images/badge-vermelho.svg) — Badges vetoriais customizados do semáforo de lotação.
+   - [`public/images/espaco-biblioteca.jpg`](./public/images/espaco-biblioteca.jpg), [`public/images/espaco-cafeteria.jpg`](./public/images/espaco-cafeteria.jpg) e [`public/images/espaco-coworking.jpg`](./public/images/espaco-coworking.jpg) — Capas ilustradas personalizadas para cada categoria de espaço exibidas nos cards e no modal de detalhes.
+2. **Biblioteca de Ícones SVG e Atualização da UI:**
+   - [`public/js/icons.js`](./public/js/icons.js) — Registro centralizado de ícones SVG vetoriais (`currentColor`, acessíveis com `aria-hidden="true"` e zero dependências externas).
+   - [`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js) — Remoção do texto `"Gestão Admin (check-out exclusivo do titular)"` e de códigos internos de especificação visíveis na UI (`RN01`/`RN05`/`RN06`), substituição de 100% dos emojis por ícones SVG customizados, integração das capas ilustradas por categoria e controle da fila de *toasts* (limite máximo de `5` notificações simultâneas removendo a mais antiga, tempo adaptativo de leitura de `3,5s` a `7,5s`, pausa ao passar o mouse e botão de fechamento manual).
+3. **Backend, Seed, Testes e Documentação:**
+   - [`src/services/espaco.service.js`](./src/services/espaco.service.js) (`semaforo.icone` atualizado para `status-verde` / `status-amarelo` / `status-vermelho`), [`src/server.js`](./src/server.js), [`src/lib/prisma.js`](./src/lib/prisma.js), [`prisma/seed.js`](./prisma/seed.js), [`src/tests/check-syntax.js`](./src/tests/check-syntax.js), [`src/tests/validacao-criterios.test.js`](./src/tests/validacao-criterios.test.js), [`README.md`](./README.md), [`AGENTS.md`](./AGENTS.md), [`docs/SPEC.md`](./docs/SPEC.md), [`docs/arquitetura.md`](./docs/arquitetura.md), [`docs/TASKS.md`](./docs/TASKS.md) e [`DOCUMENTACAO_IA.md`](./DOCUMENTACAO_IA.md) — Remoção integral de emojis em todo o repositório.
+
+---
+
+### Interação #19 — Limpeza da Navbar, Controle da Fila de Toasts e Efeito Fluido Viscoelástico nos Cards
+
+#### Prompts Exatos Utilizados na Conversa
+1. > `"remova isso tambem (RN06). Ao fazer Check-out, a vaga é liberada na hora!"`
+2. > `"adicione um limite para toasts, tipo 5 na tela, o mais novo exclui o antigo e tambem limite de tempo o suficiente para ler"`
+3. > `"remova este subtitulo"` *(referindo-se ao subtítulo truncado sob `SpotStudy` na navbar)*
+4. > `"estava pensando, como todo o site é separado por 'cards', esses quadros com as informacoes podia ter leves animacoes de hover, com crescimento, talvez algo q lembre liquido com cores e efeitos de distorçao como mexer em algo n 100% sólido nem liquido, mas tudo bem leve, para n causar estranheza, e taqmbem facil de reconfigurar caso necessario"`
+
+#### Artefatos Criados / Modificados
+1. [`public/js/fluid-cards.js`](./public/js/fluid-cards.js) e [`public/css/styles.css`](./public/css/styles.css) — Motor viscoelástico configurável (`SpotFluid.config` / `SpotFluid.reconfigurar()` e variáveis `--fluid-*`) com crescimento suave (`1.015x`), inclinação 3D amortecida, micro-distorção de cisalhamento proporcional à velocidade do cursor, reflexo líquido cromático e refração na borda (`1.5px`), respeitando `prefers-reduced-motion`.
+2. [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Remoção do subtítulo truncado da navbar e de códigos internos visíveis (`RN01`/`RN05`/`RN06`), fila de *toasts* limitada a `5` notificações simultâneas com duração adaptativa de leitura (`3,5s`–`7,5s`), pausa no *hover* e botão de fechamento manual, além da aplicação das classes `.card-fluido` e `.card-fluido-painel` com tonalidades harmonizadas ao contexto.
+3. Validação integral com `npm run check` (`22/22` arquivos JS) e `npm test` (`29/29` testes aprovados).

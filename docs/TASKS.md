@@ -17,11 +17,11 @@ Todos os commits realizados pela dupla devem seguir estritamente o formato `<tip
 - `refactor:` melhorias de estrutura de código sem alteração de comportamento externo.
 
 ### Colunas do Quadro Kanban (GitHub Projects)
-1. **📋 Backlog:** Todas as tarefas mapeadas na especificação aguardando início da fase correspondente.
-2. **🎯 To Do (Fase Atual):** Cards liberados após aprovação humana da fase anterior.
-3. **⚡ In Progress:** Tarefas em desenvolvimento ativo pela dupla com assistência da IA.
-4. **🔍 Code Review (Human-in-the-Loop):** Código gerado submetido à inspeção rigorosa da dupla (validação de `try/catch`, status HTTP, regras de negócio e segurança).
-5. **✅ Done:** Tarefa validada, testada e integrada via commit semântico.
+1. **Backlog:** Todas as tarefas mapeadas na especificação aguardando início da fase correspondente.
+2. **To Do (Fase Atual):** Cards liberados após aprovação humana da fase anterior.
+3. **In Progress:** Tarefas em desenvolvimento ativo pela dupla com assistência da IA.
+4. **Code Review (Human-in-the-Loop):** Código gerado submetido à inspeção rigorosa da dupla (validação de `try/catch`, status HTTP, regras de negócio e segurança).
+5. **Done:** Tarefa validada, testada e integrada via commit semântico.
 
 ---
 
@@ -32,72 +32,72 @@ Todos os commits realizados pela dupla devem seguir estritamente o formato `<tip
 
 ---
 
-### 🏁 FASE 0: Especificação e Arquitetura (Spec-Driven Development) — *[APROVADA]*
+### FASE 0: Especificação e Arquitetura (Spec-Driven Development) — *[APROVADA]*
 **Objetivo:** Definir 100% das regras de negócio, arquitetura em camadas, modelagem relacional, contratos REST e planejamento antes de escrever qualquer linha de código executável.
 
 | ID do Card | Título do Card (GitHub Projects) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `TASK-01` | Elaborar Especificação Funcional e Regras do Semáforo (`docs/SPEC.md`) | Dupla (Conjunto) | `docs(spec)` | ✅ Concluído |
-| `TASK-02` | Definir Arquitetura em Camadas, MER e Contratos da API (`docs/arquitetura.md`) | Dupla (Conjunto) | `docs(arch)` | ✅ Concluído |
-| `TASK-03` | Estruturar Plano Incremental e Cards do Kanban (`docs/TASKS.md`) | Dupla (Conjunto) | `docs(tasks)` | ✅ Concluído |
-| `TASK-04` | Criar Guia do Projeto (`README.md`) e Diário Analítico de IA (`DOCUMENTACAO_IA.md`) | Dupla (Conjunto) | `docs(readme)` | ✅ Concluído |
+| `TASK-01` | Elaborar Especificação Funcional e Regras do Semáforo (`docs/SPEC.md`) | Dupla (Conjunto) | `docs(spec)` | Concluído |
+| `TASK-02` | Definir Arquitetura em Camadas, MER e Contratos da API (`docs/arquitetura.md`) | Dupla (Conjunto) | `docs(arch)` | Concluído |
+| `TASK-03` | Estruturar Plano Incremental e Cards do Kanban (`docs/TASKS.md`) | Dupla (Conjunto) | `docs(tasks)` | Concluído |
+| `TASK-04` | Criar Guia do Projeto (`README.md`) e Diário Analítico de IA (`DOCUMENTACAO_IA.md`) | Dupla (Conjunto) | `docs(readme)` | Concluído |
 
 ---
 
-### 🐳 FASE 1: Infraestrutura Docker, Setup Node.js e Modelagem Prisma ORM — *[APROVADA]*
+### FASE 1: Infraestrutura Docker, Setup Node.js e Modelagem Prisma ORM — *[APROVADA]*
 **Objetivo:** Configurar o ambiente Node.js LTS (22.x–24.x) com Express e Nodemon, provisionar o PostgreSQL 16 via Docker Compose com volume nomeado e implementar o `prisma/schema.prisma` com relacionamentos `1:N` e script de Seed inicial.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-05` | Configurar `.gitignore`, `.env.example` e `package.json` (Express, Prisma, Nodemon) | Verificar engine Node >= 22, script `dev` com `nodemon` e exclusão de `.env` e `node_modules` no Git. | Dev A | `chore(setup)` | ✅ Concluído |
-| `TASK-06` | Criar `docker-compose.yml` com PostgreSQL 16 e volume nomeado | Garantir uso de variáveis de ambiente, `healthcheck` e volume persistente `pgdata_waze_estudo`. | Dev B | `chore(docker)` | ✅ Concluído |
-| `TASK-07` | Implementar `prisma/schema.prisma` (`Espaco`, `Reserva`, `AvaliacaoCrowdsourcing`) | Validar relacionamentos `1:N`, Enums (`TipoEspaco`, `NivelSilencio`, `StatusReserva`, `PercepcaoLotacao`) e `onDelete: Cascade`. | Dev A | `feat(prisma)` | ✅ Concluído |
-| `TASK-08` | Criar cliente singleton `src/lib/prisma.js` e script `prisma/seed.js` com dados realistas | Garantir seed idempotente com Bibliotecas, Cafeterias e Coworkings em diferentes faixas do semáforo (🟢, 🟡, 🔴). | Dev B | `feat(seed)` | ✅ Concluído |
+| `TASK-05` | Configurar `.gitignore`, `.env.example` e `package.json` (Express, Prisma, Nodemon) | Verificar engine Node >= 22, script `dev` com `nodemon` e exclusão de `.env` e `node_modules` no Git. | Dev A | `chore(setup)` | Concluído |
+| `TASK-06` | Criar `docker-compose.yml` com PostgreSQL 16 e volume nomeado | Garantir uso de variáveis de ambiente, `healthcheck` e volume persistente `pgdata_waze_estudo`. | Dev B | `chore(docker)` | Concluído |
+| `TASK-07` | Implementar `prisma/schema.prisma` (`Espaco`, `Reserva`, `AvaliacaoCrowdsourcing`) | Validar relacionamentos `1:N`, Enums (`TipoEspaco`, `NivelSilencio`, `StatusReserva`, `PercepcaoLotacao`) e `onDelete: Cascade`. | Dev A | `feat(prisma)` | Concluído |
+| `TASK-08` | Criar cliente singleton `src/lib/prisma.js` e script `prisma/seed.js` com dados realistas | Garantir seed idempotente com Bibliotecas, Cafeterias e Coworkings em diferentes faixas do semáforo (`VERDE`, `AMARELO`, `VERMELHO`). | Dev B | `feat(seed)` | Concluído |
 
 ---
 
-### 🧠 FASE 2: Backend Core — Espaços, Semáforo em Tempo Real, Filtros e Crowdsourcing — *[APROVADA]*
+### FASE 2: Backend Core — Espaços, Semáforo em Tempo Real, Filtros e Crowdsourcing — *[APROVADA]*
 **Objetivo:** Construir a estrutura do servidor Express e as camadas (`routes`, `controllers`, `services`) para listagem de espaços com cálculo dinâmico do semáforo, filtros inteligentes e envio de relatos colaborativos.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-09` | Configurar servidor Express (`src/app.js` e `src/server.js`) e rota `/api/health` | Validar middlewares (`express.json()`, CORS/arquivos estáticos) e resposta `200 OK`. | Dev A | `feat(server)` | ✅ Concluído |
-| `TASK-10` | Implementar `espaco.service.js` com algoritmo do Semáforo (🟢 <60%, 🟡 60-89%, 🔴 >=90%) e Filtros | Verificar cálculo exato combinando reservas ativas e relatos recentes, além dos filtros (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`). | Dev A | `feat(espacos)` | ✅ Concluído |
-| `TASK-11` | Implementar `espaco.controller.js` e `espaco.routes.js` (`GET /api/espacos`, `GET /:id`, `POST /`) | Auditar presença obrigatória de `try/catch` em todos os métodos e códigos HTTP (`200`, `201`, `400`, `404`, `500`). | Dev B | `feat(espacos)` | ✅ Concluído |
-| `TASK-12` | Implementar endpoints de Crowdsourcing (`GET` e `POST /api/espacos/:id/avaliacoes`) | Validar Enums de barulho e percepção de lotação; garantir retorno `400` para dados inválidos e `404` se o espaço não existir. | Dev B | `feat(crowdsourcing)` | ✅ Concluído |
+| `TASK-09` | Configurar servidor Express (`src/app.js` e `src/server.js`) e rota `/api/health` | Validar middlewares (`express.json()`, CORS/arquivos estáticos) e resposta `200 OK`. | Dev A | `feat(server)` | Concluído |
+| `TASK-10` | Implementar `espaco.service.js` com algoritmo do Semáforo (`VERDE` <60%, `AMARELO` 60-89%, `VERMELHO` >=90%) e Filtros | Verificar cálculo exato combinando reservas ativas e relatos recentes, além dos filtros (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`). | Dev A | `feat(espacos)` | Concluído |
+| `TASK-11` | Implementar `espaco.controller.js` e `espaco.routes.js` (`GET /api/espacos`, `GET /:id`, `POST /`) | Auditar presença obrigatória de `try/catch` em todos os métodos e códigos HTTP (`200`, `201`, `400`, `404`, `500`). | Dev B | `feat(espacos)` | Concluído |
+| `TASK-12` | Implementar endpoints de Crowdsourcing (`GET` e `POST /api/espacos/:id/avaliacoes`) | Validar Enums de barulho e percepção de lotação; garantir retorno `400` para dados inválidos e `404` se o espaço não existir. | Dev B | `feat(crowdsourcing)` | Concluído |
 
 ---
 
-### 🪑 FASE 3: Backend Reservas — Reserva Rápida (2 a 4h), Check-in e Check-out Colaborativo — *[APROVADA]*
+### FASE 3: Backend Reservas — Reserva Rápida (2 a 4h), Check-in e Check-out Colaborativo — *[APROVADA]*
 **Objetivo:** Implementar o módulo completo de reservas de assentos/bancadas com validação de blocos de 2 a 4 horas, prevenção de overbooking e transições de Check-in/Check-out integradas ao Crowdsourcing.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-13` | Implementar `reserva.service.js` (Criação de reserva 2–4h e bloqueio de lotação 100%) | Garantir rejeição se `duracaoHoras` não for `2`, `3` ou `4`, se o espaço estiver 100% ocupado ou se o assento específico já estiver em uso. | Dev A | `feat(reservas)` | ✅ Concluído |
-| `TASK-14` | Implementar fluxos de Check-in, Check-out (com avaliação atômica) e Cancelamento no Service | Usar `prisma.$transaction` no Check-out quando houver avaliação de crowdsourcing anexada, liberando a vaga imediatamente. | Dev B | `feat(checkout)` | ✅ Concluído |
-| `TASK-15` | Implementar `reserva.controller.js` e `reserva.routes.js` (`GET`, `POST`, `PATCH`) | Auditar blocos `try/catch`, mensagens de erro claras e códigos HTTP semânticos (`200`, `201`, `400`, `404`, `500`). | Dev A & B | `feat(reservas)` | ✅ Concluído |
+| `TASK-13` | Implementar `reserva.service.js` (Criação de reserva 2–4h e bloqueio de lotação 100%) | Garantir rejeição se `duracaoHoras` não for `2`, `3` ou `4`, se o espaço estiver 100% ocupado ou se o assento específico já estiver em uso. | Dev A | `feat(reservas)` | Concluído |
+| `TASK-14` | Implementar fluxos de Check-in, Check-out (com avaliação atômica) e Cancelamento no Service | Usar `prisma.$transaction` no Check-out quando houver avaliação de crowdsourcing anexada, liberando a vaga imediatamente. | Dev B | `feat(checkout)` | Concluído |
+| `TASK-15` | Implementar `reserva.controller.js` e `reserva.routes.js` (`GET`, `POST`, `PATCH`) | Auditar blocos `try/catch`, mensagens de erro claras e códigos HTTP semânticos (`200`, `201`, `400`, `404`, `500`). | Dev A & B | `feat(reservas)` | Concluído |
 
 ---
 
-### 💻 FASE 4: Frontend — Interface Web Responsiva e Integração via Fetch API — *[APROVADA]*
+### FASE 4: Frontend — Interface Web Responsiva e Integração via Fetch API — *[APROVADA]*
 **Objetivo:** Construir uma interface web limpa, moderna e responsiva que consuma todos os endpoints da API via `Fetch API`, exibindo o semáforo visual, filtros dinâmicos, modal de reserva rápida, painel de check-in/check-out e relatos colaborativos.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-16` | Estruturar layout HTML5 + estilização moderna (Tailwind CSS / CSS3) com Semáforo Visual | Verificar acessibilidade, responsividade mobile/desktop, badges 🟢/🟡/🔴 e barra de filtros inteligentes. | Dev B | `feat(ui)` | ✅ Concluído |
-| `TASK-17` | Implementar cliente JS (`Fetch API`) para listagem de espaços, filtros dinâmicos e estados de `loading` | Garantir tratamento visual de carregamento (spinners/skeletons) e tratamento de erros de rede (`try/catch` no frontend). | Dev A | `feat(frontend)` | ✅ Concluído |
-| `TASK-18` | Implementar modais e fluxos interativos de Reserva Rápida (2–4h), Check-in/Check-out e Relato Crowdsourcing | Validar atualização imediata do semáforo na tela após reservar, fazer check-out ou enviar relato, com feedback via Toast. | Dev A & B | `feat(frontend)` | ✅ Concluído |
+| `TASK-16` | Estruturar layout HTML5 + estilização moderna (Tailwind CSS / CSS3) com Semáforo Visual | Verificar acessibilidade, responsividade mobile/desktop, badges de semáforo (`VERDE`/`AMARELO`/`VERMELHO`) e barra de filtros inteligentes. | Dev B | `feat(ui)` | Concluído |
+| `TASK-17` | Implementar cliente JS (`Fetch API`) para listagem de espaços, filtros dinâmicos e estados de `loading` | Garantir tratamento visual de carregamento (spinners/skeletons) e tratamento de erros de rede (`try/catch` no frontend). | Dev A | `feat(frontend)` | Concluído |
+| `TASK-18` | Implementar modais e fluxos interativos de Reserva Rápida (2–4h), Check-in/Check-out e Relato Crowdsourcing | Validar atualização imediata do semáforo na tela após reservar, fazer check-out ou enviar relato, com feedback via Toast. | Dev A & B | `feat(frontend)` | Concluído |
 
 ---
 
-### 🔍 FASE 5: Testes End-to-End, Auditoria de Code Review e Fechamento Acadêmico — *[CONCLUÍDA]*
+### FASE 5: Testes End-to-End, Auditoria de Code Review e Fechamento Acadêmico — *[CONCLUÍDA]*
 **Objetivo:** Validar todos os critérios de aceitação (`CA01` a `CA05`), registrar os Code Reviews completos no `DOCUMENTACAO_IA.md` e organizar as evidências do Kanban em `docs/kanban-prints/`.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-19` | Executar bateria de testes de integração da API e validar Critérios de Aceitação (`SPEC.md`) | Testar cenários de sucesso (`200`, `201`) e de borda/erro (`400` duração inválida, `400` lotado, `404` ID inexistente). | Dupla (Conjunto) | `test(api)` | ✅ Concluído |
-| `TASK-20` | Finalizar `DOCUMENTACAO_IA.md` com análise crítica de todos os prompts e intervenções de Code Review | Garantir registro detalhado de cada fase, pontos auditados pela dupla e aprendizados de Engenharia de Software assistida por IA. | Dupla (Conjunto) | `docs(ia-review)` | ✅ Concluído |
-| `TASK-21` | Salvar capturas de tela da evolução do GitHub Projects em `docs/kanban-prints/` | Verificar presença dos prints de início, meio e conclusão do quadro Kanban. | Dupla (Conjunto) | `docs(kanban)` | 📌 Guia Pronto |
+| `TASK-19` | Executar bateria de testes de integração da API e validar Critérios de Aceitação (`SPEC.md`) | Testar cenários de sucesso (`200`, `201`) e de borda/erro (`400` duração inválida, `400` lotado, `404` ID inexistente). | Dupla (Conjunto) | `test(api)` | Concluído |
+| `TASK-20` | Finalizar `DOCUMENTACAO_IA.md` com análise crítica de todos os prompts e intervenções de Code Review | Garantir registro detalhado de cada fase, pontos auditados pela dupla e aprendizados de Engenharia de Software assistida por IA. | Dupla (Conjunto) | `docs(ia-review)` | Concluído |
+| `TASK-21` | Salvar capturas de tela da evolução do GitHub Projects em `docs/kanban-prints/` | Verificar presença dos prints de início, meio e conclusão do quadro Kanban. | Dupla (Conjunto) | `docs(kanban)` | Guia Pronto |
 
 ---
 
@@ -108,64 +108,64 @@ Todos os commits realizados pela dupla devem seguir estritamente o formato `<tip
 
 ---
 
-### 📜 FASE 6 (Parte 2): Governança `AGENTS.md` e Especificação SDD das Melhorias — *[APROVADA & CONCLUÍDA]*
+### FASE 6 (Parte 2): Governança `AGENTS.md` e Especificação SDD das Melhorias — *[APROVADA & CONCLUÍDA]*
 **Objetivo:** Formalizar as regras de governança de IA (`AGENTS.md`) e atualizar os contratos de especificação (`SPEC.md`, `arquitetura.md`, `TASKS.md`) antes de alterar `prisma/schema.prisma` ou código de produção.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-22` | Criar `AGENTS.md` com diretrizes de arquitetura, domínio, anonimização e SDD | Auditar cobertura das 4 camadas, paridade Prisma/Fallback e invariantes `RN01`–`RN04`. | Dupla (Conjunto) | `docs(agents)` | ✅ Concluído |
-| `TASK-23` | Atualizar `docs/SPEC.md` e `docs/arquitetura.md` com Auth RBAC (`USUARIO`/`ADMIN`), Expiração, CRUD e UX | Verificar MER da entidade `Usuario`, tabela de contas Seed, contratos `/api/auth` e critérios `CA06`–`CA09`. | Dupla (Conjunto) | `docs(spec-p2)` | ✅ Concluído |
+| `TASK-22` | Criar `AGENTS.md` com diretrizes de arquitetura, domínio, anonimização e SDD | Auditar cobertura das 4 camadas, paridade Prisma/Fallback e invariantes `RN01`–`RN04`. | Dupla (Conjunto) | `docs(agents)` | Concluído |
+| `TASK-23` | Atualizar `docs/SPEC.md` e `docs/arquitetura.md` com Auth RBAC (`USUARIO`/`ADMIN`), Expiração, CRUD e UX | Verificar MER da entidade `Usuario`, tabela de contas Seed, contratos `/api/auth` e critérios `CA06`–`CA09`. | Dupla (Conjunto) | `docs(spec-p2)` | Concluído |
 
 ---
 
-### 🔐 FASE 7 (Parte 2): Modelagem `Usuario`, Seed de Contas (Usuários/Admins) e Autenticação Nativa — *[CONCLUÍDA]*
+### FASE 7 (Parte 2): Modelagem `Usuario`, Seed de Contas (Usuários/Admins) e Autenticação Nativa — *[CONCLUÍDA]*
 **Objetivo:** Evoluir `prisma/schema.prisma` com o model `Usuario` (`USUARIO` | `ADMIN`), sincronizar `prisma/seed.js` + `src/lib/memoria-fallback.js` e implementar autenticação segura com `crypto.scrypt` + Token `HMAC-SHA256` e middlewares RBAC.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-24` | Evoluir `prisma/schema.prisma` com model `Usuario` e migration + sincronizar `memoria-fallback.js` | Validar `@unique` no e-mail, `onDelete: SetNull` em `Reserva`/`Avaliacao` e paridade total no fallback em memória. | Dev A | `feat(prisma)` | ✅ Concluído |
-| `TASK-25` | Atualizar `prisma/seed.js` com contas iniciais de `ADMIN` e `USUARIO` vinculadas | Garantir senhas com hash `scrypt` real, limpeza idempotente na ordem correta de FKs e credenciais documentadas. | Dev B | `feat(seed)` | ✅ Concluído |
-| `TASK-26` | Implementar `auth.service.js`, `auth.middleware.js`, `auth.controller.js` e `auth.routes.js` (`/api/auth`) | Auditar `timingSafeEqual`, não exposição de `senhaHash`, bloqueio de auto-promoção a `ADMIN` e status `401`/`403`/`409`. | Dev A & B | `feat(auth)` | ✅ Concluído |
+| `TASK-24` | Evoluir `prisma/schema.prisma` com model `Usuario` e migration + sincronizar `memoria-fallback.js` | Validar `@unique` no e-mail, `onDelete: SetNull` em `Reserva`/`Avaliacao` e paridade total no fallback em memória. | Dev A | `feat(prisma)` | Concluído |
+| `TASK-25` | Atualizar `prisma/seed.js` com contas iniciais de `ADMIN` e `USUARIO` vinculadas | Garantir senhas com hash `scrypt` real, limpeza idempotente na ordem correta de FKs e credenciais documentadas. | Dev B | `feat(seed)` | Concluído |
+| `TASK-26` | Implementar `auth.service.js`, `auth.middleware.js`, `auth.controller.js` e `auth.routes.js` (`/api/auth`) | Auditar `timingSafeEqual`, não exposição de `senhaHash`, bloqueio de auto-promoção a `ADMIN` e status `401`/`403`/`409`. | Dev A & B | `feat(auth)` | Concluído |
 
 ---
 
-### ⚙️ FASE 8 (Parte 2): Backend — Expiração Automática, CRUD Completo de Espaços e Ordenação — *[CONCLUÍDA]*
+### FASE 8 (Parte 2): Backend — Expiração Automática, CRUD Completo de Espaços e Ordenação — *[CONCLUÍDA]*
 **Objetivo:** Implementar reconciliação automática de reservas vencidas (`RN06`), rotas administrativas `PATCH/DELETE /api/espacos/:id` (`RN07`), proteção de titularidade nas reservas e validação estrita de `corSemaforo` e `ordenarPor`.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-27` | Implementar expiração automática de reservas vencidas (`CONCLUIDA` / `CANCELADA`) em `reserva.service.js` | Garantir liberação imediata de assentos cujo `dataHoraFimPrevista <= agora` e proteção `403` entre usuários distintos. | Dev A | `feat(reservas)` | ✅ Concluído |
-| `TASK-28` | Implementar `PATCH` e `DELETE /api/espacos/:id` (protegidos por `ADMIN`) + ordenação e validação `corSemaforo` | Validar bloqueio `400` ao reduzir capacidade abaixo das reservas ativas e retorno `400` para filtros/ordenação inválidos. | Dev B | `feat(espacos)` | ✅ Concluído |
+| `TASK-27` | Implementar expiração automática de reservas vencidas (`CONCLUIDA` / `CANCELADA`) em `reserva.service.js` | Garantir liberação imediata de assentos cujo `dataHoraFimPrevista <= agora` e proteção `403` entre usuários distintos. | Dev A | `feat(reservas)` | Concluído |
+| `TASK-28` | Implementar `PATCH` e `DELETE /api/espacos/:id` (protegidos por `ADMIN`) + ordenação e validação `corSemaforo` | Validar bloqueio `400` ao reduzir capacidade abaixo das reservas ativas e retorno `400` para filtros/ordenação inválidos. | Dev B | `feat(espacos)` | Concluído |
 
 ---
 
-### 🎨 FASE 9 (Parte 2): Frontend — Login/RBAC, Mapa Visual de Assentos, Recomendação, Favoritos e Modo Escuro — *[CONCLUÍDA]*
+### FASE 9 (Parte 2): Frontend — Login/RBAC, Mapa Visual de Assentos, Recomendação, Favoritos e Modo Escuro — *[CONCLUÍDA]*
 **Objetivo:** Evoluir a interface web (`public/`) com modal de Login/Cadastro, controles exclusivos para `ADMIN`, seletor visual interativo de assentos livres/ocupados, card de Recomendação Agora, Favoritos, Auto-Sync (`30s`), Modo Escuro e tempo restante nas reservas.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-29` | Integrar sessão de Login/Cadastro e visibilidade condicional `ADMIN` na UI | Verificar envio automático de `Bearer <token>` em `requisitarApi`, preenchimento automático do usuário logado e `escaparHtml()`. | Dev A | `feat(ui-auth)` | ✅ Concluído |
-| `TASK-30` | Implementar Mapa Visual de Assentos no modal de reserva, Edição/Exclusão de Espaços e Tempo Restante | Testar bloqueio visual de assentos ocupados, clique rápido nos assentos livres e contador regressivo nas reservas ativas. | Dev B | `feat(ui-assentos)` | ✅ Concluído |
-| `TASK-31` | Implementar Card "Recomendação Agora", Ordenação, Favoritos (`⭐`), Auto-Sync (`30s`) e Modo Escuro | Garantir persistência de favoritos e tema no `localStorage`, ordenação combinada com filtros e *toggle* limpo de sincronização. | Dev A & B | `feat(ui)` | ✅ Concluído |
+| `TASK-29` | Integrar sessão de Login/Cadastro e visibilidade condicional `ADMIN` na UI | Verificar envio automático de `Bearer <token>` em `requisitarApi`, preenchimento automático do usuário logado e `escaparHtml()`. | Dev A | `feat(ui-auth)` | Concluído |
+| `TASK-30` | Implementar Mapa Visual de Assentos no modal de reserva, Edição/Exclusão de Espaços e Tempo Restante | Testar bloqueio visual de assentos ocupados, clique rápido nos assentos livres e contador regressivo nas reservas ativas. | Dev B | `feat(ui-assentos)` | Concluído |
+| `TASK-31` | Implementar Card "Recomendação Agora", Ordenação, Favoritos, Auto-Sync (`30s`) e Modo Escuro | Garantir persistência de favoritos e tema no `localStorage`, ordenação combinada com filtros e *toggle* limpo de sincronização. | Dev A & B | `feat(ui)` | Concluído |
 
 ---
 
-### 🧪 FASE 10 (Parte 2): Testes Automatizados E2E da Parte 2 e Auditoria Final — *[CONCLUÍDA]*
+### FASE 10 (Parte 2): Testes Automatizados E2E da Parte 2 e Auditoria Final — *[CONCLUÍDA]*
 **Objetivo:** Expandir `src/tests/validacao-criterios.test.js` cobrindo autenticação, RBAC (`401`/`403`), expiração automática, CRUD de espaços e filtros/ordenação, registrando o Code Review completo em `DOCUMENTACAO_IA.md`.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-32` | Expandir suíte `npm test` com cenários E2E da Parte 2 (`CA06` a `CA09`) e finalizar `DOCUMENTACAO_IA.md` | Comprovar 100% de aprovação (`22/22`) dos testes da Parte 1 + Parte 2 no PostgreSQL e no Fallback em Memória. | Dupla (Conjunto) | `test(parte2)` | ✅ Concluído |
+| `TASK-32` | Expandir suíte `npm test` com cenários E2E da Parte 2 (`CA06` a `CA09`) e finalizar `DOCUMENTACAO_IA.md` | Comprovar 100% de aprovação (`22/22`) dos testes da Parte 1 + Parte 2 no PostgreSQL e no Fallback em Memória. | Dupla (Conjunto) | `test(parte2)` | Concluído |
 
 ---
 
-### 🛡️ FASE 11 (Parte 2 — Hardening): Auditoria Técnica, Atomicidade ACID, Segurança, A11y e CI — *[CONCLUÍDA]*
-**Objetivo:** Implementar o plano de 10 melhorias identificadas na auditoria do repositório: transações ACID reais, índice único parcial contra *overbooking*, hardening HTTP/*rate limit*, mascaramento de e-mails, validações numéricas, reconexão automática do PostgreSQL, painel administrativo de usuários, A11y/dark mode, testes isolados e CI.
+### FASE 11 (Parte 2 — Hardening & Identidade Visual): Auditoria Técnica, Atomicidade ACID, Segurança, A11y, Ícones SVG e CI — *[CONCLUÍDA]*
+**Objetivo:** Implementar o plano de 10 melhorias identificadas na auditoria do repositório (transações ACID reais, índice único parcial contra *overbooking*, hardening HTTP/*rate limit*, mascaramento de e-mails, validações numéricas, reconexão automática do PostgreSQL, painel administrativo de usuários, A11y/dark mode, testes isolados e CI), além do refinamento de RBAC no check-out e substituição integral de emojis por ícones SVG e ilustrações personalizadas.
 
 | ID do Card | Título do Card (GitHub Projects) | Critérios de Revisão (Code Review) | Responsável Sugerido | Tipo de Commit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TASK-33` | Implementar `$transaction` ACID real, reconexão automática no `prisma.js` e índice único parcial no PostgreSQL | Validar *rollback* real no PostgreSQL e no fallback em memória + transparência de `modoPersistencia` em `/api/health`. | Dev A | `fix(db)` | ✅ Concluído |
-| `TASK-34` | Adicionar headers defensivos, *rate limiting* em `/api/auth`, validação de `AUTH_SECRET` e limites de entrada | Testar `429 Too Many Requests`, `400` para `valorConsumoMinimo` inválido e omissão de `detalhes` em `NODE_ENV=production`. | Dev A | `feat(security)` | ✅ Concluído |
-| `TASK-35` | Reforçar RBAC em reservas sem titular (`403`) e mascarar e-mails de terceiros | Confirmar que apenas o titular e `ADMIN` veem e-mail completo e apenas `ADMIN` gerencia reservas sem `usuarioId`. | Dev B | `fix(privacy)` | ✅ Concluído |
-| `TASK-36` | Criar Painel Admin de Usuários, A11y (`Esc`/backdrop/ARIA), modal de confirmação, toggle de senha e contraste Dark Mode | Validar fechamento por teclado, remoção de `window.confirm()`, exibição de `GET /api/auth/usuarios` e contraste em badges. | Dev B | `feat(ui-a11y)` | ✅ Concluído |
-| `TASK-37` | Isolar limpeza de testes E2E, corrigir `db:setup`, adicionar `npm run check`, CI (`.github/workflows/ci.yml`) e sincronizar docs | Comprovar 100% de aprovação (`28/28`) da suíte ampliada no PostgreSQL e Fallback sem deixar dados residuais no banco. | Dupla (Conjunto) | `test(ci)` | ✅ Concluído |
+| `TASK-33` | Implementar `$transaction` ACID real, reconexão automática no `prisma.js` e índice único parcial no PostgreSQL | Validar *rollback* real no PostgreSQL e no fallback em memória + transparência de `modoPersistencia` em `/api/health`. | Dev A | `fix(db)` | Concluído |
+| `TASK-34` | Adicionar headers defensivos, *rate limiting* em `/api/auth`, validação de `AUTH_SECRET` e limites de entrada | Testar `429 Too Many Requests`, `400` para `valorConsumoMinimo` inválido e omissão de `detalhes` em `NODE_ENV=production`. | Dev A | `feat(security)` | Concluído |
+| `TASK-35` | Reforçar RBAC nas reservas (`ADMIN` só cancela reserva alheia; `403` em check-in/check-out) e mascarar e-mails | Confirmar exclusividade de check-in/check-out/avaliação pelo titular e mascaramento de e-mail para visitantes/terceiros. | Dev B | `fix(privacy)` | Concluído |
+| `TASK-36` | Criar Painel Admin de Usuários, A11y, modal de confirmação, avaliação opcional, biblioteca de ícones SVG e ilustrações personalizadas | Validar remoção de `window.confirm()`, exibição de `GET /api/auth/usuarios`, contraste Dark Mode e ausência total de emojis. | Dev B | `feat(ui-a11y)` | Concluído |
+| `TASK-37` | Isolar limpeza de testes E2E, corrigir `db:setup`, adicionar `npm run check`, CI (`.github/workflows/ci.yml`) e sincronizar docs | Comprovar 100% de aprovação (`29/29`) da suíte ampliada no PostgreSQL e Fallback sem deixar dados residuais no banco. | Dupla (Conjunto) | `test(ci)` | Concluído |

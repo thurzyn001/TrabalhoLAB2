@@ -34,9 +34,9 @@ A taxa de ocupação percentual (`taxaOcupacao`, de `0%` a `100%`) determina aut
 
 | Indicador Visual | Código de Status | Faixa de Ocupação | Comportamento no Sistema |
 | :--- | :--- | :--- | :--- |
-| 🟢 **Vagas sobrando** | `VERDE` | `< 60%` | Permite novas reservas normalmente. |
-| 🟡 **Lotando** | `AMARELO` | `60%` a `89%` | Permite novas reservas, exibindo alerta visual de alta procura. |
-| 🔴 **Lotado** | `VERMELHO` | `>= 90%` | Alerta crítico de lotação. Bloqueia novas reservas caso `assentosDisponiveis == 0` (`100%`). |
+| <img src="../public/images/badge-verde.svg" width="12" height="12" alt="Verde" /> **Vagas sobrando** | `VERDE` | `< 60%` | Permite novas reservas normalmente. |
+| <img src="../public/images/badge-amarelo.svg" width="12" height="12" alt="Amarelo" /> **Lotando** | `AMARELO` | `60%` a `89%` | Permite novas reservas, exibindo alerta visual de alta procura. |
+| <img src="../public/images/badge-vermelho.svg" width="12" height="12" alt="Vermelho" /> **Lotado** | `VERMELHO` | `>= 90%` | Alerta crítico de lotação. Bloqueia novas reservas caso `assentosDisponiveis == 0` (`100%`). |
 
 **Composição da Ocupação:**
 1. **Ocupação por Reservas Ativas (`assentosOcupados`):** Quantidade de reservas associadas ao espaço cujo status atual seja `ATIVA` (reservada aguardando chegada) ou `EM_ANDAMENTO` (check-in realizado).
@@ -129,7 +129,7 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 1. **Recomendação Automática Inteligente:**
    - Com base nos espaços filtrados na tela, o painel destaca automaticamente a melhor opção disponível no momento (priorizando `assentosDisponiveis > 0`, menor `taxaOcupacao`, presença de tomadas e Wi-Fi rápido).
 2. **Espaços Favoritos e Sincronização Automática (*Live Sync*):**
-   - O usuário pode marcar/desmarcar espaços favoritos (`⭐`, persistidos localmente no navegador) e filtrar rapidamente por *"Apenas Favoritos"*.
+   - O usuário pode marcar/desmarcar espaços favoritos (persistidos localmente no navegador) e filtrar rapidamente por *"Apenas Favoritos"*.
    - A interface oferece um seletor de **Auto-Sync em Tempo Real** (atualização periódica automática a cada `30s`) para manter o semáforo vivo sem recarregar a página.
 
 ---
@@ -216,9 +216,9 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 - **Então** a API deve negar a criação com status HTTP `400 Bad Request` (ou `409 Conflict`) informando que não há assentos disponíveis no momento.
 
 ### CA04 — Liberação Imediata de Vaga no Check-out
-- **Dado** um espaço com `9` de `10` assentos ocupados (`90%` - 🔴 `VERMELHO`),
+- **Dado** um espaço com `9` de `10` assentos ocupados (`90%` — `VERMELHO`),
 - **Quando** um usuário realizar o Check-out (`PATCH /api/reservas/:id/checkout`) de sua reserva ativa sem reportar lotação alta,
-- **Então** o número de assentos ocupados deve cair para `8` (`80%`) e o semáforo deve atualizar automaticamente para 🟡 `AMARELO`.
+- **Então** o número de assentos ocupados deve cair para `8` (`80%`) e o semáforo deve atualizar automaticamente para `AMARELO`.
 
 ### CA05 — Resiliência e Feedback Visual no Frontend
 - **Dado** que o usuário interage com filtros, criação de reserva ou envio de avaliação no Frontend,

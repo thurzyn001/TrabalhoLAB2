@@ -231,7 +231,7 @@ Lista todos os espaços cadastrados com cálculo em tempo real do **Semáforo Vi
       "semaforo": {
         "cor": "VERDE",
         "rotulo": "Vagas sobrando",
-        "icone": "🟢"
+        "icone": "status-verde"
       },
       "nivelSilencioAtual": "SILENCIOSO",
       "tomadasDisponiveisAgora": true,
@@ -403,16 +403,16 @@ Lista os usuários cadastrados na plataforma (omitindo `senhaHash`), com contage
 O Frontend será servido estaticamente pelo Express (`public/`) ou executado de forma integrada, utilizando **HTML5 Semântico**, **Tailwind CSS** e **JavaScript Modular (ES6+)** consumindo a API via `Fetch API`.
 
 ### Componentes Visuais Principais
-1. **Header, Sessão Autenticada & Resumo em Tempo Real:** Exibe contadores rápidos, estado de conexão da API, chave **Auto-Sync (`30s`)** e controle de sessão (**Entrar / Criar Conta**, badge `🛡️ ADMIN` ou `🎓 ESTUDANTE` e botão **Sair**).
-2. **Banner "🎯 Recomendação Agora" & Barra de Filtros Inteligentes:**
+1. **Header, Sessão Autenticada & Resumo em Tempo Real:** Exibe logotipo vetorial customizado (`logo-spotstudy.svg`), contadores rápidos, estado de conexão da API (`modoPersistencia`), chave **Auto-Sync (`30s`)** e controle de sessão (**Entrar / Criar Conta**, badge `ADMIN` ou `USUÁRIO` com ícone SVG e botão **Sair**).
+2. **Banner "Recomendação Agora" & Barra de Filtros Inteligentes:**
    - Card dinâmico sugerindo a melhor opção disponível no momento conforme os filtros ativos.
-   - Toggles interativos para `⚡ Com Tomadas`, `📶 Wi-Fi Rápido`, `🤫 Nível de Silêncio`, `☕ Sem Consumo Mínimo`, `⭐ Meus Favoritos` e seletor `Ordenar por` (*Menor Lotação*, *Mais Vagas*, *Nome*).
+   - Toggles interativos com ícones SVG para `Com Tomadas`, `Wi-Fi Rápido`, `Nível de Silêncio`, `Sem Consumo Mínimo`, `Apenas Favoritos` e seletor `Ordenar por` (*Menor Lotação*, *Mais Vagas*, *Nome*).
 3. **Grid de Cards de Espaços (Painel Semáforo + Controles Admin):**
-   - Cada card exibe o badge dinâmico do semáforo (`🟢`, `🟡`, `🔴`), botão de favoritar (`⭐`), barra de ocupação (`%`), vagas livres, nível de barulho atual e últimos relatos.
+   - Cada card exibe capa ilustrada personalizada por categoria (`espaco-biblioteca.jpg`, `espaco-cafeteria.jpg`, `espaco-coworking.jpg`), badge dinâmico do semáforo (`VERDE`, `AMARELO`, `VERMELHO`), botão de favoritar, barra de ocupação (`%`), vagas livres, nível de barulho atual e últimos relatos.
    - Para usuários `ADMIN`, exibe ações rápidas de **Editar** e **Excluir** espaço diretamente na interface.
 4. **Modal de Reserva com Mapa / Seletor Visual de Assentos:**
    - Exibe grade interativa com as posições do espaço: assentos **Livres** (clicáveis em verde) e assentos **Ocupados** (bloqueados em vermelho), além de autopreencher nome/e-mail do usuário logado.
-5. **Painel "Minhas Reservas Ativas" com Cronômetro de Tempo Restante:**
-   - Exibe o tempo restante até `dataHoraFimPrevista` (com reconciliação automática de reservas expiradas) e botões de **Check-in**, **Check-out + Avaliação Rápida** e **Cancelar**.
+5. **Painel de Reservas Ativas com Cronômetro de Tempo Restante:**
+   - Exibe o tempo restante até `dataHoraFimPrevista` (com reconciliação automática de reservas expiradas) e botões de **Fazer Check-in**, **Fazer Check-out** (com avaliação colaborativa opcional no modal) e **Cancelar** para o titular — ou apenas **Cancelar Reserva** para `ADMIN` em reservas de terceiros.
 6. **Tratamento de Estados Assíncronos e Segurança Anti-XSS:**
    - **Loading State & Proteção XSS:** Skeletons/spinners durante chamadas `fetch()`, bloqueio de botões (`definirBotaoCarregando`) e sanitização obrigatória via `escaparHtml()`.

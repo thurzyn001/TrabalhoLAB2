@@ -1,4 +1,4 @@
-# 📜 Diretrizes e Regras para Agentes de IA (`AGENTS.md`)
+# Diretrizes e Regras para Agentes de IA (`AGENTS.md`)
 
 **Projeto:** SpotStudy — Espaços de Estudo e Coworking  
 **Disciplina:** Laboratório de Programação — Ciência da Computação  
@@ -96,9 +96,9 @@ Requisição HTTP ──► Routes ──► Controllers (try/catch) ──► S
 Salvo alteração explícita aprovada pela dupla em `docs/SPEC.md`, toda evolução da Parte 2 deve preservar estas regras:
 
 1. **RN01 — Semáforo Visual em Tempo Real (`classificarSemaforo` & `calcularStatusTempoReal`):**
-   - 🟢 **`VERDE` ("Vagas sobrando"):** `taxaOcupacao < 60%`
-   - 🟡 **`AMARELO` ("Lotando"):** `60% <= taxaOcupacao <= 89%`
-   - 🔴 **`VERMELHO` ("Lotado"):** `taxaOcupacao >= 90%`
+   - <img src="./public/images/badge-verde.svg" width="12" height="12" alt="Verde" /> **`VERDE` ("Vagas sobrando"):** `taxaOcupacao < 60%`
+   - <img src="./public/images/badge-amarelo.svg" width="12" height="12" alt="Amarelo" /> **`AMARELO` ("Lotando"):** `60% <= taxaOcupacao <= 89%`
+   - <img src="./public/images/badge-vermelho.svg" width="12" height="12" alt="Vermelho" /> **`VERMELHO` ("Lotado"):** `taxaOcupacao >= 90%`
    - A ocupação efetiva combina a ocupação física de reservas ativas (`ATIVA` ou `EM_ANDAMENTO`) com a média dos relatos de crowdsourcing das **últimas 2 horas** (`VAZIO = 20`, `MODERADO = 65`, `LOTADO = 95`), respeitando a fórmula híbrida:
      $$\text{taxaOcupacao} = \min\left(100, \max\left(\text{TaxaBase}, \text{round}(0.6 \times \text{TaxaBase} + 0.4 \times \text{MediaCrowd})\right)\right)$$
 2. **RN02 — Filtros Inteligentes Combinados (`AND`):**

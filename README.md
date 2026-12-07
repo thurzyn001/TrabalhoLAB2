@@ -1,4 +1,4 @@
-# 📍 SpotStudy — Espaços de Estudo e Coworking
+# <img src="./public/images/logo-spotstudy.svg" width="32" height="32" alt="SpotStudy" align="absmiddle" /> SpotStudy — Espaços de Estudo e Coworking
 
 > **Trabalho Acadêmico — Laboratório de Programação**  
 > **Curso:** Ciência da Computação  
@@ -6,7 +6,7 @@
 
 ---
 
-## 🎯 Sobre o Projeto
+## Sobre o Projeto
 
 O **SpotStudy** é uma plataforma web colaborativa de monitoramento de lotação em tempo real e reserva rápida de assentos/bancadas voltada para estudantes universitários e profissionais remotos.
 
@@ -14,28 +14,28 @@ Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou 
 
 ---
 
-## ✨ Funcionalidades Core do MVP
+## Funcionalidades Core do MVP
 
-1. **🚦 Painel de Lotação em Tempo Real (Semáforo Visual):**
+1. **Painel de Lotação em Tempo Real (Semáforo Visual):**
    - Listagem visual de Bibliotecas, Cafeterias Parceiras e Coworkings com indicador automático calculado a partir das reservas ativas e dos relatos recentes da comunidade:
-     - 🟢 **Vagas sobrando:** Ocupação `< 60%`
-     - 🟡 **Lotando:** Ocupação entre `60%` e `89%`
-     - 🔴 **Lotado:** Ocupação `>= 90%`
-2. **🔍 Filtros Inteligentes por Necessidade de Estudo/Trabalho:**
+     - <img src="./public/images/badge-verde.svg" width="12" height="12" alt="Verde" /> **Vagas sobrando:** Ocupação `< 60%`
+     - <img src="./public/images/badge-amarelo.svg" width="12" height="12" alt="Amarelo" /> **Lotando:** Ocupação entre `60%` e `89%`
+     - <img src="./public/images/badge-vermelho.svg" width="12" height="12" alt="Vermelho" /> **Lotado:** Ocupação `>= 90%`
+2. **Filtros Inteligentes por Necessidade de Estudo/Trabalho:**
    - Filtragem combinada por disponibilidade de tomadas (`temTomadas`), Wi-Fi de alta velocidade (`wifiRapido`), nível de silêncio (`SILENCIOSO`, `MODERADO`, `MOVIMENTADO`) e exigência de consumo mínimo (`consumoMinimo`).
-3. **🪑 Reserva Rápida de Assento/Bancada (2 a 4 horas):**
+3. **Reserva Rápida de Assento/Bancada (2 a 4 horas):**
    - Reserva individual de assento ou posição em bancada coletiva por blocos estritos de **2, 3 ou 4 horas**.
    - Fluxo ágil de **"Garantir meu lugar"**, **Check-in** ao chegar e **Check-out** ao sair (liberando a vaga instantaneamente no semáforo).
-4. **🤝 Atualização Colaborativa (Crowdsourcing):**
-   - Ao realizar check-out ou enviar um relato avulso, o estudante avalia o nível de barulho real e a percepção de lotação naquele instante, mantendo o painel vivo sem depender de sensores físicos caros.
-5. **🔐 Autenticação com Login/Senha e Controle de Acesso (`USUARIO` & `ADMIN`) — *[Parte 2]*:**
+4. **Atualização Colaborativa (Crowdsourcing):**
+   - Ao realizar check-out (de forma opcional) ou enviar um relato avulso, o estudante avalia o nível de barulho real e a percepção de lotação naquele instante, mantendo o painel vivo sem depender de sensores físicos caros.
+5. **Autenticação com Login/Senha e Controle de Acesso (`USUARIO` & `ADMIN`) — *[Parte 2]*:**
    - Hashing criptográfico nativo (`crypto.scrypt` + `timingSafeEqual`), sessão via token `HMAC-SHA256`, *rate limiting* contra força bruta (`429`), mascaramento de e-mails para terceiros, contas pré-populadas no Seed e gestão administrativa exclusiva (`POST`, `PATCH`, `DELETE /api/espacos` e painel visual de `GET /api/auth/usuarios`).
-6. **⏱️ Expiração Automática, Mapa Visual de Assentos, Atomicidade ACID e Modo Escuro:**
-   - Reconciliação automática de reservas vencidas, proteção transacional contra *overbooking* concorrente (`FOR UPDATE` + índice único parcial), seletor visual interativo de posições livres/ocupadas, card *"Recomendação Agora"*, ordenação inteligente, favoritos (`⭐`), *Auto-Sync* (`30s`), acessibilidade em modais (`Esc`/ARIA) e **Modo Escuro / Claro**.
+6. **Expiração Automática, Mapa Visual de Assentos, Atomicidade ACID e Modo Escuro:**
+   - Reconciliação automática de reservas vencidas, proteção transacional contra *overbooking* concorrente (`FOR UPDATE` + índice único parcial), seletor visual interativo de posições livres/ocupadas, card *"Recomendação Agora"*, ordenação inteligente, favoritos, *Auto-Sync* (`30s`), ícones SVG e ilustrações personalizadas, acessibilidade em modais (`Esc`/ARIA) e **Modo Escuro / Claro**.
 
 ---
 
-## 🛠️ Stack Tecnológica
+## Stack Tecnológica
 
 | Categoria | Tecnologia | Especificação |
 | :--- | :--- | :--- |
@@ -49,7 +49,7 @@ Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou 
 
 ---
 
-## 📂 Estrutura de Diretórios do Projeto
+## Estrutura de Diretórios do Projeto
 
 ```text
 TrabalhoLAB2/
@@ -71,6 +71,9 @@ TrabalhoLAB2/
 │   ├── app.js               # Configuração do Express, CORS, headers defensivos e middlewares
 │   └── server.js            # Inicialização do servidor HTTP com graceful shutdown
 ├── public/                  # Frontend Web (HTML5, CSS3/Tailwind, Modo Escuro e Fetch API)
+│   ├── images/              # Logotipo vetorial, badges SVG e capas ilustradas dos espaços
+│   ├── js/                  # Ícones SVG (icons.js), efeito fluido (fluid-cards.js) e Fetch API (app.js)
+│   └── css/                 # Estilos customizados, animações e tema escuro
 ├── prisma/
 │   ├── migrations/          # Migrations SQL versionadas (inclui índice único parcial de assentos)
 │   ├── schema.prisma        # Modelagem relacional 1:N (Usuario, Espaco, Reserva, AvaliacaoCrowdsourcing)
@@ -85,16 +88,16 @@ TrabalhoLAB2/
 
 ---
 
-## 📚 Documentação de Especificação (Spec-Driven Development)
+## Documentação de Especificação (Spec-Driven Development)
 
-- 📄 **[Especificação Funcional (`docs/SPEC.md`)](./docs/SPEC.md):** Personas, regras de negócio do semáforo, casos de uso e critérios de aceitação.
-- 🏗️ **[Arquitetura e Contratos da API (`docs/arquitetura.md`)](./docs/arquitetura.md):** Diagrama de camadas, MER do banco de dados e payloads JSON de todos os endpoints.
-- 📋 **[Plano de Tarefas e Kanban (`docs/TASKS.md`)](./docs/TASKS.md):** Cronograma dividido em fases (Fase 0 a Fase 11) e cards (`TASK-01` a `TASK-37`) para o GitHub Projects.
-- 🤖 **[Relatório Analítico de IA e Code Review (`DOCUMENTACAO_IA.md`)](./DOCUMENTACAO_IA.md):** Histórico de prompts, decisões arquiteturais e auditoria técnica realizada pela dupla.
+- **[Especificação Funcional (`docs/SPEC.md`)](./docs/SPEC.md):** Personas, regras de negócio do semáforo, casos de uso e critérios de aceitação.
+- **[Arquitetura e Contratos da API (`docs/arquitetura.md`)](./docs/arquitetura.md):** Diagrama de camadas, MER do banco de dados e payloads JSON de todos os endpoints.
+- **[Plano de Tarefas e Kanban (`docs/TASKS.md`)](./docs/TASKS.md):** Cronograma dividido em fases (Fase 0 a Fase 11) e cards (`TASK-01` a `TASK-37`) para o GitHub Projects.
+- **[Relatório Analítico de IA e Code Review (`DOCUMENTACAO_IA.md`)](./DOCUMENTACAO_IA.md):** Histórico de prompts, decisões arquiteturais e auditoria técnica realizada pela dupla.
 
 ---
 
-## ⚙️ Pré-requisitos para Execução Local
+## Pré-requisitos para Execução Local
 
 Certifique-se de ter instalado em sua máquina:
 - **Node.js** (versão LTS entre `22.x` e `24.x`) — verifique com `node -v`
@@ -104,7 +107,7 @@ Certifique-se de ter instalado em sua máquina:
 
 ---
 
-## 🚀 Guia Passo a Passo de Execução Local
+## Guia Passo a Passo de Execução Local
 
 ### 1. Clonar o repositório e instalar dependências
 ```bash
@@ -152,19 +155,19 @@ Acesse a aplicação no navegador em: **`http://localhost:3000`**
 
 ---
 
-## 🔑 Contas Pré-Populadas no Seed (`prisma/seed.js`)
+## Contas Pré-Populadas no Seed (`prisma/seed.js`)
 
 | Papel | Identificação | E-mail | Senha |
 | :--- | :--- | :--- | :--- |
-| 🛡️ **`ADMIN`** | Administrador Principal | `admin@spotstudy.local` | `Admin@123` |
-| 🛡️ **`ADMIN`** | Gestor de Espaços | `gestor@spotstudy.local` | `Admin@123` |
-| 🎓 **`USUARIO`** | Estudante Demo 01 | `estudante01@spotstudy.local` | `Aluno@123` |
-| 🎓 **`USUARIO`** | Estudante Demo 02 | `estudante02@spotstudy.local` | `Aluno@123` |
-| 🎓 **`USUARIO`** | Profissional Remoto 01 | `remoto01@spotstudy.local` | `Aluno@123` |
+| **`ADMIN`** | Administrador Principal | `admin@spotstudy.local` | `Admin@123` |
+| **`ADMIN`** | Gestor de Espaços | `gestor@spotstudy.local` | `Admin@123` |
+| **`USUARIO`** | Estudante Demo 01 | `estudante01@spotstudy.local` | `Aluno@123` |
+| **`USUARIO`** | Estudante Demo 02 | `estudante02@spotstudy.local` | `Aluno@123` |
+| **`USUARIO`** | Profissional Remoto 01 | `remoto01@spotstudy.local` | `Aluno@123` |
 
 ---
 
-## 🔌 Resumo dos Endpoints da API REST
+## Resumo dos Endpoints da API REST
 
 | Método | Rota | Descrição | Status HTTP Esperados |
 | :--- | :--- | :--- | :--- |
@@ -188,6 +191,6 @@ Acesse a aplicação no navegador em: **`http://localhost:3000`**
 
 ---
 
-## 👥 Autores e Engenharia de Software
+## Autores e Engenharia de Software
 Desenvolvido para a disciplina de **Laboratório de Programação** — Ciência da Computação.  
 Licenciado sob a [MIT License](./LICENSE).
