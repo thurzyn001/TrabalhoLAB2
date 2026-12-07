@@ -19,7 +19,21 @@ datasource db {
 
 enum PapelUsuario {
   USUARIO
+  DONO
   ADMIN
+}
+
+enum StatusVerificacao {
+  PENDENTE
+  APROVADO
+  REJEITADO
+}
+
+enum StatusEspaco {
+  PENDENTE_VERIFICACAO
+  ATIVO
+  SUSPENSO
+  BANIDO
 }
 
 enum StatusConta {
@@ -84,6 +98,8 @@ enum TipoNotificacao {
   REACAO_AVISO
   COMUNICADO_ESPACO
   MODERACAO_CONTA
+  VERIFICACAO_CONTA
+  MODERACAO_ESPACO
 }
 
 // ----------------------------------------------------------------------------
@@ -97,6 +113,11 @@ model Usuario {
   email                String               @unique
   senhaHash            String
   papel                PapelUsuario         @default(USUARIO)
+  emailContato         String?
+  statusVerificacao    StatusVerificacao    @default(APROVADO)
+  verificadoEm         DateTime?
+  verificadoPorId      Int?
+  motivoRejeicao       String?
   bio                  String?
   tagsEstudo           String?
   avatarUrl            String?
@@ -132,19 +153,28 @@ model Usuario {
   amizadesRecebidas    Amizade[]              @relation("DestinatarioAmizade")
   comunicadosPublicados ComunicadoEspaco[]
   notificacoes         Notificacao[]
-  punicoesRecebidas    RegistroModeracao[]    @relation("UsuarioPunido")
-  punicoesAplicadas    RegistroModeracao[]    @relation("AdminModerador")
+  punicoesRecebidas       RegistroModeracao[]       @relation("UsuarioPunido")
+  punicoesAplicadas       RegistroModeracao[]       @relation("AdminModerador")
+  espacosProprios         Espaco[]                  @relation("DonoEspacos")
+  punicoesEspacosAplicadas RegistroModeracaoEspaco[] @relation("AdminModeradorEspaco")
 
   @@map("usuarios")
 }
 
 model Espaco {
   id                   Int                      @id @default(autoincrement())
+  donoId               Int?
   nome                 String
   tipo                 TipoEspaco
   endereco             String
+  emailContato         String?
   descricao            String?
   regrasLocal          String?
+  statusModeracao      StatusEspaco             @default(ATIVO)
+  suspensoAte          DateTime?
+  motivoPunicao        String?
+  punidoPorId          Int?
+  punidoEm             DateTime?
   avatarUrl            String?
   avatarPosX           Int                      @default(50)
   avatarPosY           Int                      @default(50)
@@ -163,13 +193,17 @@ model Espaco {
   criadoEm             DateTime                 @default(now())
   atualizadoEm         DateTime                 @updatedAt
 
-  // Relacionamentos 1:N
+  // Relacionamentos 1:N e propriedade
+  dono                 Usuario?                 @relation("DonoEspacos", fields: [donoId], references: [id], onDelete: SetNull)
   reservas             Reserva[]
   avaliacoes           AvaliacaoCrowdsourcing[]
   curtidas             CurtidaEspaco[]
   seguidores           SeguidorEspaco[]
   comunicados          ComunicadoEspaco[]
+  registrosModeracao   RegistroModeracaoEspaco[]
 
+  @@index([donoId])
+  @@index([statusModeracao])
   @@map("espacos")
 }
 
@@ -350,4 +384,20 @@ model RegistroModeracao {
 
   @@index([usuarioAlvoId, criadoEm])
   @@map("registros_moderacao")
+}
+
+model RegistroModeracaoEspaco {
+  id        Int           @id @default(autoincrement())
+  espacoId  Int
+  adminId   Int?
+  acao      AcaoModeracao
+  motivo    String
+  expiraEm  DateTime?
+  criadoEm  DateTime      @default(now())
+
+  espaco    Espaco        @relation(fields: [espacoId], references: [id], onDelete: Cascade)
+  admin     Usuario?      @relation("AdminModeradorEspaco", fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([espacoId, criadoEm])
+  @@map("registros_moderacao_espacos")
 }

@@ -16,6 +16,7 @@ async function main() {
 
   // Limpeza idempotente respeitando rigorosamente a ordem das chaves estrangeiras
   await prisma.notificacao.deleteMany();
+  await prisma.registroModeracaoEspaco.deleteMany();
   await prisma.registroModeracao.deleteMany();
   await prisma.comunicadoEspaco.deleteMany();
   await prisma.curtidaAvaliacao.deleteMany();
@@ -43,13 +44,15 @@ async function main() {
     setval(pg_get_serial_sequence('amizades', 'id'), 1, false),
     setval(pg_get_serial_sequence('comunicados_espacos', 'id'), 1, false),
     setval(pg_get_serial_sequence('notificacoes', 'id'), 1, false),
-    setval(pg_get_serial_sequence('registros_moderacao', 'id'), 1, false)`;
+    setval(pg_get_serial_sequence('registros_moderacao', 'id'), 1, false),
+    setval(pg_get_serial_sequence('registros_moderacao_espacos', 'id'), 1, false)`;
 
   // ==========================================================================
   // 0. USUÁRIOS E ADMINISTRADORES PRÉ-POPULADOS (RN05 & RN10)
   // ==========================================================================
   const hashAdmin = gerarHashSenha('Admin@123');
   const hashAluno = gerarHashSenha('Aluno@123');
+  const hashDono = gerarHashSenha('Dono@123');
 
   const adminPrincipal = await prisma.usuario.create({
     data: {
@@ -118,6 +121,38 @@ async function main() {
 
   const agora = new Date();
 
+  const donoCafe = await prisma.usuario.create({
+    data: {
+      nome: 'Gestor Café & Código',
+      username: 'dono_cafecodigo',
+      email: 'dono01@spotstudy.local',
+      emailContato: 'contato@cafecodigo.spotstudy.local',
+      senhaHash: hashDono,
+      papel: 'DONO',
+      statusVerificacao: 'APROVADO',
+      verificadoPorId: adminPrincipal.id,
+      verificadoEm: agora,
+      bio: 'Responsável pela cafeteria parceira Café & Código Estação, mantendo bancadas eletrificadas e cafés especiais.',
+      tagsEstudo: 'Cafeteria Parceira,Estabelecimento,Wi-Fi Fibra',
+      visibilidadePresenca: 'NINGUEM',
+    },
+  });
+
+  const donoPendente = await prisma.usuario.create({
+    data: {
+      nome: 'Gestor Livraria Horizonte',
+      username: 'dono_horizonte',
+      email: 'pendente.loja@spotstudy.local',
+      emailContato: 'contato@livrariahorizonte.spotstudy.local',
+      senhaHash: hashDono,
+      papel: 'DONO',
+      statusVerificacao: 'PENDENTE',
+      bio: 'Solicitação de cadastro de estabelecimento parceiro aguardando verificação da administração.',
+      tagsEstudo: 'Livraria,Estabelecimento',
+      visibilidadePresenca: 'NINGUEM',
+    },
+  });
+
   // ==========================================================================
   // 1. ESPAÇO VERDE (< 60% ocupação): Biblioteca Central Acadêmica (3/10 = 30%)
   // ==========================================================================
@@ -126,6 +161,7 @@ async function main() {
       nome: 'Biblioteca Central Acadêmica',
       tipo: 'BIBLIOTECA',
       endereco: 'Av. das Universidades, 100 - Setor Acadêmico',
+      emailContato: 'contato@bibliotecacentral.spotstudy.local',
       descricao:
         'Amplo espaço acadêmico com cabines individuais e bancadas coletivas eletrificadas, ideal para estudo focado e pesquisa.',
       regrasLocal: 'Silêncio absoluto nas cabines; garrafas com tampa permitidas; check-in em até 30 min.',
@@ -192,9 +228,11 @@ async function main() {
   // ==========================================================================
   const cafeCodigo = await prisma.espaco.create({
     data: {
+      donoId: donoCafe.id,
       nome: 'Café & Código Estação',
       tipo: 'CAFETERIA',
       endereco: 'Rua dos Ipês, 210 - Setor Central',
+      emailContato: 'contato@cafecodigo.spotstudy.local',
       descricao:
         'Cafeteria parceira com cafés especiais, internet fibra 600Mbps e bancada ergonômica nos fundos para estudantes e profissionais.',
       regrasLocal: 'Consumo mínimo de R$ 18,00 por bloco; uso de fones obrigatório para chamadas.',
@@ -401,6 +439,7 @@ async function main() {
       nome: 'Sala de Estudos & Pesquisa - Bloco B',
       tipo: 'BIBLIOTECA',
       endereco: 'Setor Acadêmico Norte - Bloco B, 2º Andar',
+      emailContato: 'contato@blocob.spotstudy.local',
       descricao:
         'Sala climatizada exclusiva para programação, leitura técnica e preparação de artigos científicos.',
       regrasLocal: 'Ambiente de foco intenso; mantenha celulares no silencioso.',
@@ -445,6 +484,30 @@ async function main() {
           },
         ],
       },
+    },
+  });
+
+  // ==========================================================================
+  // 5B. ESTABELECIMENTO PENDENTE DE VERIFICAÇÃO ADMIN (DEMO RN13)
+  // ==========================================================================
+  const livrariaPendente = await prisma.espaco.create({
+    data: {
+      donoId: donoPendente.id,
+      nome: 'Livraria & Café Horizonte',
+      tipo: 'CAFETERIA',
+      endereco: 'Rua das Acácias, 88 - Setor Leste',
+      emailContato: 'contato@livrariahorizonte.spotstudy.local',
+      descricao:
+        'Livraria independente com mezanino silencioso, tomadas em todas as mesas e café coado.',
+      regrasLocal: 'Ambiente de leitura tranquila; consumo opcional na área do mezanino.',
+      statusModeracao: 'PENDENTE_VERIFICACAO',
+      capacidadeTotal: 14,
+      temTomadas: true,
+      wifiRapido: true,
+      nivelSilencioPadrao: 'SILENCIOSO',
+      consumoMinimo: false,
+      valorConsumoMinimo: null,
+      horarioFuncionamento: '09:00 às 21:00',
     },
   });
 
@@ -552,6 +615,18 @@ async function main() {
     },
   });
 
+  await prisma.notificacao.create({
+    data: {
+      usuarioId: adminPrincipal.id,
+      tipo: 'VERIFICACAO_CONTA',
+      titulo: 'Novo estabelecimento aguardando verificação',
+      mensagem: `${donoPendente.nome} cadastrou "${livrariaPendente.nome}" e aguarda aprovação administrativa.`,
+      referenciaTipo: 'VERIFICACAO',
+      referenciaId: donoPendente.id,
+      lida: false,
+    },
+  });
+
   console.log('[OK] Seed finalizado com sucesso!', {
     usuariosCriados: [
       `${adminPrincipal.email} (@${adminPrincipal.username} - ${adminPrincipal.papel})`,
@@ -559,6 +634,8 @@ async function main() {
       `${estudante01.email} (@${estudante01.username} - ${estudante01.papel})`,
       `${estudante02.email} (@${estudante02.username} - ${estudante02.papel})`,
       `${remoto01.email} (@${remoto01.username} - ${remoto01.papel})`,
+      `${donoCafe.email} (@${donoCafe.username} - ${donoCafe.papel} / ${donoCafe.statusVerificacao})`,
+      `${donoPendente.email} (@${donoPendente.username} - ${donoPendente.papel} / ${donoPendente.statusVerificacao})`,
     ],
     espacosCriados: [
       bibliotecaCentral.nome,
@@ -566,6 +643,7 @@ async function main() {
       hubCoworking.nome,
       bistroParque.nome,
       labBlocoB.nome,
+      `${livrariaPendente.nome} (${livrariaPendente.statusModeracao})`,
     ],
   });
 }

@@ -147,6 +147,7 @@ const prisma = {
   comunicadoEspaco: criarProxyModel('comunicadoEspaco'),
   notificacao: criarProxyModel('notificacao'),
   registroModeracao: criarProxyModel('registroModeracao'),
+  registroModeracaoEspaco: criarProxyModel('registroModeracaoEspaco'),
 
   async $queryRaw(...args) {
     const acessivel = await bancoPostgresEstaAcessivel();

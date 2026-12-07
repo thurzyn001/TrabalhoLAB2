@@ -147,6 +147,15 @@ function criarEstadoInicialSeed() {
   const agora = new Date();
   const hashAdmin = gerarHashSenha('Admin@123');
   const hashAluno = gerarHashSenha('Aluno@123');
+  const hashDono = gerarHashSenha('Dono@123');
+
+  const padraoVerificacaoAprovada = {
+    emailContato: null,
+    statusVerificacao: 'APROVADO',
+    verificadoEm: null,
+    verificadoPorId: null,
+    motivoRejeicao: null,
+  };
 
   const usuarios = [
     {
@@ -156,6 +165,7 @@ function criarEstadoInicialSeed() {
       email: 'admin@spotstudy.local',
       senhaHash: hashAdmin,
       papel: 'ADMIN',
+      ...padraoVerificacaoAprovada,
       bio: 'Administração geral da plataforma SpotStudy, moderação comunitária e gestão de espaços parceiros.',
       tagsEstudo: 'Gestão,Moderação,Comunidade',
       avatarUrl: null,
@@ -182,6 +192,7 @@ function criarEstadoInicialSeed() {
       email: 'gestor@spotstudy.local',
       senhaHash: hashAdmin,
       papel: 'ADMIN',
+      ...padraoVerificacaoAprovada,
       bio: 'Curadoria de bibliotecas, cafeterias e coworkings parceiros com atualizações oficiais.',
       tagsEstudo: 'Infraestrutura,Coworking,Curadoria',
       avatarUrl: null,
@@ -208,6 +219,7 @@ function criarEstadoInicialSeed() {
       email: 'estudante01@spotstudy.local',
       senhaHash: hashAluno,
       papel: 'USUARIO',
+      ...padraoVerificacaoAprovada,
       bio: 'Estudante focado em algoritmos, arquitetura de software e sessões de leitura em ambientes silenciosos.',
       tagsEstudo: 'Computação,Foco Silencioso,Pesquisa',
       avatarUrl: null,
@@ -234,6 +246,7 @@ function criarEstadoInicialSeed() {
       email: 'estudante02@spotstudy.local',
       senhaHash: hashAluno,
       papel: 'USUARIO',
+      ...padraoVerificacaoAprovada,
       bio: 'Organizando revisões em grupo e projetos práticos entre bibliotecas e cafeterias com bom Wi-Fi.',
       tagsEstudo: 'Projetos,Café & Código,Leitura',
       avatarUrl: null,
@@ -260,6 +273,7 @@ function criarEstadoInicialSeed() {
       email: 'remoto01@spotstudy.local',
       senhaHash: hashAluno,
       papel: 'USUARIO',
+      ...padraoVerificacaoAprovada,
       bio: 'Trabalho remoto com foco em produtividade, bancadas ergonômicas e cafés especiais.',
       tagsEstudo: 'Trabalho Remoto,Coworking,Café Especial',
       avatarUrl: null,
@@ -271,6 +285,68 @@ function criarEstadoInicialSeed() {
       bannerPosY: 50,
       bannerZoom: 100,
       visibilidadePresenca: 'AMIGOS',
+      statusConta: 'ATIVA',
+      suspensoAte: null,
+      motivoPunicao: null,
+      punidoPorId: null,
+      punidoEm: null,
+      criadoEm: agora,
+      atualizadoEm: agora,
+    },
+    {
+      id: 6,
+      nome: 'Gestor Café & Código',
+      username: 'dono_cafecodigo',
+      email: 'dono01@spotstudy.local',
+      emailContato: 'contato@cafecodigo.spotstudy.local',
+      senhaHash: hashDono,
+      papel: 'DONO',
+      statusVerificacao: 'APROVADO',
+      verificadoEm: agora,
+      verificadoPorId: 1,
+      motivoRejeicao: null,
+      bio: 'Responsável pela cafeteria parceira Café & Código Estação, mantendo bancadas eletrificadas e cafés especiais.',
+      tagsEstudo: 'Cafeteria Parceira,Estabelecimento,Wi-Fi Fibra',
+      avatarUrl: null,
+      avatarPosX: 50,
+      avatarPosY: 50,
+      avatarZoom: 100,
+      bannerUrl: null,
+      bannerPosX: 50,
+      bannerPosY: 50,
+      bannerZoom: 100,
+      visibilidadePresenca: 'NINGUEM',
+      statusConta: 'ATIVA',
+      suspensoAte: null,
+      motivoPunicao: null,
+      punidoPorId: null,
+      punidoEm: null,
+      criadoEm: agora,
+      atualizadoEm: agora,
+    },
+    {
+      id: 7,
+      nome: 'Gestor Livraria Horizonte',
+      username: 'dono_horizonte',
+      email: 'pendente.loja@spotstudy.local',
+      emailContato: 'contato@livrariahorizonte.spotstudy.local',
+      senhaHash: hashDono,
+      papel: 'DONO',
+      statusVerificacao: 'PENDENTE',
+      verificadoEm: null,
+      verificadoPorId: null,
+      motivoRejeicao: null,
+      bio: 'Solicitação de cadastro de estabelecimento parceiro aguardando verificação da administração.',
+      tagsEstudo: 'Livraria,Estabelecimento',
+      avatarUrl: null,
+      avatarPosX: 50,
+      avatarPosY: 50,
+      avatarZoom: 100,
+      bannerUrl: null,
+      bannerPosX: 50,
+      bannerPosY: 50,
+      bannerZoom: 100,
+      visibilidadePresenca: 'NINGUEM',
       statusConta: 'ATIVA',
       suspensoAte: null,
       motivoPunicao: null,
@@ -292,16 +368,27 @@ function criarEstadoInicialSeed() {
     bannerZoom: 100,
   };
 
+  const padraoModeracaoEspaco = {
+    statusModeracao: 'ATIVO',
+    suspensoAte: null,
+    motivoPunicao: null,
+    punidoPorId: null,
+    punidoEm: null,
+  };
+
   const espacos = [
     {
       id: 1,
+      donoId: null,
       nome: 'Biblioteca Central Acadêmica',
       tipo: 'BIBLIOTECA',
       endereco: 'Av. das Universidades, 100 - Setor Acadêmico',
+      emailContato: 'contato@bibliotecacentral.spotstudy.local',
       descricao:
         'Amplo espaço acadêmico com cabines individuais e bancadas coletivas eletrificadas, ideal para estudo focado e pesquisa.',
       regrasLocal:
         'Silêncio absoluto nas cabines; garrafas com tampa permitidas; check-in em até 30 min.',
+      ...padraoModeracaoEspaco,
       ...padraoMidia,
       capacidadeTotal: 10,
       temTomadas: true,
@@ -315,12 +402,15 @@ function criarEstadoInicialSeed() {
     },
     {
       id: 2,
+      donoId: 6,
       nome: 'Café & Código Estação',
       tipo: 'CAFETERIA',
       endereco: 'Rua dos Ipês, 210 - Setor Central',
+      emailContato: 'contato@cafecodigo.spotstudy.local',
       descricao:
         'Cafeteria parceira com cafés especiais, internet fibra 600Mbps e bancada ergonômica nos fundos para estudantes e profissionais.',
       regrasLocal: 'Consumo mínimo de R$ 18,00 por bloco; uso de fones obrigatório para chamadas.',
+      ...padraoModeracaoEspaco,
       ...padraoMidia,
       capacidadeTotal: 10,
       temTomadas: true,
@@ -334,13 +424,16 @@ function criarEstadoInicialSeed() {
     },
     {
       id: 3,
+      donoId: null,
       nome: 'Hub Criativo Coworking',
       tipo: 'COWORKING',
       endereco: 'Av. da Inovação, 68 - Polo Tecnológico',
+      emailContato: null,
       descricao:
         'Espaço de inovação e coworking com cadeiras ergonômicas, monitores extras e internet redundante de altíssima velocidade.',
       regrasLocal:
         'Cabines acústicas para reuniões por ordem de chegada; água e café filtrado inclusos.',
+      ...padraoModeracaoEspaco,
       ...padraoMidia,
       capacidadeTotal: 10,
       temTomadas: true,
@@ -354,12 +447,15 @@ function criarEstadoInicialSeed() {
     },
     {
       id: 4,
+      donoId: null,
       nome: 'Bistrô & Leitura do Parque',
       tipo: 'CAFETERIA',
       endereco: 'Alameda Central, 45 - Setor Sul',
+      emailContato: null,
       descricao:
         'Ambiente descontraído ótimo para trabalhos em grupo e discussões de projetos acadêmicos.',
       regrasLocal: 'Ideal para estudos em dupla ou grupo; área externa arborizada.',
+      ...padraoModeracaoEspaco,
       ...padraoMidia,
       capacidadeTotal: 8,
       temTomadas: false,
@@ -373,12 +469,15 @@ function criarEstadoInicialSeed() {
     },
     {
       id: 5,
+      donoId: null,
       nome: 'Sala de Estudos & Pesquisa - Bloco B',
       tipo: 'BIBLIOTECA',
       endereco: 'Setor Acadêmico Norte - Bloco B, 2º Andar',
+      emailContato: 'contato@blocob.spotstudy.local',
       descricao:
         'Sala climatizada exclusiva para programação, leitura técnica e preparação de artigos científicos.',
       regrasLocal: 'Ambiente de foco intenso; mantenha celulares no silencioso.',
+      ...padraoModeracaoEspaco,
       ...padraoMidia,
       capacidadeTotal: 12,
       temTomadas: true,
@@ -387,6 +486,29 @@ function criarEstadoInicialSeed() {
       consumoMinimo: false,
       valorConsumoMinimo: null,
       horarioFuncionamento: '07:30 às 22:30',
+      criadoEm: agora,
+      atualizadoEm: agora,
+    },
+    {
+      id: 6,
+      donoId: 7,
+      nome: 'Livraria & Café Horizonte',
+      tipo: 'CAFETERIA',
+      endereco: 'Rua das Acácias, 88 - Setor Leste',
+      emailContato: 'contato@livrariahorizonte.spotstudy.local',
+      descricao:
+        'Livraria independente com mezanino silencioso, tomadas em todas as mesas e café coado.',
+      regrasLocal: 'Ambiente de leitura tranquila; consumo opcional na área do mezanino.',
+      ...padraoModeracaoEspaco,
+      statusModeracao: 'PENDENTE_VERIFICACAO',
+      ...padraoMidia,
+      capacidadeTotal: 14,
+      temTomadas: true,
+      wifiRapido: true,
+      nivelSilencioPadrao: 'SILENCIOSO',
+      consumoMinimo: false,
+      valorConsumoMinimo: null,
+      horarioFuncionamento: '09:00 às 21:00',
       criadoEm: agora,
       atualizadoEm: agora,
     },
@@ -673,9 +795,21 @@ function criarEstadoInicialSeed() {
       lida: false,
       criadoEm: agora,
     },
+    {
+      id: 2,
+      usuarioId: 1,
+      tipo: 'VERIFICACAO_CONTA',
+      titulo: 'Novo estabelecimento aguardando verificação',
+      mensagem: 'Gestor Livraria Horizonte cadastrou "Livraria & Café Horizonte" e aguarda aprovação administrativa.',
+      referenciaTipo: 'VERIFICACAO',
+      referenciaId: 7,
+      lida: false,
+      criadoEm: agora,
+    },
   ];
 
   const registrosModeracao = [];
+  const registrosModeracaoEspacos = [];
 
   return {
     usuarios,
@@ -691,9 +825,10 @@ function criarEstadoInicialSeed() {
     comunicadosEspacos,
     notificacoes,
     registrosModeracao,
+    registrosModeracaoEspacos,
     nextIds: {
-      usuarios: 6,
-      espacos: 6,
+      usuarios: 8,
+      espacos: 7,
       reservas: reservaIdSeq,
       avaliacoes: 6,
       curtidasAvaliacoes: 4,
@@ -703,8 +838,9 @@ function criarEstadoInicialSeed() {
       seguidoresEspacos: 6,
       amizades: 3,
       comunicadosEspacos: 3,
-      notificacoes: 2,
+      notificacoes: 3,
       registrosModeracao: 1,
+      registrosModeracaoEspacos: 1,
     },
   };
 }
@@ -809,6 +945,27 @@ function criarBancoEmMemoria() {
         }
         return item;
       });
+    }
+
+    if (include?.dono) {
+      const dono = espaco.donoId ? store.usuarios.find((u) => u.id === espaco.donoId) : null;
+      copia.dono = dono
+        ? include.dono.select
+          ? aplicarSelect(dono, include.dono.select)
+          : {
+              ...resumoUsuario(dono),
+              email: dono.email,
+              emailContato: dono.emailContato,
+              statusVerificacao: dono.statusVerificacao,
+            }
+        : null;
+    }
+
+    if (include?.registrosModeracao) {
+      let listaMod = store.registrosModeracaoEspacos.filter((m) => m.espacoId === espaco.id);
+      listaMod = ordenarLista(listaMod, include.registrosModeracao.orderBy || { criadoEm: 'desc' });
+      if (include.registrosModeracao.take) listaMod = listaMod.slice(0, include.registrosModeracao.take);
+      copia.registrosModeracao = listaMod.map((m) => ({ ...m }));
     }
 
     if (include?._count) {
@@ -1051,6 +1208,17 @@ function criarBancoEmMemoria() {
         if (!encontrado) return null;
         const base = {
           ...encontrado,
+          ...(include?.espacosProprios
+            ? {
+                espacosProprios: store.espacos
+                  .filter((e) => e.donoId === encontrado.id)
+                  .map((e) =>
+                    include.espacosProprios.select
+                      ? aplicarSelect(e, include.espacosProprios.select)
+                      : { ...e }
+                  ),
+              }
+            : {}),
           ...(include?._count
             ? {
                 _count: {
@@ -1060,6 +1228,7 @@ function criarBancoEmMemoria() {
                   seguindoUsuarios: store.seguidoresUsuarios.filter((s) => s.seguidorId === encontrado.id).length,
                   curtidasRecebidas: store.curtidasPerfisUsuarios.filter((c) => c.alvoUsuarioId === encontrado.id).length,
                   espacosSeguidos: store.seguidoresEspacos.filter((s) => s.usuarioId === encontrado.id).length,
+                  espacosProprios: store.espacos.filter((e) => e.donoId === encontrado.id).length,
                 },
               }
             : {}),
@@ -1073,11 +1242,22 @@ function criarBancoEmMemoria() {
         return select ? aplicarSelect(encontrado, select) : { ...encontrado };
       },
 
-      async findMany({ where = {}, orderBy, take, select } = {}) {
+      async findMany({ where = {}, orderBy, take, select, include } = {}) {
         let lista = store.usuarios
           .filter((u) => corresponderFiltroGenerico(u, where))
           .map((u) => ({
             ...u,
+            ...(include?.espacosProprios
+              ? {
+                  espacosProprios: store.espacos
+                    .filter((e) => e.donoId === u.id)
+                    .map((e) =>
+                      include.espacosProprios.select
+                        ? aplicarSelect(e, include.espacosProprios.select)
+                        : { ...e }
+                    ),
+                }
+              : {}),
             _count: {
               reservas: store.reservas.filter((r) => r.usuarioId === u.id).length,
               avaliacoes: store.avaliacoes.filter((a) => a.usuarioId === u.id).length,
@@ -1085,6 +1265,7 @@ function criarBancoEmMemoria() {
               seguindoUsuarios: store.seguidoresUsuarios.filter((s) => s.seguidorId === u.id).length,
               curtidasRecebidas: store.curtidasPerfisUsuarios.filter((c) => c.alvoUsuarioId === u.id).length,
               espacosSeguidos: store.seguidoresEspacos.filter((s) => s.usuarioId === u.id).length,
+              espacosProprios: store.espacos.filter((e) => e.donoId === u.id).length,
             },
           }));
         lista = ordenarLista(lista, orderBy || { id: 'asc' });
@@ -1120,6 +1301,11 @@ function criarBancoEmMemoria() {
           email: emailNormalizado,
           senhaHash: data.senhaHash,
           papel: data.papel || 'USUARIO',
+          emailContato: data.emailContato ?? null,
+          statusVerificacao: data.statusVerificacao || 'APROVADO',
+          verificadoEm: data.verificadoEm ?? null,
+          verificadoPorId: data.verificadoPorId ?? null,
+          motivoRejeicao: data.motivoRejeicao ?? null,
           bio: data.bio ?? null,
           tagsEstudo: data.tagsEstudo ?? null,
           avatarUrl: data.avatarUrl ?? null,
@@ -1192,6 +1378,7 @@ function criarBancoEmMemoria() {
         );
         store.notificacoes = store.notificacoes.filter((n) => n.usuarioId !== idNum);
         store.registrosModeracao = store.registrosModeracao.filter((m) => m.usuarioAlvoId !== idNum);
+        store.espacos = store.espacos.map((e) => (e.donoId === idNum ? { ...e, donoId: null } : e));
         return { ...removido };
       },
 
@@ -1219,11 +1406,18 @@ function criarBancoEmMemoria() {
         const agora = new Date();
         const novo = {
           id: store.nextIds.espacos++,
+          donoId: data.donoId ?? null,
           nome: data.nome,
           tipo: data.tipo,
           endereco: data.endereco,
+          emailContato: data.emailContato ?? null,
           descricao: data.descricao ?? null,
           regrasLocal: data.regrasLocal ?? null,
+          statusModeracao: data.statusModeracao || 'ATIVO',
+          suspensoAte: data.suspensoAte ?? null,
+          motivoPunicao: data.motivoPunicao ?? null,
+          punidoPorId: data.punidoPorId ?? null,
+          punidoEm: data.punidoEm ?? null,
           avatarUrl: data.avatarUrl ?? null,
           avatarPosX: data.avatarPosX ?? 50,
           avatarPosY: data.avatarPosY ?? 50,
@@ -1294,6 +1488,19 @@ function criarBancoEmMemoria() {
         return hidratarEspaco(store.espacos[idx], include);
       },
 
+      async updateMany({ where = {}, data = {} } = {}) {
+        let count = 0;
+        const agora = new Date();
+        store.espacos = store.espacos.map((e) => {
+          if (corresponderFiltroGenerico(e, where)) {
+            count += 1;
+            return { ...e, ...data, atualizadoEm: agora };
+          }
+          return e;
+        });
+        return { count };
+      },
+
       async delete({ where } = {}) {
         const idNum = Number(where?.id);
         const idx = store.espacos.findIndex((e) => e.id === idNum);
@@ -1306,6 +1513,7 @@ function criarBancoEmMemoria() {
         store.curtidasEspacos = store.curtidasEspacos.filter((c) => c.espacoId !== idNum);
         store.seguidoresEspacos = store.seguidoresEspacos.filter((s) => s.espacoId !== idNum);
         store.comunicadosEspacos = store.comunicadosEspacos.filter((c) => c.espacoId !== idNum);
+        store.registrosModeracaoEspacos = store.registrosModeracaoEspacos.filter((m) => m.espacoId !== idNum);
         return { ...removido };
       },
 
@@ -1594,6 +1802,29 @@ function criarBancoEmMemoria() {
             ? include.usuarioAlvo.select
               ? aplicarSelect(u, include.usuarioAlvo.select)
               : resumoUsuario(u)
+            : null;
+        }
+        return copia;
+      },
+    }),
+
+    registroModeracaoEspaco: criarModeloGenerico('registrosModeracaoEspacos', {
+      hidratar: (item, include) => {
+        const copia = { ...item };
+        if (include?.admin) {
+          const u = item.adminId ? store.usuarios.find((x) => x.id === item.adminId) : null;
+          copia.admin = u
+            ? include.admin.select
+              ? aplicarSelect(u, include.admin.select)
+              : resumoUsuario(u)
+            : null;
+        }
+        if (include?.espaco) {
+          const e = store.espacos.find((x) => x.id === item.espacoId);
+          copia.espaco = e
+            ? include.espaco.select
+              ? aplicarSelect(e, include.espaco.select)
+              : { ...e }
             : null;
         }
         return copia;
