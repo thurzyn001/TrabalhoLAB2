@@ -10,6 +10,11 @@ const CHAVE_STORAGE_USUARIO = 'spotstudy_auth_usuario';
 const CHAVE_STORAGE_FAVORITOS = 'spotstudy_espacos_favoritos';
 const CHAVE_STORAGE_TEMA = 'spotstudy_tema';
 
+const icone = (nome, classe = 'w-4 h-4') => window.SpotIcons.icone(nome, classe);
+const indicadorSemaforo = (cor, tamanho = 'w-2.5 h-2.5') =>
+  window.SpotIcons.indicadorSemaforo(cor, tamanho);
+const imagemCategoriaEspaco = (tipo) => window.SpotIcons.imagemCategoriaEspaco(tipo);
+
 const estadoGlobal = {
   espacos: [],
   reservas: [],
@@ -124,7 +129,7 @@ function alternarFavoritoEspaco(espacoId) {
     exibirToast('Espaço removido dos seus favoritos.', 'info');
   } else {
     estadoGlobal.favoritosIds.push(idNum);
-    exibirToast('⭐ Espaço salvo nos seus favoritos!', 'sucesso');
+    exibirToast('Espaço salvo nos seus favoritos!', 'sucesso');
   }
   localStorage.setItem(CHAVE_STORAGE_FAVORITOS, JSON.stringify(estadoGlobal.favoritosIds));
   atualizarContadorFavoritos();
@@ -136,7 +141,9 @@ function aplicarTema(escuro) {
   document.documentElement.classList.toggle('dark', estadoGlobal.modoEscuro);
   const btnTema = document.getElementById('btn-toggle-tema');
   if (btnTema) {
-    btnTema.textContent = estadoGlobal.modoEscuro ? '☀️' : '🌙';
+    btnTema.innerHTML = estadoGlobal.modoEscuro
+      ? icone('sun', 'w-4 h-4 text-amber-300')
+      : icone('moon', 'w-4 h-4');
     btnTema.title = estadoGlobal.modoEscuro
       ? 'Alternar para modo claro'
       : 'Alternar para modo escuro';
@@ -174,9 +181,49 @@ function atualizarContadorFavoritos() {
 // FEEDBACK VISUAL (TOASTS E ESTADOS DE BOTÃO LOADING)
 // ----------------------------------------------------------------------------
 
+const MAX_TOASTS_VISIVEIS = 5;
+const TOAST_DURACAO_MIN_MS = 3500;
+const TOAST_DURACAO_MAX_MS = 7500;
+
+function calcularDuracaoLeituraToast(mensagem, tipo) {
+  const comprimento = String(mensagem || '').trim().length;
+  const baseMs = tipo === 'erro' ? 3200 : 2400;
+  const estimativaMs = baseMs + comprimento * 45;
+  return Math.max(TOAST_DURACAO_MIN_MS, Math.min(TOAST_DURACAO_MAX_MS, estimativaMs));
+}
+
+function removerToastElemento(toast, imediato = false) {
+  if (!toast || toast.dataset.removendo === 'true') return;
+  toast.dataset.removendo = 'true';
+
+  if (toast._timerRemocao) {
+    clearTimeout(toast._timerRemocao);
+    toast._timerRemocao = null;
+  }
+
+  if (imediato) {
+    toast.remove();
+    return;
+  }
+
+  toast.style.opacity = '0';
+  toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+  toast.style.transform = 'translateY(6px)';
+  setTimeout(() => toast.remove(), 200);
+}
+
 function exibirToast(mensagem, tipo = 'sucesso') {
   const container = document.getElementById('toast-container');
   if (!container) return;
+
+  // Limita a pilha visível a no máximo 5 toasts (o mais novo remove o mais antigo)
+  const toastsAtivos = Array.from(container.children).filter(
+    (el) => el.dataset.removendo !== 'true'
+  );
+  while (toastsAtivos.length >= MAX_TOASTS_VISIVEIS) {
+    const maisAntigo = toastsAtivos.shift();
+    removerToastElemento(maisAntigo, true);
+  }
 
   const cores = {
     sucesso: 'bg-emerald-600 border-emerald-500 text-white',
@@ -185,9 +232,9 @@ function exibirToast(mensagem, tipo = 'sucesso') {
   };
 
   const icones = {
-    sucesso: '✅',
-    erro: '⚠️',
-    info: 'ℹ️',
+    sucesso: icone('checkCircle', 'w-4 h-4'),
+    erro: icone('alertTriangle', 'w-4 h-4'),
+    info: icone('info', 'w-4 h-4'),
   };
 
   const toast = document.createElement('div');
@@ -195,17 +242,44 @@ function exibirToast(mensagem, tipo = 'sucesso') {
     cores[tipo] || cores.info
   }`;
   toast.innerHTML = `
-    <span class="text-base leading-none">${icones[tipo] || 'ℹ️'}</span>
+    <span class="mt-0.5 leading-none">${icones[tipo] || icones.info}</span>
     <div class="flex-1 leading-relaxed">${escaparHtml(mensagem)}</div>
+    <button type="button" aria-label="Fechar notificação" class="ml-1 opacity-75 hover:opacity-100 transition leading-none p-0.5">
+      ${icone('x', 'w-3.5 h-3.5')}
+    </button>
   `;
 
-  container.appendChild(toast);
+  toast.querySelector('button')?.addEventListener('click', () => {
+    removerToastElemento(toast);
+  });
 
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transition = 'opacity 0.25s ease';
-    setTimeout(() => toast.remove(), 250);
-  }, 4200);
+  let tempoRestanteMs = calcularDuracaoLeituraToast(mensagem, tipo);
+  let inicioContagem = Date.now();
+
+  const agendarFechamento = (ms) => {
+    inicioContagem = Date.now();
+    toast._timerRemocao = setTimeout(() => {
+      removerToastElemento(toast);
+    }, ms);
+  };
+
+  toast.addEventListener('mouseenter', () => {
+    if (toast._timerRemocao) {
+      clearTimeout(toast._timerRemocao);
+      toast._timerRemocao = null;
+      const decorrido = Date.now() - inicioContagem;
+      tempoRestanteMs = Math.max(1200, tempoRestanteMs - decorrido);
+    }
+  });
+
+  toast.addEventListener('mouseleave', () => {
+    if (toast.dataset.removendo !== 'true' && !toast._timerRemocao) {
+      agendarFechamento(tempoRestanteMs);
+    }
+  });
+
+  container.appendChild(toast);
+  agendarFechamento(tempoRestanteMs);
 }
 
 function definirBotaoCarregando(botao, carregando, textoCarregando = 'Processando...') {
@@ -214,7 +288,7 @@ function definirBotaoCarregando(botao, carregando, textoCarregando = 'Processand
     botao.dataset.textoOriginal = botao.innerHTML;
     botao.disabled = true;
     botao.classList.add('opacity-70', 'cursor-not-allowed');
-    botao.innerHTML = `<span class="inline-block animate-spin mr-1">⏳</span> ${escaparHtml(textoCarregando)}`;
+    botao.innerHTML = `${icone('loader', 'w-3.5 h-3.5 animate-spin mr-1')} ${escaparHtml(textoCarregando)}`;
   } else {
     botao.disabled = false;
     botao.classList.remove('opacity-70', 'cursor-not-allowed');
@@ -297,11 +371,11 @@ function atualizarInterfaceAutenticacao() {
 
     if (badgePapel) {
       if (estadoGlobal.usuario.papel === 'ADMIN') {
-        badgePapel.textContent = '🛡️ ADMIN';
+        badgePapel.innerHTML = `${icone('shield', 'w-3 h-3')} <span>ADMIN</span>`;
         badgePapel.className =
           'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/40';
       } else {
-        badgePapel.textContent = '🎓 USUÁRIO';
+        badgePapel.innerHTML = `${icone('graduation', 'w-3 h-3')} <span>USUÁRIO</span>`;
         badgePapel.className =
           'inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
       }
@@ -390,7 +464,7 @@ async function verificarHealthApi() {
       if (badge) badge.title = `${statusTexto} (${saude.bancoDeDados || saude.status})`;
     }
     if (badgeSync) {
-      badgeSync.textContent = `● Atualizado às ${formatarDataHora(new Date().toISOString())}`;
+      badgeSync.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Atualizado às ${escaparHtml(formatarDataHora(new Date().toISOString()))}</span>`;
     }
   } catch (_erro) {
     if (dot && texto) {
@@ -481,20 +555,38 @@ function obterEstilosSemaforo(cor) {
 
 function formatarRotuloTipo(tipo) {
   const mapa = {
-    BIBLIOTECA: { icone: '📚', texto: 'Biblioteca' },
-    CAFETERIA: { icone: '☕', texto: 'Cafeteria Parceira' },
-    COWORKING: { icone: '💻', texto: 'Coworking' },
+    BIBLIOTECA: { iconeHtml: icone('bookOpen', 'w-3.5 h-3.5'), texto: 'Biblioteca' },
+    CAFETERIA: { iconeHtml: icone('coffee', 'w-3.5 h-3.5'), texto: 'Cafeteria Parceira' },
+    COWORKING: { iconeHtml: icone('laptop', 'w-3.5 h-3.5'), texto: 'Coworking' },
   };
-  return mapa[tipo] || { icone: '📍', texto: tipo };
+  return mapa[tipo] || { iconeHtml: icone('mapPin', 'w-3.5 h-3.5'), texto: tipo };
 }
 
 function formatarRotuloSilencio(nivel) {
   const mapa = {
-    SILENCIOSO: { icone: '🤫', texto: 'Silencioso', classe: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    MODERADO: { icone: '🔉', texto: 'Ruído Moderado', classe: 'bg-amber-50 text-amber-800 border-amber-200' },
-    MOVIMENTADO: { icone: '🗣️', texto: 'Movimentado', classe: 'bg-rose-50 text-rose-700 border-rose-200' },
+    SILENCIOSO: {
+      iconeHtml: icone('volumeOff', 'w-3.5 h-3.5'),
+      texto: 'Silencioso',
+      classe: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    },
+    MODERADO: {
+      iconeHtml: icone('volumeLow', 'w-3.5 h-3.5'),
+      texto: 'Ruído Moderado',
+      classe: 'bg-amber-50 text-amber-800 border-amber-200',
+    },
+    MOVIMENTADO: {
+      iconeHtml: icone('volumeHigh', 'w-3.5 h-3.5'),
+      texto: 'Movimentado',
+      classe: 'bg-rose-50 text-rose-700 border-rose-200',
+    },
   };
-  return mapa[nivel] || { icone: '🔊', texto: nivel, classe: 'bg-slate-100 text-slate-700 border-slate-200' };
+  return (
+    mapa[nivel] || {
+      iconeHtml: icone('volumeLow', 'w-3.5 h-3.5'),
+      texto: nivel,
+      classe: 'bg-slate-100 text-slate-700 border-slate-200',
+    }
+  );
 }
 
 function renderizarRecomendacao(espacosVisiveis) {
@@ -533,27 +625,31 @@ function renderizarRecomendacao(espacosVisiveis) {
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
-            🎯 Recomendação Agora
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
+            ${icone('target', 'w-3.5 h-3.5')}
+            <span>Recomendação Agora</span>
           </span>
-          <span class="text-xs text-slate-300">
-            ${escaparHtml(st.semaforo.icone)} <strong>${st.assentosDisponiveis}</strong> de ${melhor.capacidadeTotal} assentos livres (${st.taxaOcupacao}% ocupado)
+          <span class="inline-flex items-center gap-1.5 text-xs text-slate-300">
+            ${indicadorSemaforo(st.semaforo.cor, 'w-2 h-2')}
+            <span><strong>${st.assentosDisponiveis}</strong> de ${melhor.capacidadeTotal} assentos livres (${st.taxaOcupacao}% ocupado)</span>
           </span>
         </div>
         <h3 class="text-base sm:text-lg font-extrabold text-white">
           ${escaparHtml(melhor.nome)}
         </h3>
-        <p class="text-xs text-slate-300">
-          📍 ${escaparHtml(melhor.endereco)} • 🕒 ${escaparHtml(melhor.horarioFuncionamento)}
+        <p class="text-xs text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="inline-flex items-center gap-1">${icone('mapPin', 'w-3.5 h-3.5 text-emerald-300')} ${escaparHtml(melhor.endereco)}</span>
+          <span class="inline-flex items-center gap-1">${icone('clock', 'w-3.5 h-3.5 text-slate-400')} ${escaparHtml(melhor.horarioFuncionamento)}</span>
         </p>
       </div>
 
       <button
         type="button"
         data-recomendacao-espaco-id="${melhor.id}"
-        class="self-start sm:self-center shrink-0 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shadow-md"
+        class="self-start sm:self-center shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shadow-md"
       >
-        🪑 Garantir Assento Aqui
+        ${icone('chair', 'w-4 h-4')}
+        <span>Garantir Assento Aqui</span>
       </button>
     </div>
   `;
@@ -565,6 +661,7 @@ function renderizarCardEspaco(espaco) {
   const estilos = obterEstilosSemaforo(semaforo.cor);
   const tipoInfo = formatarRotuloTipo(espaco.tipo);
   const silencioInfo = formatarRotuloSilencio(status.nivelSilencioAtual);
+  const capa = imagemCategoriaEspaco(espaco.tipo);
   const semVagas = status.assentosDisponiveis <= 0;
   const ehFavorito = estadoGlobal.favoritosIds.includes(espaco.id);
   const mostrarAdmin = ehAdminLogado();
@@ -573,7 +670,10 @@ function renderizarCardEspaco(espaco) {
     ? `
       <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 text-xs space-y-1">
         <div class="flex items-center justify-between text-[11px] text-slate-500">
-          <span class="font-semibold text-slate-700">💬 ${escaparHtml(status.ultimoRelato.autor)}</span>
+          <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+            ${icone('messageSquare', 'w-3.5 h-3.5 text-slate-500')}
+            <span>${escaparHtml(status.ultimoRelato.autor)}</span>
+          </span>
           <span>às ${formatarDataHora(status.ultimoRelato.criadoEm)}</span>
         </div>
         <p class="text-slate-600 italic leading-snug">
@@ -590,128 +690,160 @@ function renderizarCardEspaco(espaco) {
   const barraAdminHtml = mostrarAdmin
     ? `
       <div class="flex items-center justify-between gap-2 pt-2 border-t border-dashed border-indigo-200 text-[11px]">
-        <span class="font-bold text-indigo-700 uppercase tracking-wider">🛡️ Gestão Admin</span>
+        <span class="inline-flex items-center gap-1 font-bold text-indigo-700 uppercase tracking-wider">
+          ${icone('shield', 'w-3.5 h-3.5')}
+          <span>Admin</span>
+        </span>
         <div class="flex items-center gap-1.5">
           <button
             type="button"
             data-acao="editar-espaco"
             data-espaco-id="${espaco.id}"
-            class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold transition"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold transition"
           >
-            ✏️ Editar
+            ${icone('edit', 'w-3 h-3')}
+            <span>Editar</span>
           </button>
           <button
             type="button"
             data-acao="excluir-espaco"
             data-espaco-id="${espaco.id}"
-            class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition"
           >
-            🗑️ Excluir
+            ${icone('trash', 'w-3 h-3')}
+            <span>Excluir</span>
           </button>
         </div>
       </div>
     `
     : '';
 
+  const tintSemaforo =
+    semaforo.cor === 'VERDE'
+      ? 'emerald'
+      : semaforo.cor === 'AMARELO'
+        ? 'amber'
+        : 'rose';
+
   return `
-    <article class="card-espaco bg-white rounded-2xl p-5 border ${estilos.cardBorder} shadow-sm flex flex-col justify-between gap-4">
-      <div class="space-y-3.5">
-        <!-- Topo: Categoria + Favorito + Badge Semáforo em Tempo Real -->
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
-              <span>${tipoInfo.icone}</span>
-              <span>${escaparHtml(tipoInfo.texto)}</span>
-            </span>
+    <article class="card-espaco card-fluido bg-white rounded-2xl overflow-hidden border ${estilos.cardBorder} shadow-sm flex flex-col justify-between" data-fluid-tint="${tintSemaforo}">
+      <div>
+        <!-- Capa Ilustrada Personalizada por Categoria -->
+        <div class="relative h-32 w-full overflow-hidden bg-slate-900">
+          <img
+            src="${capa.src}"
+            alt="${escaparHtml(capa.alt)}"
+            loading="lazy"
+            class="capa-espaco-img w-full h-full object-cover"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent"></div>
 
-            <button
-              type="button"
-              data-acao="favoritar-espaco"
-              data-espaco-id="${espaco.id}"
-              title="${ehFavorito ? 'Remover dos favoritos' : 'Salvar nos favoritos'}"
-              class="px-2 py-0.5 rounded-lg border text-sm transition ${
-                ehFavorito
-                  ? 'bg-yellow-50 border-yellow-300 text-yellow-600'
-                  : 'bg-white border-slate-200 text-slate-400 hover:text-yellow-500'
-              }"
-            >
-              ${ehFavorito ? '★' : '☆'}
-            </button>
-          </div>
+          <!-- Topo sobre a capa: Categoria + Favorito + Semáforo -->
+          <div class="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-slate-900/80 text-white backdrop-blur-xs border border-white/15">
+                ${tipoInfo.iconeHtml}
+                <span>${escaparHtml(tipoInfo.texto)}</span>
+              </span>
 
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-extrabold ${estilos.badgeBg}">
-            <span class="w-2.5 h-2.5 rounded-full ${estilos.dotClass}"></span>
-            <span>${escaparHtml(semaforo.rotulo)} (${status.taxaOcupacao}%)</span>
-          </div>
-        </div>
+              <button
+                type="button"
+                data-acao="favoritar-espaco"
+                data-espaco-id="${espaco.id}"
+                title="${ehFavorito ? 'Remover dos favoritos' : 'Salvar nos favoritos'}"
+                aria-label="${ehFavorito ? 'Remover dos favoritos' : 'Salvar nos favoritos'}"
+                class="p-1.5 rounded-lg border backdrop-blur-xs transition inline-flex items-center justify-center ${
+                  ehFavorito
+                    ? 'bg-amber-400/90 border-amber-300 text-slate-950'
+                    : 'bg-slate-900/75 border-white/15 text-slate-200 hover:text-amber-300'
+                }"
+              >
+                ${icone(ehFavorito ? 'starFilled' : 'star', 'w-3.5 h-3.5')}
+              </button>
+            </div>
 
-        <!-- Nome e Endereço -->
-        <div>
-          <h3 class="text-base font-extrabold text-slate-900 leading-snug">
-            ${escaparHtml(espaco.nome)}
-          </h3>
-          <p class="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
-            <span>📍</span>
-            <span>${escaparHtml(espaco.endereco)}</span>
-          </p>
-        </div>
-
-        <!-- Barra de Ocupação de Assentos/Bancadas -->
-        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70 space-y-2">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold text-slate-700">
-              💺 Assentos Livres: <strong class="text-slate-950">${status.assentosDisponiveis}</strong> de ${espaco.capacidadeTotal}
-            </span>
-            <span class="text-[11px] font-semibold text-slate-500">
-              🕒 ${escaparHtml(espaco.horarioFuncionamento)}
-            </span>
-          </div>
-          <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-            <div class="h-full ${estilos.barBg} rounded-full transition-all duration-500" style="width: ${Math.min(100, status.taxaOcupacao)}%"></div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-extrabold shadow-xs ${estilos.badgeBg}">
+              <span class="w-2.5 h-2.5 rounded-full ${estilos.dotClass}"></span>
+              <span>${escaparHtml(semaforo.rotulo)} (${status.taxaOcupacao}%)</span>
+            </div>
           </div>
         </div>
 
-        <!-- Badges de Infraestrutura e Filtros Inteligentes -->
-        <div class="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-          <span class="px-2.5 py-1 rounded-lg border ${silencioInfo.classe}">
-            ${silencioInfo.icone} ${escaparHtml(silencioInfo.texto)}
-          </span>
+        <div class="p-5 pb-4 space-y-3.5">
+          <!-- Nome e Endereço -->
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900 leading-snug">
+              ${escaparHtml(espaco.nome)}
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+              ${icone('mapPin', 'w-3.5 h-3.5 text-slate-400')}
+              <span>${escaparHtml(espaco.endereco)}</span>
+            </p>
+          </div>
 
-          <span class="px-2.5 py-1 rounded-lg border ${
-            espaco.temTomadas && status.tomadasDisponiveisAgora
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-slate-100 text-slate-500 border-slate-200'
-          }">
-            ${espaco.temTomadas ? (status.tomadasDisponiveisAgora ? '🔌 Tomadas Livres' : '🔌 Tomadas Disputadas') : '🚫 Sem Tomadas'}
-          </span>
+          <!-- Barra de Ocupação de Assentos/Bancadas -->
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70 space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                ${icone('chair', 'w-3.5 h-3.5 text-slate-500')}
+                <span>Assentos Livres: <strong class="text-slate-950">${status.assentosDisponiveis}</strong> de ${espaco.capacidadeTotal}</span>
+              </span>
+              <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                ${icone('clock', 'w-3 h-3')}
+                <span>${escaparHtml(espaco.horarioFuncionamento)}</span>
+              </span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+              <div class="h-full ${estilos.barBg} rounded-full transition-all duration-500" style="width: ${Math.min(100, status.taxaOcupacao)}%"></div>
+            </div>
+          </div>
 
-          <span class="px-2.5 py-1 rounded-lg border ${
-            espaco.wifiRapido
-              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-              : 'bg-slate-100 text-slate-500 border-slate-200'
-          }">
-            ${espaco.wifiRapido ? '⚡ Wi-Fi Rápido' : '📶 Wi-Fi Básico'}
-          </span>
+          <!-- Badges de Infraestrutura e Filtros Inteligentes -->
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border ${silencioInfo.classe}">
+              ${silencioInfo.iconeHtml}
+              <span>${escaparHtml(silencioInfo.texto)}</span>
+            </span>
 
-          <span class="px-2.5 py-1 rounded-lg border ${
-            espaco.consumoMinimo
-              ? 'bg-amber-50 text-amber-800 border-amber-200'
-              : 'bg-teal-50 text-teal-800 border-teal-200'
-          }">
-            ${
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border ${
+              espaco.temTomadas && status.tomadasDisponiveisAgora
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-slate-100 text-slate-500 border-slate-200'
+            }">
+              ${icone(espaco.temTomadas ? 'plug' : 'ban', 'w-3.5 h-3.5')}
+              <span>${espaco.temTomadas ? (status.tomadasDisponiveisAgora ? 'Tomadas Livres' : 'Tomadas Disputadas') : 'Sem Tomadas'}</span>
+            </span>
+
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border ${
+              espaco.wifiRapido
+                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                : 'bg-slate-100 text-slate-500 border-slate-200'
+            }">
+              ${icone(espaco.wifiRapido ? 'zap' : 'wifi', 'w-3.5 h-3.5')}
+              <span>${espaco.wifiRapido ? 'Wi-Fi Rápido' : 'Wi-Fi Básico'}</span>
+            </span>
+
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border ${
               espaco.consumoMinimo
-                ? `☕ Consumo mín. ${formatarMoeda(espaco.valorConsumoMinimo || 0)}`
-                : '🎓 Entrada Franca'
-            }
-          </span>
-        </div>
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : 'bg-teal-50 text-teal-800 border-teal-200'
+            }">
+              ${icone(espaco.consumoMinimo ? 'coffee' : 'graduation', 'w-3.5 h-3.5')}
+              <span>${
+                espaco.consumoMinimo
+                  ? `Consumo mín. ${formatarMoeda(espaco.valorConsumoMinimo || 0)}`
+                  : 'Entrada Franca'
+              }</span>
+            </span>
+          </div>
 
-        <!-- Último Relato Crowdsourcing -->
-        ${ultimoRelatoHtml}
+          <!-- Último Relato Crowdsourcing -->
+          ${ultimoRelatoHtml}
+        </div>
       </div>
 
       <!-- Rodapé de Ações do Card -->
-      <div class="pt-3 border-t border-slate-100 flex flex-col gap-2">
+      <div class="px-5 pb-5 pt-3 border-t border-slate-100 flex flex-col gap-2">
         <button
           type="button"
           data-acao="abrir-reserva"
@@ -725,7 +857,7 @@ function renderizarCardEspaco(espaco) {
                 : 'bg-slate-800 hover:bg-slate-700 text-white'
           }"
         >
-          <span>${semVagas ? '🔴' : estadoGlobal.usuario ? '🪑' : '🔐'}</span>
+          ${icone(semVagas ? 'ban' : estadoGlobal.usuario ? 'chair' : 'lock', 'w-3.5 h-3.5')}
           <span>${
             semVagas
               ? 'Lotação Máxima Atingida (0 vagas)'
@@ -740,9 +872,9 @@ function renderizarCardEspaco(espaco) {
             type="button"
             data-acao="abrir-crowd"
             data-espaco-id="${espaco.id}"
-            class="py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[11px] transition flex items-center justify-center gap-1"
+            class="py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-[11px] transition flex items-center justify-center gap-1.5"
           >
-            <span>📢</span>
+            ${icone('megaphone', 'w-3.5 h-3.5')}
             <span>Reportar Status</span>
           </button>
 
@@ -750,9 +882,9 @@ function renderizarCardEspaco(espaco) {
             type="button"
             data-acao="abrir-detalhes"
             data-espaco-id="${espaco.id}"
-            class="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-[11px] transition flex items-center justify-center gap-1"
+            class="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-[11px] transition flex items-center justify-center gap-1.5"
           >
-            <span>🔎</span>
+            ${icone('search', 'w-3.5 h-3.5')}
             <span>Ver Detalhes</span>
           </button>
         </div>
@@ -840,14 +972,14 @@ async function carregarEspacos(silencioso = false) {
 function obterBadgeStatusReserva(status) {
   switch (status) {
     case 'ATIVA':
-      return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">⏳ Reservado (Aguardando Check-in)</span>`;
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">${icone('clock', 'w-3 h-3')} <span>Reservado (Aguardando Check-in)</span></span>`;
     case 'EM_ANDAMENTO':
-      return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">🟢 Check-in Ativo (Estudando)</span>`;
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">${indicadorSemaforo('VERDE', 'w-2 h-2')} <span>Check-in Ativo (Estudando)</span></span>`;
     case 'CONCLUIDA':
-      return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300">✅ Concluída (Vaga Liberada)</span>`;
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300">${icone('checkCircle', 'w-3 h-3')} <span>Concluída (Vaga Liberada)</span></span>`;
     case 'CANCELADA':
     default:
-      return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">🚫 Cancelada</span>`;
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">${icone('ban', 'w-3 h-3')} <span>Cancelada</span></span>`;
   }
 }
 
@@ -868,12 +1000,13 @@ function renderizarCardReserva(reserva) {
 
   const badgeTempoHtml = ativaOuAndamento
     ? `
-      <span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+      <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border ${
         alertaQuaseExpirando
           ? 'bg-amber-100 text-amber-900 border-amber-300'
           : 'bg-indigo-50 text-indigo-700 border-indigo-200'
       }">
-        ⏳ ${escaparHtml(formatarTempoRestante(minRestantes))}
+        ${icone('clock', 'w-3 h-3')}
+        <span>${escaparHtml(formatarTempoRestante(minRestantes))}</span>
       </span>
     `
     : '';
@@ -890,9 +1023,10 @@ function renderizarCardReserva(reserva) {
               type="button"
               data-acao="checkin-reserva"
               data-reserva-id="${reserva.id}"
-              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
             >
-              📍 Fazer Check-in
+              ${icone('mapPin', 'w-3.5 h-3.5')}
+              <span>Fazer Check-in</span>
             </button>
           `
               : ''
@@ -902,9 +1036,10 @@ function renderizarCardReserva(reserva) {
             type="button"
             data-acao="abrir-checkout"
             data-reserva-id="${reserva.id}"
-            class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
           >
-            👋 Fazer Check-out
+            ${icone('logout', 'w-3.5 h-3.5')}
+            <span>Fazer Check-out</span>
           </button>
 
           <button
@@ -919,27 +1054,27 @@ function renderizarCardReserva(reserva) {
       `;
     } else if (adminEmReservaAlheia) {
       rodapeAcoesHtml = `
-        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80 text-[11px] text-slate-500">
-          <span>🛡️ Gestão Admin (check-out exclusivo do titular)</span>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/80">
           <button
             type="button"
             data-acao="cancelar-reserva"
             data-reserva-id="${reserva.id}"
-            class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition shrink-0"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition shrink-0"
           >
-            🚫 Cancelar Reserva
+            ${icone('ban', 'w-3.5 h-3.5')}
+            <span>Cancelar Reserva</span>
           </button>
         </div>
       `;
     } else {
       const textoBloqueio = !estadoGlobal.usuario
-        ? '🔒 Faça login para realizar check-in ou check-out'
+        ? 'Faça login para realizar check-in ou check-out'
         : reserva.usuarioId === null || reserva.usuarioId === undefined
-          ? '🔒 Gerenciada pela administração'
-          : '🔒 Vinculada a outro usuário';
+          ? 'Gerenciada pela administração'
+          : 'Vinculada a outro usuário';
       rodapeAcoesHtml = `
         <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500">
-          <span>${textoBloqueio}</span>
+          <span class="inline-flex items-center gap-1.5">${icone('lock', 'w-3.5 h-3.5')} <span>${textoBloqueio}</span></span>
           ${
             !estadoGlobal.usuario
               ? `<button type="button" data-acao="solicitar-login-reserva" class="font-bold text-indigo-600 hover:underline">Entrar</button>`
@@ -950,30 +1085,43 @@ function renderizarCardReserva(reserva) {
     }
   }
 
+  const tintReserva =
+    reserva.status === 'EM_ANDAMENTO'
+      ? 'emerald'
+      : reserva.status === 'ATIVA'
+        ? 'amber'
+        : reserva.status === 'CANCELADA'
+          ? 'rose'
+          : 'indigo';
+
   return `
-    <div class="rounded-xl p-4 border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+    <div class="card-fluido rounded-xl p-4 border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3" data-fluid-tint="${tintReserva}">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-extrabold text-indigo-700">
-            🏛️ ${escaparHtml(reserva.espaco?.nome || `Espaço #${reserva.espacoId}`)}
+          <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-700">
+            ${icone('building', 'w-3.5 h-3.5')}
+            <span>${escaparHtml(reserva.espaco?.nome || `Espaço #${reserva.espacoId}`)}</span>
           </span>
           ${obterBadgeStatusReserva(reserva.status)}
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h4 class="text-sm font-bold text-slate-900">
-            🪑 ${escaparHtml(reserva.identificadorAssento)}
+          <h4 class="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
+            ${icone('chair', 'w-4 h-4 text-slate-500')}
+            <span>${escaparHtml(reserva.identificadorAssento)}</span>
           </h4>
           <div class="flex items-center gap-1.5">
             ${badgeTempoHtml}
-            <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
-              ⏱️ ${reserva.duracaoHoras}h
+            <span class="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
+              ${icone('clock', 'w-3 h-3')}
+              <span>${reserva.duracaoHoras}h</span>
             </span>
           </div>
         </div>
 
-        <p class="text-xs text-slate-600">
-          👤 <strong>${escaparHtml(reserva.nomeUsuario)}</strong> (${escaparHtml(reserva.emailUsuario)})
+        <p class="inline-flex items-center gap-1.5 text-xs text-slate-600">
+          ${icone('user', 'w-3.5 h-3.5 text-slate-400')}
+          <span><strong>${escaparHtml(reserva.nomeUsuario)}</strong> (${escaparHtml(reserva.emailUsuario)})</span>
         </p>
 
         <p class="text-[11px] text-slate-500">
@@ -1090,7 +1238,7 @@ function fecharModal(idModal) {
       const campo = document.getElementById(campoId);
       if (campo) campo.type = 'password';
       const btn = document.querySelector(`[data-toggle-senha="${campoId}"]`);
-      if (btn) btn.textContent = '👁️';
+      if (btn) btn.innerHTML = icone('eye', 'w-4 h-4');
     });
   }
 
@@ -1164,8 +1312,8 @@ async function abrirModalUsuarios() {
       .map((u) => {
         const ehAdmin = u.papel === 'ADMIN';
         const badgePapel = ehAdmin
-          ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-50 text-indigo-800 border border-indigo-200">🛡️ ADMIN</span>`
-          : `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200">🎓 USUÁRIO</span>`;
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-50 text-indigo-800 border border-indigo-200">${icone('shield', 'w-3 h-3')} <span>ADMIN</span></span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200">${icone('graduation', 'w-3 h-3')} <span>USUÁRIO</span></span>`;
 
         return `
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
@@ -1177,8 +1325,9 @@ async function abrirModalUsuarios() {
               <p class="text-slate-500">${escaparHtml(u.email)}</p>
             </div>
             <div class="flex items-center gap-3 text-[11px] text-slate-500 shrink-0">
-              <span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-700">
-                🪑 ${Number(u.totalReservas || 0)} reserva(s)
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-700">
+                ${icone('chair', 'w-3 h-3')}
+                <span>${Number(u.totalReservas || 0)} reserva(s)</span>
               </span>
               <span>Desde ${formatarDataCompleta(u.criadoEm)}</span>
             </div>
@@ -1236,9 +1385,10 @@ function renderizarGridAssentosNoModal(espaco, assentoSelecionado) {
             type="button"
             disabled
             title="Ocupado por ${escaparHtml(item.usuario || 'usuário')}"
-            class="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-semibold text-left opacity-75 cursor-not-allowed truncate"
+            class="inline-flex items-center gap-1.5 p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-semibold text-left opacity-75 cursor-not-allowed truncate"
           >
-            🔒 ${escaparHtml(item.rotulo)}
+            ${icone('lock', 'w-3 h-3')}
+            <span class="truncate">${escaparHtml(item.rotulo)}</span>
           </button>
         `;
       }
@@ -1248,13 +1398,14 @@ function renderizarGridAssentosNoModal(espaco, assentoSelecionado) {
         <button
           type="button"
           data-selecionar-assento="${escaparHtml(item.rotulo)}"
-          class="p-2 rounded-lg border text-[11px] font-bold text-left transition truncate ${
+          class="inline-flex items-center gap-1.5 p-2 rounded-lg border text-[11px] font-bold text-left transition truncate ${
             selecionado
               ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
               : 'border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800'
           }"
         >
-          💺 ${escaparHtml(item.rotulo)}
+          ${icone('chair', 'w-3 h-3')}
+          <span class="truncate">${escaparHtml(item.rotulo)}</span>
         </button>
       `;
     })
@@ -1322,9 +1473,9 @@ function atualizarVisibilidadeAvaliacaoCheckout(incluir) {
     camposEl.classList.toggle('hidden', !incluir);
   }
   if (btnSubmit) {
-    btnSubmit.textContent = incluir
-      ? '🚀 Concluir Check-out e Avaliar'
-      : '👋 Confirmar Check-out';
+    btnSubmit.innerHTML = incluir
+      ? `${icone('send', 'w-3.5 h-3.5')} <span>Concluir Check-out e Avaliar</span>`
+      : `${icone('logout', 'w-3.5 h-3.5')} <span>Confirmar Check-out</span>`;
   }
 }
 
@@ -1348,8 +1499,8 @@ function configurarModalCheckout(reservaId) {
 function abrirModalCadastroEspaco() {
   document.getElementById('form-novo-espaco')?.reset();
   document.getElementById('espaco-editando-id').value = '';
-  document.getElementById('titulo-modal-espaco').textContent = '🏛️ Cadastrar Espaço de Estudo';
-  document.getElementById('btn-submit-novo-espaco').textContent = '➕ Cadastrar Espaço';
+  document.getElementById('titulo-modal-espaco').innerHTML = `${icone('building', 'w-4 h-4 text-indigo-600')} <span>Cadastrar Espaço de Estudo</span>`;
+  document.getElementById('btn-submit-novo-espaco').innerHTML = `${icone('plus', 'w-3.5 h-3.5')} <span>Cadastrar Espaço</span>`;
   document.getElementById('novo-espaco-capacidade').value = '10';
   document.getElementById('novo-espaco-horario').value = '08:00 às 22:00';
   document.getElementById('novo-espaco-tomadas').checked = true;
@@ -1362,8 +1513,8 @@ function abrirModalEdicaoEspaco(espacoId) {
   if (!espaco) return;
 
   document.getElementById('espaco-editando-id').value = espaco.id;
-  document.getElementById('titulo-modal-espaco').textContent = '✏️ Editar Espaço Parceiro';
-  document.getElementById('btn-submit-novo-espaco').textContent = '💾 Salvar Alterações';
+  document.getElementById('titulo-modal-espaco').innerHTML = `${icone('edit', 'w-4 h-4 text-indigo-600')} <span>Editar Espaço Parceiro</span>`;
+  document.getElementById('btn-submit-novo-espaco').innerHTML = `${icone('save', 'w-3.5 h-3.5')} <span>Salvar Alterações</span>`;
 
   document.getElementById('novo-espaco-nome').value = espaco.nome;
   document.getElementById('novo-espaco-tipo').value = espaco.tipo;
@@ -1390,7 +1541,7 @@ async function excluirEspacoConfirmado(espacoId, botao) {
   const confirmar = await solicitarConfirmacaoModal({
     titulo: 'Excluir Espaço Parceiro',
     mensagem: `Deseja realmente remover o espaço "${espaco.nome}" e todas as reservas e relatos associados? Esta ação não poderá ser desfeita.`,
-    textoBotao: '🗑️ Excluir Espaço',
+    textoBotao: 'Excluir Espaço',
   });
   if (!confirmar) return;
 
@@ -1421,8 +1572,11 @@ async function abrirModalDetalhesEspaco(espacoId) {
   try {
     const espaco = await requisitarApi(`/api/espacos/${espacoId}`);
     const tipoInfo = formatarRotuloTipo(espaco.tipo);
+    const capa = imagemCategoriaEspaco(espaco.tipo);
 
-    if (tipoBadgeEl) tipoBadgeEl.textContent = `${tipoInfo.icone} ${tipoInfo.texto}`;
+    if (tipoBadgeEl) {
+      tipoBadgeEl.innerHTML = `${tipoInfo.iconeHtml} <span>${escaparHtml(tipoInfo.texto)}</span>`;
+    }
     if (nomeEl) nomeEl.textContent = espaco.nome;
     if (enderecoEl) enderecoEl.textContent = `${espaco.endereco} • Funcionamento: ${espaco.horarioFuncionamento}`;
 
@@ -1431,9 +1585,9 @@ async function abrirModalDetalhesEspaco(espacoId) {
         ? espaco.reservasAtivas
             .map(
               (r) => `
-            <li class="flex items-center justify-between py-2 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-              <span>🪑 <strong>${escaparHtml(r.identificadorAssento)}</strong> — ${escaparHtml(r.nomeUsuario)}</span>
-              <span class="font-semibold text-slate-600">${r.duracaoHoras}h (${r.status === 'EM_ANDAMENTO' ? '🟢 No local' : '⏳ Reservado'})</span>
+            <li class="flex items-center justify-between gap-2 py-2 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+              <span class="inline-flex items-center gap-1.5">${icone('chair', 'w-3.5 h-3.5 text-slate-500')} <span><strong>${escaparHtml(r.identificadorAssento)}</strong> — ${escaparHtml(r.nomeUsuario)}</span></span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-slate-600 shrink-0">${r.duracaoHoras}h (${r.status === 'EM_ANDAMENTO' ? `${indicadorSemaforo('VERDE', 'w-2 h-2')} No local` : `${icone('clock', 'w-3 h-3')} Reservado`})</span>
             </li>
           `
             )
@@ -1447,13 +1601,13 @@ async function abrirModalDetalhesEspaco(espacoId) {
               (av) => `
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
               <div class="flex items-center justify-between">
-                <strong class="text-slate-800">💬 ${escaparHtml(av.autor)}</strong>
+                <strong class="inline-flex items-center gap-1.5 text-slate-800">${icone('messageSquare', 'w-3.5 h-3.5 text-slate-500')} <span>${escaparHtml(av.autor)}</span></strong>
                 <span class="text-[11px] text-slate-400">às ${formatarDataHora(av.criadoEm)}</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[11px] font-semibold">
                 <span class="px-2 py-0.5 rounded bg-white border border-slate-200">Ruído: ${escaparHtml(av.nivelBarulhoReportado)}</span>
                 <span class="px-2 py-0.5 rounded bg-white border border-slate-200">Percepção: ${escaparHtml(av.percepcaoLotacao)}</span>
-                <span class="px-2 py-0.5 rounded bg-white border border-slate-200">${av.tomadasDisponiveis ? '🔌 Tomadas livres' : '🚫 Sem tomadas livres'}</span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200">${icone(av.tomadasDisponiveis ? 'plug' : 'ban', 'w-3 h-3')} <span>${av.tomadasDisponiveis ? 'Tomadas livres' : 'Sem tomadas livres'}</span></span>
               </div>
               ${av.comentario ? `<p class="text-slate-600 italic pt-1">"${escaparHtml(av.comentario)}"</p>` : ''}
             </div>
@@ -1464,20 +1618,30 @@ async function abrirModalDetalhesEspaco(espacoId) {
 
     if (corpoEl) {
       corpoEl.innerHTML = `
+        <div class="rounded-xl overflow-hidden border border-slate-200 h-40 w-full bg-slate-900">
+          <img
+            src="${capa.src}"
+            alt="${escaparHtml(capa.alt)}"
+            class="w-full h-full object-cover"
+          />
+        </div>
+
         <p class="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-200">
           ${escaparHtml(espaco.descricao || 'Espaço parceiro monitorado em tempo real.')}
         </p>
 
         <div>
-          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
-            🪑 Posições Ocupadas Agora (${(espaco.reservasAtivas || []).length}/${espaco.capacidadeTotal})
+          <h4 class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+            ${icone('chair', 'w-3.5 h-3.5')}
+            <span>Posições Ocupadas Agora (${(espaco.reservasAtivas || []).length}/${espaco.capacidadeTotal})</span>
           </h4>
           <ul class="space-y-1.5">${reservasHtml}</ul>
         </div>
 
         <div>
-          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
-            📡 Histórico Recente de Crowdsourcing (${(espaco.avaliacoesRecentes || []).length})
+          <h4 class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+            ${icone('radio', 'w-3.5 h-3.5')}
+            <span>Histórico Recente de Crowdsourcing (${(espaco.avaliacoesRecentes || []).length})</span>
           </h4>
           <div class="space-y-2">${avaliacoesHtml}</div>
         </div>
@@ -1503,6 +1667,7 @@ async function sincronizarTudo(silencioso = false) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  window.SpotIcons?.hidratarIcones();
   inicializarTema();
   carregarEstadoLocal();
   atualizarContadorFavoritos();
@@ -1523,7 +1688,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     configurarAutoSync(novoEstado);
     exibirToast(
       novoEstado
-        ? '⚡ Sincronização automática (30s) ativada!'
+        ? 'Sincronização automática (30s) ativada!'
         : 'Sincronização automática pausada.',
       'info'
     );
@@ -1702,7 +1867,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!input) return;
       const mostrar = input.type === 'password';
       input.type = mostrar ? 'text' : 'password';
-      btn.textContent = mostrar ? '🙈' : '👁️';
+      btn.innerHTML = icone(mostrar ? 'eyeOff' : 'eye', 'w-4 h-4');
     });
   });
 

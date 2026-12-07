@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SpotStudy — Lotação em Tempo Real & Reserva de Bancadas</title>
+  <title>SpotStudy — Lotação em Tempo Real &amp; Reserva de Bancadas</title>
+  <link rel="icon" type="image/svg+xml" href="/images/logo-spotstudy.svg" />
   <!-- Fonte Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +12,7 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/styles.css?v=3" />
+  <link rel="stylesheet" href="/css/styles.css?v=5" />
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
@@ -21,18 +22,15 @@
   <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-lg border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0 flex-1">
-        <div class="w-10 h-10 shrink-0 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-xl shadow-inner">
-          🧭
-        </div>
+        <img
+          src="/images/logo-spotstudy.svg"
+          alt="Logotipo SpotStudy"
+          class="w-10 h-10 shrink-0 rounded-xl shadow-md"
+        />
         <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white whitespace-nowrap">
-              SpotStudy
-            </h1>
-          </div>
-          <p class="text-xs text-slate-400 hidden xl:block truncate" title="Lotação em tempo real, mapa de assentos e reserva rápida de bancadas (2h a 4h)">
-            Lotação em tempo real (2h–4h)
-          </p>
+          <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white whitespace-nowrap">
+            SpotStudy
+          </h1>
         </div>
       </div>
 
@@ -55,19 +53,19 @@
         </button>
 
         <a href="#secao-reservas" class="px-2.5 sm:px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition flex items-center gap-1.5 whitespace-nowrap shrink-0">
-          <span>🪑</span>
+          <span data-icon="chair" data-icon-class="w-3.5 h-3.5 text-emerald-400"></span>
           <span class="hidden sm:inline">Reservas</span>
           <span id="contador-nav-reservas" class="px-1.5 py-0.5 text-[11px] rounded-full bg-emerald-500 text-slate-950 font-bold">0</span>
         </a>
 
         <!-- Botões Administrativos: Visíveis apenas para ADMIN -->
         <button id="btn-abrir-usuarios" type="button" title="Visualizar contas cadastradas (ADMIN)" class="hidden px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition shadow-sm items-center gap-1.5 whitespace-nowrap shrink-0">
-          <span>👥</span>
+          <span data-icon="users" data-icon-class="w-3.5 h-3.5 text-indigo-300"></span>
           <span class="hidden md:inline">Usuários</span>
         </button>
 
         <button id="btn-abrir-novo-espaco" type="button" class="hidden px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-sm items-center gap-1.5 whitespace-nowrap shrink-0">
-          <span>➕</span>
+          <span data-icon="plus" data-icon-class="w-3.5 h-3.5"></span>
           <span class="hidden md:inline">Novo Espaço</span>
         </button>
 
@@ -77,7 +75,7 @@
           type="button"
           class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
-          <span>🔐</span>
+          <span data-icon="login" data-icon-class="w-3.5 h-3.5"></span>
           <span>Entrar</span>
         </button>
 
@@ -94,12 +92,12 @@
           </button>
         </div>
 
-        <button id="btn-toggle-tema" type="button" title="Alternar modo escuro / claro" aria-label="Alternar modo escuro" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition shrink-0">
-          🌙
+        <button id="btn-toggle-tema" type="button" title="Alternar modo escuro / claro" aria-label="Alternar modo escuro" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition shrink-0 inline-flex items-center justify-center">
+          <span data-icon="moon" data-icon-class="w-4 h-4"></span>
         </button>
 
-        <button id="btn-atualizar-tudo" type="button" title="Sincronizar dados em tempo real" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition shrink-0">
-          🔄
+        <button id="btn-atualizar-tudo" type="button" title="Sincronizar dados em tempo real" aria-label="Sincronizar dados em tempo real" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition shrink-0 inline-flex items-center justify-center">
+          <span data-icon="refresh" data-icon-class="w-4 h-4"></span>
         </button>
       </div>
     </div>
@@ -114,60 +112,74 @@
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
       <!-- Cards de Métricas -->
       <div class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+        <div class="card-fluido bg-white rounded-xl p-4 border border-slate-200 shadow-sm" data-fluid-tint="indigo">
           <span class="text-xs font-medium text-slate-500 uppercase">Espaços Parceiros</span>
-          <div class="mt-1 flex items-baseline justify-between">
+          <div class="mt-1 flex items-center justify-between">
             <strong id="metrica-total-espacos" class="text-2xl font-extrabold text-slate-900">--</strong>
-            <span class="text-lg">🏛️</span>
+            <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center" data-icon="building" data-icon-class="w-4 h-4"></span>
           </div>
           <p class="text-[11px] text-slate-400 mt-1">Monitorados agora</p>
         </div>
 
-        <div class="bg-white rounded-xl p-4 border border-emerald-200 shadow-sm">
+        <div class="card-fluido bg-white rounded-xl p-4 border border-emerald-200 shadow-sm" data-fluid-tint="emerald">
           <span class="text-xs font-medium text-emerald-700 uppercase">Assentos Livres</span>
-          <div class="mt-1 flex items-baseline justify-between">
+          <div class="mt-1 flex items-center justify-between">
             <strong id="metrica-assentos-livres" class="text-2xl font-extrabold text-emerald-600">--</strong>
-            <span class="text-lg">💺</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center" data-icon="chair" data-icon-class="w-4 h-4"></span>
           </div>
           <p class="text-[11px] text-slate-400 mt-1">Disponíveis p/ reserva</p>
         </div>
 
-        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+        <div class="card-fluido bg-white rounded-xl p-4 border border-slate-200 shadow-sm" data-fluid-tint="emerald">
           <span class="text-xs font-medium text-slate-500 uppercase">Locais Tranquilos</span>
-          <div class="mt-1 flex items-baseline justify-between">
+          <div class="mt-1 flex items-center justify-between">
             <strong id="metrica-espacos-verdes" class="text-2xl font-extrabold text-slate-900">--</strong>
-            <span class="text-lg">🟢</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center">
+              <span class="w-3 h-3 rounded-full bg-emerald-500 dot-semaforo-verde"></span>
+            </span>
           </div>
           <p class="text-[11px] text-slate-400 mt-1">Com vagas sobrando (&lt;60%)</p>
         </div>
 
-        <div class="bg-white rounded-xl p-4 border border-indigo-200 shadow-sm">
+        <div class="card-fluido bg-white rounded-xl p-4 border border-indigo-200 shadow-sm" data-fluid-tint="indigo">
           <span class="text-xs font-medium text-indigo-700 uppercase">Reservas Ativas</span>
-          <div class="mt-1 flex items-baseline justify-between">
+          <div class="mt-1 flex items-center justify-between">
             <strong id="metrica-reservas-ativas" class="text-2xl font-extrabold text-indigo-600">--</strong>
-            <span class="text-lg">⏱️</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center" data-icon="clock" data-icon-class="w-4 h-4"></span>
           </div>
           <p class="text-[11px] text-slate-400 mt-1">Blocos de 2h a 4h</p>
         </div>
       </div>
 
       <!-- Legenda Oficial do Semáforo (RN01) -->
-      <div class="lg:col-span-4 bg-slate-900 text-white rounded-xl p-4 border border-slate-800 flex flex-col justify-between">
+      <div class="card-fluido lg:col-span-4 bg-slate-900 text-white rounded-xl p-4 border border-slate-800 flex flex-col justify-between" data-fluid-tint="emerald">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Semáforo de Lotação (RN01)</span>
-          <span id="badge-ultima-sincronizacao" class="text-[11px] text-emerald-400 font-medium">● Tempo Real</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Semáforo de Lotação</span>
+          <span id="badge-ultima-sincronizacao" class="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span>Tempo Real</span>
+          </span>
         </div>
         <div class="space-y-1.5 my-2 text-xs">
           <div class="flex items-center justify-between bg-slate-800/80 px-2.5 py-1.5 rounded-lg">
-            <span class="flex items-center gap-2 font-medium text-emerald-300">🟢 Vagas sobrando</span>
+            <span class="flex items-center gap-2 font-medium text-emerald-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              Vagas sobrando
+            </span>
             <span class="font-mono text-slate-300">Ocupação &lt; 60%</span>
           </div>
           <div class="flex items-center justify-between bg-slate-800/80 px-2.5 py-1.5 rounded-lg">
-            <span class="flex items-center gap-2 font-medium text-amber-300">🟡 Lotando</span>
+            <span class="flex items-center gap-2 font-medium text-amber-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              Lotando
+            </span>
             <span class="font-mono text-slate-300">Ocupação 60% a 89%</span>
           </div>
           <div class="flex items-center justify-between bg-slate-800/80 px-2.5 py-1.5 rounded-lg">
-            <span class="flex items-center gap-2 font-medium text-rose-300">🔴 Lotado</span>
+            <span class="flex items-center gap-2 font-medium text-rose-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              Lotado
+            </span>
             <span class="font-mono text-slate-300">Ocupação &gt;= 90%</span>
           </div>
         </div>
@@ -175,21 +187,23 @@
     </section>
 
     <!-- BANNER DINÂMICO: RECOMENDAÇÃO AGORA (RN08) -->
-    <section id="banner-recomendacao" class="hidden bg-gradient-to-r from-emerald-900 via-slate-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 border border-emerald-500/30 shadow-md"></section>
+    <section id="banner-recomendacao" class="card-fluido hidden bg-gradient-to-r from-emerald-900 via-slate-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 border border-emerald-500/30 shadow-md" data-fluid-tint="emerald"></section>
 
     <!-- 2. BARRA DE FILTROS INTELIGENTES E ORDENAÇÃO (RN02 & RN08) -->
-    <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+    <section class="card-fluido-painel bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4" data-fluid-tint="indigo">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <div>
           <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-            <span>🔍</span> Filtros Inteligentes & Ordenação por Disponibilidade
+            <span data-icon="search" data-icon-class="w-4 h-4 text-indigo-600"></span>
+            <span>Filtros Inteligentes &amp; Ordenação por Disponibilidade</span>
           </h2>
           <p class="text-xs text-slate-500">
             Combine critérios de infraestrutura, acústica, consumo e favoritos para encontrar o melhor assento agora
           </p>
         </div>
-        <button id="btn-limpar-filtros" type="button" class="self-start sm:self-auto text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-3 py-1.5 rounded-lg hover:bg-indigo-50 transition">
-          ✖ Limpar filtros
+        <button id="btn-limpar-filtros" type="button" class="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-3 py-1.5 rounded-lg hover:bg-indigo-50 transition">
+          <span data-icon="x" data-icon-class="w-3.5 h-3.5"></span>
+          <span>Limpar filtros</span>
         </button>
       </div>
 
@@ -213,9 +227,9 @@
             class="w-full pl-3 pr-7 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none truncate"
           >
             <option value="">Todos os tipos</option>
-            <option value="BIBLIOTECA">📚 Biblioteca</option>
-            <option value="CAFETERIA">☕ Cafeteria Parceira</option>
-            <option value="COWORKING">💻 Coworking</option>
+            <option value="BIBLIOTECA">Biblioteca</option>
+            <option value="CAFETERIA">Cafeteria Parceira</option>
+            <option value="COWORKING">Coworking</option>
           </select>
         </div>
 
@@ -227,9 +241,9 @@
             class="w-full pl-3 pr-7 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none truncate"
           >
             <option value="">Todos os níveis</option>
-            <option value="SILENCIOSO">🤫 Silencioso (Foco)</option>
-            <option value="MODERADO">🔉 Moderado (Leve)</option>
-            <option value="MOVIMENTADO">🗣️ Movimentado (Grupo)</option>
+            <option value="SILENCIOSO">Silencioso (Foco)</option>
+            <option value="MODERADO">Moderado (Leve)</option>
+            <option value="MOVIMENTADO">Movimentado (Grupo)</option>
           </select>
         </div>
 
@@ -240,10 +254,10 @@
             id="filtro-semaforo"
             class="w-full pl-3 pr-7 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none truncate"
           >
-            <option value="">Todos (🟢 🟡 🔴)</option>
-            <option value="VERDE">🟢 Vagas (&lt; 60%)</option>
-            <option value="AMARELO">🟡 Lotando (60%–89%)</option>
-            <option value="VERMELHO">🔴 Lotado (≥ 90%)</option>
+            <option value="">Todos os status</option>
+            <option value="VERDE">Verde — Vagas (&lt; 60%)</option>
+            <option value="AMARELO">Amarelo — Lotando (60%–89%)</option>
+            <option value="VERMELHO">Vermelho — Lotado (≥ 90%)</option>
           </select>
         </div>
 
@@ -254,10 +268,10 @@
             id="filtro-ordenar"
             class="w-full pl-3 pr-7 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none truncate"
           >
-            <option value="PADRAO">📋 Ordem Padrão</option>
-            <option value="MENOR_LOTACAO">🟢 Menor Lotação (%)</option>
-            <option value="MAIS_VAGAS">💺 Mais Vagas Livres</option>
-            <option value="NOME">🔤 Alfabética (A–Z)</option>
+            <option value="PADRAO">Ordem Padrão</option>
+            <option value="MENOR_LOTACAO">Menor Lotação (%)</option>
+            <option value="MAIS_VAGAS">Mais Vagas Livres</option>
+            <option value="NOME">Alfabética (A–Z)</option>
           </select>
         </div>
       </form>
@@ -268,22 +282,26 @@
 
         <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none text-xs font-semibold text-slate-700 transition has-[:checked]:bg-emerald-50 has-[:checked]:border-emerald-400 has-[:checked]:text-emerald-800">
           <input type="checkbox" id="filtro-tomadas" class="rounded text-emerald-600 focus:ring-emerald-500" />
-          <span>🔌 Com Tomadas Disponíveis</span>
+          <span data-icon="plug" data-icon-class="w-3.5 h-3.5 text-emerald-600"></span>
+          <span>Com Tomadas Disponíveis</span>
         </label>
 
         <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none text-xs font-semibold text-slate-700 transition has-[:checked]:bg-indigo-50 has-[:checked]:border-indigo-400 has-[:checked]:text-indigo-800">
           <input type="checkbox" id="filtro-wifi" class="rounded text-indigo-600 focus:ring-indigo-500" />
-          <span>⚡ Wi-Fi Rápido</span>
+          <span data-icon="zap" data-icon-class="w-3.5 h-3.5 text-indigo-600"></span>
+          <span>Wi-Fi Rápido</span>
         </label>
 
         <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none text-xs font-semibold text-slate-700 transition has-[:checked]:bg-amber-50 has-[:checked]:border-amber-400 has-[:checked]:text-amber-900">
           <input type="checkbox" id="filtro-gratuito" class="rounded text-amber-600 focus:ring-amber-500" />
-          <span>🎓 Entrada Franca (Sem Consumo Mínimo)</span>
+          <span data-icon="graduation" data-icon-class="w-3.5 h-3.5 text-amber-600"></span>
+          <span>Entrada Franca (Sem Consumo Mínimo)</span>
         </label>
 
         <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none text-xs font-semibold text-slate-700 transition has-[:checked]:bg-yellow-50 has-[:checked]:border-yellow-400 has-[:checked]:text-yellow-900">
           <input type="checkbox" id="filtro-favoritos" class="rounded text-yellow-500 focus:ring-yellow-500" />
-          <span>⭐ Apenas Favoritos (<span id="contador-favoritos">0</span>)</span>
+          <span data-icon="starFilled" data-icon-class="w-3.5 h-3.5 text-amber-500"></span>
+          <span>Apenas Favoritos (<span id="contador-favoritos">0</span>)</span>
         </label>
       </div>
     </section>
@@ -292,8 +310,9 @@
     <section class="space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-extrabold text-slate-900">
-            📍 Espaços de Estudo & Coworking em Tempo Real
+          <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+            <span data-icon="mapPin" data-icon-class="w-5 h-5 text-emerald-600"></span>
+            <span>Espaços de Estudo &amp; Coworking em Tempo Real</span>
           </h2>
           <p id="subtitulo-contagem-espacos" class="text-xs text-slate-500">
             Carregando espaços disponíveis...
@@ -304,7 +323,7 @@
       <!-- Banner de Erro de Rede / API -->
       <div id="erro-espacos" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-4 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <span class="text-2xl">⚠️</span>
+          <span data-icon="alertTriangle" data-icon-class="w-6 h-6 text-rose-600"></span>
           <div>
             <h3 class="font-bold text-sm">Não foi possível carregar os espaços</h3>
             <p id="erro-espacos-mensagem" class="text-xs text-rose-700 mt-0.5">
@@ -320,28 +339,32 @@
       <!-- Skeleton de Carregamento (Loading State) -->
       <div id="loading-espacos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-4">
+          <div class="h-28 w-full rounded-xl skeleton-shimmer"></div>
           <div class="h-6 w-2/3 rounded skeleton-shimmer"></div>
           <div class="h-4 w-full rounded skeleton-shimmer"></div>
-          <div class="h-16 w-full rounded-xl skeleton-shimmer"></div>
           <div class="h-10 w-full rounded-xl skeleton-shimmer"></div>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-4">
+          <div class="h-28 w-full rounded-xl skeleton-shimmer"></div>
           <div class="h-6 w-2/3 rounded skeleton-shimmer"></div>
           <div class="h-4 w-full rounded skeleton-shimmer"></div>
-          <div class="h-16 w-full rounded-xl skeleton-shimmer"></div>
           <div class="h-10 w-full rounded-xl skeleton-shimmer"></div>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-4">
+          <div class="h-28 w-full rounded-xl skeleton-shimmer"></div>
           <div class="h-6 w-2/3 rounded skeleton-shimmer"></div>
           <div class="h-4 w-full rounded skeleton-shimmer"></div>
-          <div class="h-16 w-full rounded-xl skeleton-shimmer"></div>
           <div class="h-10 w-full rounded-xl skeleton-shimmer"></div>
         </div>
       </div>
 
       <!-- Estado Vazio (Nenhum espaço para os filtros selecionados) -->
       <div id="vazio-espacos" class="hidden bg-white rounded-2xl p-10 text-center border border-slate-200">
-        <div class="text-4xl mb-2">🔎</div>
+        <img
+          src="/images/empty-state.svg"
+          alt="Nenhum espaço encontrado"
+          class="w-40 h-28 mx-auto mb-3"
+        />
         <h3 class="text-base font-bold text-slate-800">Nenhum espaço encontrado com esses filtros</h3>
         <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
           Experimente desmarcar algum filtro de infraestrutura, favoritos ou alterar o nível de silêncio desejado.
@@ -352,15 +375,16 @@
       <div id="grid-espacos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
     </section>
 
-    <!-- 4. PAINEL DE RESERVAS ATIVAS (CHECK-IN, CHECK-OUT COLABORATIVO E TEMPO RESTANTE) -->
-    <section id="secao-reservas" class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+    <!-- 4. PAINEL DE RESERVAS ATIVAS (CHECK-IN, CHECK-OUT E TEMPO RESTANTE) -->
+    <section id="secao-reservas" class="card-fluido-painel bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4" data-fluid-tint="indigo">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-            <span>🪑</span> Gestão de Assentos, Tempo Restante & Check-in / Check-out
+            <span data-icon="chair" data-icon-class="w-5 h-5 text-indigo-600"></span>
+            <span>Gestão de Assentos, Tempo Restante &amp; Check-in / Check-out</span>
           </h2>
           <p class="text-xs text-slate-500">
-            Reservas vencidas expiram automaticamente (RN06). Ao fazer <strong>Check-out</strong>, a vaga é liberada na hora!
+            Reservas vencidas expiram automaticamente.
           </p>
         </div>
 
@@ -368,14 +392,15 @@
         <div class="flex flex-wrap items-center gap-2.5">
           <label id="container-filtro-minhas" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 text-xs font-semibold text-indigo-800 cursor-pointer select-none">
             <input type="checkbox" id="filtro-apenas-minhas" class="rounded text-indigo-600" />
-            <span>👤 Apenas Minhas Reservas</span>
+            <span data-icon="user" data-icon-class="w-3.5 h-3.5 text-indigo-600"></span>
+            <span>Apenas Minhas Reservas</span>
           </label>
 
           <select id="filtro-status-reserva" class="max-w-full pl-3 pr-7 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-slate-50 outline-none">
-            <option value="ATIVAS_AGORA">⚡ Ativas / Em Andamento</option>
-            <option value="">📋 Todas as Reservas</option>
-            <option value="CONCLUIDA">✅ Concluídas / Expiradas</option>
-            <option value="CANCELADA">🚫 Canceladas</option>
+            <option value="ATIVAS_AGORA">Ativas / Em Andamento</option>
+            <option value="">Todas as Reservas</option>
+            <option value="CONCLUIDA">Concluídas / Expiradas</option>
+            <option value="CANCELADA">Canceladas</option>
           </select>
         </div>
       </div>
@@ -398,11 +423,16 @@
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Controle de Acesso (RN05)</span>
-          <h3 id="titulo-modal-auth" class="text-lg font-extrabold text-slate-900">🔐 Sua Conta SpotStudy</h3>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Controle de Acesso</span>
+          <h3 id="titulo-modal-auth" class="text-lg font-extrabold text-slate-900 flex items-center gap-2 mt-0.5">
+            <span data-icon="lock" data-icon-class="w-4 h-4 text-emerald-600"></span>
+            <span>Sua Conta SpotStudy</span>
+          </h3>
           <p class="text-xs text-slate-500 mt-0.5">Entre como estudante/profissional ou administrador de espaços</p>
         </div>
-        <button type="button" data-close-modal="modal-auth" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-auth" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <span data-icon="x" data-icon-class="w-4 h-4"></span>
+        </button>
       </div>
 
       <!-- Abas Login / Cadastro -->
@@ -443,9 +473,9 @@
               data-toggle-senha="login-senha"
               aria-label="Mostrar ou ocultar senha"
               title="Mostrar ou ocultar senha"
-              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-slate-700 text-sm"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-slate-700"
             >
-              👁️
+              <span data-icon="eye" data-icon-class="w-4 h-4"></span>
             </button>
           </div>
         </div>
@@ -454,8 +484,9 @@
           <button type="button" data-close-modal="modal-auth" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
             Cancelar
           </button>
-          <button id="btn-submit-login" type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition">
-            🔐 Entrar Agora
+          <button id="btn-submit-login" type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition">
+            <span data-icon="login" data-icon-class="w-3.5 h-3.5"></span>
+            <span>Entrar Agora</span>
           </button>
         </div>
       </form>
@@ -501,9 +532,9 @@
               data-toggle-senha="registro-senha"
               aria-label="Mostrar ou ocultar senha"
               title="Mostrar ou ocultar senha"
-              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-slate-700 text-sm"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-slate-700"
             >
-              👁️
+              <span data-icon="eye" data-icon-class="w-4 h-4"></span>
             </button>
           </div>
         </div>
@@ -512,8 +543,9 @@
           <button type="button" data-close-modal="modal-auth" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
             Cancelar
           </button>
-          <button id="btn-submit-registro" type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
-            ✨ Criar Conta de Estudante
+          <button id="btn-submit-registro" type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
+            <span data-icon="sparkles" data-icon-class="w-3.5 h-3.5"></span>
+            <span>Criar Conta de Estudante</span>
           </button>
         </div>
       </form>
@@ -527,11 +559,16 @@
     <div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Reserva Rápida & Mapa de Bancadas</span>
-          <h3 id="titulo-modal-reserva" class="text-lg font-extrabold text-slate-900">🪑 Garantir Meu Lugar</h3>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Reserva Rápida &amp; Mapa de Bancadas</span>
+          <h3 id="titulo-modal-reserva" class="text-lg font-extrabold text-slate-900 flex items-center gap-2 mt-0.5">
+            <span data-icon="chair" data-icon-class="w-4 h-4 text-emerald-600"></span>
+            <span>Garantir Meu Lugar</span>
+          </h3>
           <p id="modal-reserva-nome-espaco" class="text-xs text-slate-500 font-medium mt-0.5"></p>
         </div>
-        <button type="button" data-close-modal="modal-reserva" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-reserva" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <span data-icon="x" data-icon-class="w-4 h-4"></span>
+        </button>
       </div>
 
       <form id="form-reserva" class="space-y-4 mt-4">
@@ -564,7 +601,10 @@
         <!-- Mapa / Seletor Visual de Assentos Livres vs Ocupados (RN07) -->
         <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-2.5">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-700">🗺️ Selecione visualmente uma posição livre:</span>
+            <span class="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5">
+              <span data-icon="map" data-icon-class="w-3.5 h-3.5 text-emerald-600"></span>
+              <span>Selecione visualmente uma posição livre:</span>
+            </span>
             <div class="flex items-center gap-2 text-[10px] font-semibold">
               <span class="inline-flex items-center gap-1 text-emerald-700"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Livre</span>
               <span class="inline-flex items-center gap-1 text-rose-700"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Ocupado</span>
@@ -591,22 +631,31 @@
             <label class="cursor-pointer">
               <input type="radio" name="duracaoHoras" value="2" class="peer sr-only" checked />
               <div class="text-center py-2.5 px-3 rounded-xl border border-slate-200 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-800 font-bold text-xs transition">
-                ⏱️ 2 Horas
-                <span class="block text-[10px] font-normal text-slate-500">Revisão rápida</span>
+                <span class="inline-flex items-center gap-1 justify-center">
+                  <span data-icon="clock" data-icon-class="w-3.5 h-3.5"></span>
+                  <span>2 Horas</span>
+                </span>
+                <span class="block text-[10px] font-normal text-slate-500 mt-0.5">Revisão rápida</span>
               </div>
             </label>
             <label class="cursor-pointer">
               <input type="radio" name="duracaoHoras" value="3" class="peer sr-only" />
               <div class="text-center py-2.5 px-3 rounded-xl border border-slate-200 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-800 font-bold text-xs transition">
-                ⏱️ 3 Horas
-                <span class="block text-[10px] font-normal text-slate-500">Sessão padrão</span>
+                <span class="inline-flex items-center gap-1 justify-center">
+                  <span data-icon="clock" data-icon-class="w-3.5 h-3.5"></span>
+                  <span>3 Horas</span>
+                </span>
+                <span class="block text-[10px] font-normal text-slate-500 mt-0.5">Sessão padrão</span>
               </div>
             </label>
             <label class="cursor-pointer">
               <input type="radio" name="duracaoHoras" value="4" class="peer sr-only" />
               <div class="text-center py-2.5 px-3 rounded-xl border border-slate-200 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-800 font-bold text-xs transition">
-                ⏱️ 4 Horas
-                <span class="block text-[10px] font-normal text-slate-500">Foco profundo</span>
+                <span class="inline-flex items-center gap-1 justify-center">
+                  <span data-icon="clock" data-icon-class="w-3.5 h-3.5"></span>
+                  <span>4 Horas</span>
+                </span>
+                <span class="block text-[10px] font-normal text-slate-500 mt-0.5">Foco profundo</span>
               </div>
             </label>
           </div>
@@ -616,8 +665,9 @@
           <button type="button" data-close-modal="modal-reserva" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
             Cancelar
           </button>
-          <button id="btn-submit-reserva" type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition">
-            ✅ Confirmar Reserva
+          <button id="btn-submit-reserva" type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition">
+            <span data-icon="checkCircle" data-icon-class="w-3.5 h-3.5"></span>
+            <span>Confirmar Reserva</span>
           </button>
         </div>
       </form>
@@ -625,17 +675,22 @@
   </div>
 
   <!-- ====================================================================
-       MODAL 2: CHECK-OUT RÁPIDO + CROWDSOURCING COLABORATIVO (RN04)
+       MODAL 2: CHECK-OUT RÁPIDO + AVALIAÇÃO COLABORATIVA OPCIONAL (RN04)
        ==================================================================== -->
   <div id="modal-checkout" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-checkout" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Check-out de Assento</span>
-          <h3 id="titulo-modal-checkout" class="text-lg font-extrabold text-slate-900">👋 Liberar Meu Assento</h3>
+          <h3 id="titulo-modal-checkout" class="text-lg font-extrabold text-slate-900 flex items-center gap-2 mt-0.5">
+            <span data-icon="logout" data-icon-class="w-4 h-4 text-indigo-600"></span>
+            <span>Liberar Meu Assento</span>
+          </h3>
           <p id="modal-checkout-resumo" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
-        <button type="button" data-close-modal="modal-checkout" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-checkout" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <span data-icon="x" data-icon-class="w-4 h-4"></span>
+        </button>
       </div>
 
       <form id="form-checkout" class="space-y-4 mt-4">
@@ -657,24 +712,25 @@
           <div>
             <label for="checkout-barulho" class="block text-xs font-bold text-slate-700 mb-1">Como está o nível de barulho agora?</label>
             <select id="checkout-barulho" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none">
-              <option value="SILENCIOSO">🤫 Silencioso (Ótimo para foco)</option>
-              <option value="MODERADO">🔉 Moderado (Conversas leves)</option>
-              <option value="MOVIMENTADO">🗣️ Movimentado / Barulhento</option>
+              <option value="SILENCIOSO">Silencioso (Ótimo para foco)</option>
+              <option value="MODERADO">Moderado (Conversas leves)</option>
+              <option value="MOVIMENTADO">Movimentado / Barulhento</option>
             </select>
           </div>
 
           <div>
             <label for="checkout-lotacao" class="block text-xs font-bold text-slate-700 mb-1">Qual sua percepção visual de lotação do local?</label>
             <select id="checkout-lotacao" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none">
-              <option value="VAZIO">🟢 Tranquilo / Vagas sobrando</option>
-              <option value="MODERADO" selected>🟡 Movimento moderado</option>
-              <option value="LOTADO">🔴 Bastante cheio / Disputado</option>
+              <option value="VAZIO">Tranquilo / Vagas sobrando</option>
+              <option value="MODERADO" selected>Movimento moderado</option>
+              <option value="LOTADO">Bastante cheio / Disputado</option>
             </select>
           </div>
 
           <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
             <input type="checkbox" id="checkout-tomadas" checked class="rounded text-indigo-600" />
-            <span>🔌 Ainda há tomadas livres nas bancadas próximas</span>
+            <span data-icon="plug" data-icon-class="w-3.5 h-3.5 text-emerald-600"></span>
+            <span>Ainda há tomadas livres nas bancadas próximas</span>
           </label>
 
           <div>
@@ -693,8 +749,9 @@
           <button type="button" data-close-modal="modal-checkout" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
             Voltar
           </button>
-          <button id="btn-submit-checkout" type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
-            👋 Confirmar Check-out
+          <button id="btn-submit-checkout" type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
+            <span data-icon="logout" data-icon-class="w-3.5 h-3.5"></span>
+            <span>Confirmar Check-out</span>
           </button>
         </div>
       </form>
@@ -709,10 +766,15 @@
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Crowdsourcing em Tempo Real</span>
-          <h3 id="titulo-modal-crowd" class="text-lg font-extrabold text-slate-900">📢 Reportar Status do Local</h3>
+          <h3 id="titulo-modal-crowd" class="text-lg font-extrabold text-slate-900 flex items-center gap-2 mt-0.5">
+            <span data-icon="megaphone" data-icon-class="w-4 h-4 text-amber-600"></span>
+            <span>Reportar Status do Local</span>
+          </h3>
           <p id="modal-crowd-nome-espaco" class="text-xs text-slate-500 font-medium mt-0.5"></p>
         </div>
-        <button type="button" data-close-modal="modal-crowdsourcing" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-crowdsourcing" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <span data-icon="x" data-icon-class="w-4 h-4"></span>
+        </button>
       </div>
 
       <form id="form-crowdsourcing" class="space-y-4 mt-4">
@@ -731,24 +793,25 @@
         <div>
           <label for="crowd-barulho" class="block text-xs font-bold text-slate-700 mb-1">Nível Real de Barulho Agora *</label>
           <select id="crowd-barulho" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none">
-            <option value="SILENCIOSO">🤫 Silencioso</option>
-            <option value="MODERADO">🔉 Moderado</option>
-            <option value="MOVIMENTADO">🗣️ Movimentado / Alto</option>
+            <option value="SILENCIOSO">Silencioso</option>
+            <option value="MODERADO">Moderado</option>
+            <option value="MOVIMENTADO">Movimentado / Alto</option>
           </select>
         </div>
 
         <div>
           <label for="crowd-lotacao" class="block text-xs font-bold text-slate-700 mb-1">Percepção Presencial de Lotação *</label>
           <select id="crowd-lotacao" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none">
-            <option value="VAZIO">🟢 Vazio / Muitas mesas livres</option>
-            <option value="MODERADO">🟡 Moderado / Enchendo</option>
-            <option value="LOTADO">🔴 Lotado / Pouquíssimos lugares</option>
+            <option value="VAZIO">Vazio / Muitas mesas livres</option>
+            <option value="MODERADO">Moderado / Enchendo</option>
+            <option value="LOTADO">Lotado / Pouquíssimos lugares</option>
           </select>
         </div>
 
         <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
           <input type="checkbox" id="crowd-tomadas" checked class="rounded text-amber-600" />
-          <span>🔌 Há tomadas disponíveis para novos usuários</span>
+          <span data-icon="plug" data-icon-class="w-3.5 h-3.5 text-emerald-600"></span>
+          <span>Há tomadas disponíveis para novos usuários</span>
         </label>
 
         <div>
@@ -766,8 +829,9 @@
           <button type="button" data-close-modal="modal-crowdsourcing" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
             Cancelar
           </button>
-          <button id="btn-submit-crowd" type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm transition">
-            📡 Enviar Relato Agora
+          <button id="btn-submit-crowd" type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm transition">
+            <span data-icon="radio" data-icon-class="w-3.5 h-3.5"></span>
+            <span>Enviar Relato Agora</span>
           </button>
         </div>
       </form>
@@ -781,11 +845,13 @@
     <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 modal-content-animate">
       <div class="flex items-start justify-between gap-3 p-6 border-b border-slate-100">
         <div>
-          <span id="detalhes-tipo-badge" class="text-[11px] font-bold uppercase tracking-wider text-indigo-600"></span>
-          <h3 id="detalhes-nome" class="text-xl font-extrabold text-slate-900"></h3>
+          <span id="detalhes-tipo-badge" class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-600"></span>
+          <h3 id="detalhes-nome" class="text-xl font-extrabold text-slate-900 mt-0.5"></h3>
           <p id="detalhes-endereco" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
-        <button type="button" data-close-modal="modal-detalhes" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-detalhes" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <span data-icon="x" data-icon-class="w-4 h-4"></span>
+        </button>
       </div>
 
       <div id="detalhes-corpo" class="p-6 overflow-y-auto space-y-5 text-sm"></div>
@@ -800,9 +866,14 @@
       <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Gestão Administrativa (ADMIN)</span>
-          <h3 id="titulo-modal-espaco" class="text-lg font-extrabold text-slate-900">🏛️ Cadastrar Espaço de Estudo</h3>
+          <h3 id="titulo-modal-espaco" class="text-lg font-extrabold text-slate-900 flex items-center gap-2 mt-0.5">
+            <span data-icon="building" data-icon-class="w-4 h-4 text-indigo-600"></span>
+            <span>Cadastrar Espaço de Estudo</span>
+          </h3>
         </div>
-        <button type="button" data-close-modal="modal-novo-espaco" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-novo-espaco" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <span data-icon="x" data-icon-class="w-4 h-4"></span>
+        </button>
       </div>
 
       <form id="form-novo-espaco" class="space-y-3.5 mt-4">
@@ -810,11 +881,11 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="sm:col-span-2">
-            <label class="block text-xs font-bold text-slate-700 mb-1">Nome do Espaço *</label>
+            <label for="novo-espaco-nome" class="block text-xs font-bold text-slate-700 mb-1">Nome do Espaço *</label>
             <input type="text" id="novo-espaco-nome" required placeholder="Ex: Biblioteca Setorial Bloco C" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Categoria *</label>
+            <label for="novo-espaco-tipo" class="block text-xs font-bold text-slate-700 mb-1">Categoria *</label>
             <select id="novo-espaco-tipo" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none">
               <option value="BIBLIOTECA">Biblioteca</option>
               <option value="CAFETERIA">Cafeteria</option>
@@ -824,22 +895,22 @@
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Endereço / Localização *</label>
+          <label for="novo-espaco-endereco" class="block text-xs font-bold text-slate-700 mb-1">Endereço / Localização *</label>
           <input type="text" id="novo-espaco-endereco" required placeholder="Ex: Av. das Universidades, 300 - Bloco C" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Descrição da Infraestrutura</label>
+          <label for="novo-espaco-descricao" class="block text-xs font-bold text-slate-700 mb-1">Descrição da Infraestrutura</label>
           <input type="text" id="novo-espaco-descricao" placeholder="Ex: Mesas amplas com iluminação natural e tomadas individuais." class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Total de Assentos *</label>
+            <label for="novo-espaco-capacidade" class="block text-xs font-bold text-slate-700 mb-1">Total de Assentos *</label>
             <input type="number" id="novo-espaco-capacidade" required min="1" max="500" value="10" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Silêncio Padrão *</label>
+            <label for="novo-espaco-silencio" class="block text-xs font-bold text-slate-700 mb-1">Silêncio Padrão *</label>
             <select id="novo-espaco-silencio" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none">
               <option value="SILENCIOSO">Silencioso</option>
               <option value="MODERADO">Moderado</option>
@@ -847,7 +918,7 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Horário *</label>
+            <label for="novo-espaco-horario" class="block text-xs font-bold text-slate-700 mb-1">Horário *</label>
             <input type="text" id="novo-espaco-horario" required value="08:00 às 22:00" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
           </div>
         </div>
@@ -855,15 +926,18 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
           <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
             <input type="checkbox" id="novo-espaco-tomadas" checked class="rounded text-indigo-600" />
-            <span>🔌 Possui tomadas nas bancadas</span>
+            <span data-icon="plug" data-icon-class="w-3.5 h-3.5 text-emerald-600"></span>
+            <span>Possui tomadas nas bancadas</span>
           </label>
           <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
             <input type="checkbox" id="novo-espaco-wifi" checked class="rounded text-indigo-600" />
-            <span>⚡ Possui Wi-Fi de alta velocidade</span>
+            <span data-icon="zap" data-icon-class="w-3.5 h-3.5 text-indigo-600"></span>
+            <span>Possui Wi-Fi de alta velocidade</span>
           </label>
           <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
             <input type="checkbox" id="novo-espaco-consumo" class="rounded text-indigo-600" />
-            <span>☕ Exige consumo mínimo</span>
+            <span data-icon="coffee" data-icon-class="w-3.5 h-3.5 text-amber-600"></span>
+            <span>Exige consumo mínimo</span>
           </label>
           <div>
             <input type="number" step="0.50" min="0" id="novo-espaco-valor-consumo" placeholder="Valor Consumo Mín. (R$)" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 outline-none" />
@@ -874,8 +948,9 @@
           <button type="button" data-close-modal="modal-novo-espaco" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
             Cancelar
           </button>
-          <button id="btn-submit-novo-espaco" type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
-            ➕ Salvar Espaço
+          <button id="btn-submit-novo-espaco" type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
+            <span data-icon="plus" data-icon-class="w-3.5 h-3.5"></span>
+            <span>Salvar Espaço</span>
           </button>
         </div>
       </form>
@@ -890,10 +965,15 @@
       <div class="flex items-start justify-between gap-3 p-6 border-b border-slate-100">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Gestão Administrativa (ADMIN)</span>
-          <h3 id="titulo-modal-usuarios" class="text-lg font-extrabold text-slate-900">👥 Contas Cadastradas</h3>
+          <h3 id="titulo-modal-usuarios" class="text-lg font-extrabold text-slate-900 flex items-center gap-2 mt-0.5">
+            <span data-icon="users" data-icon-class="w-4 h-4 text-indigo-600"></span>
+            <span>Contas Cadastradas</span>
+          </h3>
           <p id="subtitulo-modal-usuarios" class="text-xs text-slate-500 mt-0.5">Lista de usuários e administradores registrados na plataforma</p>
         </div>
-        <button type="button" data-close-modal="modal-usuarios" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" data-close-modal="modal-usuarios" aria-label="Fechar janela" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <span data-icon="x" data-icon-class="w-4 h-4"></span>
+        </button>
       </div>
 
       <div id="lista-usuarios-admin" class="p-6 overflow-y-auto space-y-2.5 text-sm"></div>
@@ -910,7 +990,9 @@
           <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Confirmação Necessária</span>
           <h3 id="confirmacao-titulo" class="text-lg font-extrabold text-slate-900 mt-0.5">Confirmar ação</h3>
         </div>
-        <button type="button" id="btn-confirmacao-fechar" aria-label="Fechar confirmação" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
+        <button type="button" id="btn-confirmacao-fechar" aria-label="Fechar confirmação" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <span data-icon="x" data-icon-class="w-4 h-4"></span>
+        </button>
       </div>
 
       <p id="confirmacao-mensagem" class="text-xs text-slate-600 leading-relaxed"></p>
@@ -919,7 +1001,7 @@
         <button type="button" id="btn-confirmacao-cancelar" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
           Cancelar
         </button>
-        <button type="button" id="btn-confirmacao-ok" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition">
+        <button type="button" id="btn-confirmacao-ok" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition">
           Confirmar
         </button>
       </div>
@@ -936,12 +1018,18 @@
        ==================================================================== -->
   <footer class="bg-white border-t border-slate-200 mt-12 py-5 text-center text-xs text-slate-500">
     <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span><strong>SpotStudy</strong> — Espaços de Estudo e Coworking em Tempo Real</span>
+      <span class="inline-flex items-center gap-2">
+        <img src="/images/logo-spotstudy.svg" alt="" class="w-5 h-5 rounded" aria-hidden="true" />
+        <span><strong>SpotStudy</strong> — Espaços de Estudo e Coworking em Tempo Real</span>
+      </span>
       <span>Node.js LTS • Express • Prisma ORM • PostgreSQL • Auth Nativa • Fetch API</span>
     </div>
   </footer>
 
-  <!-- Script Principal Frontend (Fetch API) -->
-  <script src="/js/app.js?v=4"></script>
+  <!-- Biblioteca de Ícones SVG, Efeito Fluido nos Cards + Script Principal Frontend -->
+  <script src="/js/icons.js?v=1"></script>
+  <script>window.SpotIcons && window.SpotIcons.hidratarIcones();</script>
+  <script src="/js/fluid-cards.js?v=1"></script>
+  <script src="/js/app.js?v=7"></script>
 </body>
 </html>
