@@ -564,3 +564,17 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
 3. **Contorno Único, `<defs>` Local e Desativação Garantida Fora de Hover ([`public/js/card-wave.js`](./public/js/card-wave.js)):**
    - Em `.card-espaco`, o contorno único (`pathBordaTopo`) recebe seu próprio `<defs>` com `radialGradient` enquanto `pathCorpo` renderiza apenas o preenchimento e a sombra (`stroke="none"`), eliminando dupla sobreposição de borda.
    - Adicionada verificação de saída em `scroll` e pós-`click` (`verificarSaidaSeDeslocou`) e limpeza completa de nós desconectados (`destruirEstado`), garantindo que nenhum card permaneça colorido fora de hover.
+
+---
+
+### Interação #30 — Animação Reversa da Borda Colorida Originada Exatamente no Ponto de Saída do Cursor
+
+#### Prompt Exato Utilizado na Conversa
+> `"outra correcao nessa mesma parte dos cards, borda e animacao, quando o hover ativa a animaçao começa a partir do ponto de entrada do cursor, mas quando o cursor sai e faz a animacao reversa a partir do ponto de entrada tambem, quero que seja a partir do ponto de saida"`
+
+#### Diagnóstico & Artefatos Atualizados
+1. **Causa Raiz:** Durante a saída do hover, o raio do `<radialGradient>` de cor continuava centrado em `(entradaX, entradaY)` e apenas encolhia de volta para o ponto de entrada, em vez de apagar a cor a partir de `(saidaX, saidaY)` acompanhando a onda física de saída.
+2. **Máscara Vetorial Dual Entrada/Saída e Cruzamento Exato de Borda ([`public/js/card-wave.js`](./public/js/card-wave.js) e [`public/index.html`](./public/index.html)):**
+   - Substituído o gradiente único por uma `<mask>` vetorial (`maskUnits="userSpaceOnUse"`) com dois círculos independentes sobre a borda neutra: `circleEntrada` (branco, revela a cor expandindo a partir do ponto de entrada) e `circleSaida` (preto com borda suave, apaga a cor expandindo a partir do ponto exato de saída, preservando intactas regiões ainda não coloridas em passagens rápidas).
+   - Adicionado `calcularDistanciaMaximaBorda()` (distância exata do ponto de entrada/saída até o canto mais distante) e `calcularPontoCruzamentoBorda()` (interseção da trajetória do cursor com o retângulo do card) para precisão exata mesmo em movimentos rápidos do mouse.
+   - Cache atualizado em [`public/index.html`](./public/index.html) (`card-wave.js?v=10`).

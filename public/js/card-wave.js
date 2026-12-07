@@ -193,13 +193,26 @@
     return { bg, bordaOriginal, raio, ehBannerGradiente };
   }
 
+  function calcularDistanciaMaximaBorda(px, py, w, h) {
+    return (
+      Math.max(
+        Math.hypot(px, py),
+        Math.hypot(w - px, py),
+        Math.hypot(px, h - py),
+        Math.hypot(w - px, h - py)
+      ) + 28
+    );
+  }
+
   function criarCamadasSvg(card, estilo) {
     const pad = Number(config.margemSvgPx) || 28;
     const tint = card.getAttribute('data-fluid-tint') || 'padrao';
     const corDestaque = CORES_TINT[tint] || CORES_TINT.padrao;
     const usaCamadaTopo = card.classList.contains('card-espaco');
     const uid = ++contadorIds;
-    const idGradBorda = `spot-wave-stroke-${uid}`;
+    const idMaskCor = `spot-wave-mask-${uid}`;
+    const idGradMaskIn = `spot-wave-mask-in-${uid}`;
+    const idGradMaskOut = `spot-wave-mask-out-${uid}`;
     const idGradBanner = `spot-wave-banner-${uid}`;
 
     // Camada de fundo (z-index: 0, atrás do texto) -> carrega o fundo cinza/branco + sombra externa
@@ -210,33 +223,73 @@
     svgFundo.style.width = `calc(100% + ${pad * 2}px)`;
     svgFundo.style.height = `calc(100% + ${pad * 2}px)`;
 
-    // Gradiente radial centrado no ponto de entrada: propaga a cor da borda da entrada até o lado oposto
-    const gradBorda = document.createElementNS(SVG_NS, 'radialGradient');
-    gradBorda.setAttribute('id', idGradBorda);
-    gradBorda.setAttribute('gradientUnits', 'userSpaceOnUse');
-    gradBorda.setAttribute('cx', '0');
-    gradBorda.setAttribute('cy', '0');
-    gradBorda.setAttribute('r', '1');
+    // Máscara vetorial de cor com dois círculos independentes:
+    // 1) circleEntrada (branco): revela a cor a partir do ponto exato de entrada;
+    // 2) circleSaida (preto): apaga a cor a partir do ponto exato de saída (acompanhando a onda de saída).
+    const gradMaskIn = document.createElementNS(SVG_NS, 'radialGradient');
+    gradMaskIn.setAttribute('id', idGradMaskIn);
+    gradMaskIn.setAttribute('cx', '50%');
+    gradMaskIn.setAttribute('cy', '50%');
+    gradMaskIn.setAttribute('r', '50%');
+    [
+      ['0%', '#ffffff', '1'],
+      ['78%', '#ffffff', '1'],
+      ['100%', '#ffffff', '0'],
+    ].forEach(([offset, cor, op]) => {
+      const stop = document.createElementNS(SVG_NS, 'stop');
+      stop.setAttribute('offset', offset);
+      stop.setAttribute('stop-color', cor);
+      stop.setAttribute('stop-opacity', op);
+      gradMaskIn.appendChild(stop);
+    });
 
-    const stopCor = document.createElementNS(SVG_NS, 'stop');
-    stopCor.setAttribute('offset', '0%');
-    stopCor.setAttribute('stop-color', corDestaque);
+    const gradMaskOut = document.createElementNS(SVG_NS, 'radialGradient');
+    gradMaskOut.setAttribute('id', idGradMaskOut);
+    gradMaskOut.setAttribute('cx', '50%');
+    gradMaskOut.setAttribute('cy', '50%');
+    gradMaskOut.setAttribute('r', '50%');
+    [
+      ['0%', '#000000', '1'],
+      ['78%', '#000000', '1'],
+      ['100%', '#000000', '0'],
+    ].forEach(([offset, cor, op]) => {
+      const stop = document.createElementNS(SVG_NS, 'stop');
+      stop.setAttribute('offset', offset);
+      stop.setAttribute('stop-color', cor);
+      stop.setAttribute('stop-opacity', op);
+      gradMaskOut.appendChild(stop);
+    });
 
-    const stopTransicao = document.createElementNS(SVG_NS, 'stop');
-    stopTransicao.setAttribute('offset', '78%');
-    stopTransicao.setAttribute('stop-color', corDestaque);
+    const maskCor = document.createElementNS(SVG_NS, 'mask');
+    maskCor.setAttribute('id', idMaskCor);
+    maskCor.setAttribute('maskUnits', 'userSpaceOnUse');
+    maskCor.setAttribute('maskContentUnits', 'userSpaceOnUse');
 
-    const stopCinza = document.createElementNS(SVG_NS, 'stop');
-    stopCinza.setAttribute('offset', '100%');
-    stopCinza.setAttribute('stop-color', estilo.bordaOriginal);
+    const maskFundoPreto = document.createElementNS(SVG_NS, 'rect');
+    maskFundoPreto.setAttribute('fill', '#000000');
+    maskCor.appendChild(maskFundoPreto);
 
-    gradBorda.appendChild(stopCor);
-    gradBorda.appendChild(stopTransicao);
-    gradBorda.appendChild(stopCinza);
+    const circleEntrada = document.createElementNS(SVG_NS, 'circle');
+    circleEntrada.setAttribute('cx', '0');
+    circleEntrada.setAttribute('cy', '0');
+    circleEntrada.setAttribute('r', '0');
+    circleEntrada.setAttribute('fill', `url(#${idGradMaskIn})`);
+    circleEntrada.style.display = 'none';
+    maskCor.appendChild(circleEntrada);
+
+    const circleSaida = document.createElementNS(SVG_NS, 'circle');
+    circleSaida.setAttribute('cx', '0');
+    circleSaida.setAttribute('cy', '0');
+    circleSaida.setAttribute('r', '0');
+    circleSaida.setAttribute('fill', `url(#${idGradMaskOut})`);
+    circleSaida.style.display = 'none';
+    maskCor.appendChild(circleSaida);
 
     const defsFundo = document.createElementNS(SVG_NS, 'defs');
     if (!usaCamadaTopo) {
-      defsFundo.appendChild(gradBorda);
+      defsFundo.appendChild(gradMaskIn);
+      defsFundo.appendChild(gradMaskOut);
+      defsFundo.appendChild(maskCor);
     }
 
     let fillCorpo = estilo.bg;
@@ -285,11 +338,23 @@
     }
     svgFundo.appendChild(pathCorpo);
 
+    const pathBordaCor = document.createElementNS(SVG_NS, 'path');
+    pathBordaCor.setAttribute('fill', 'none');
+    pathBordaCor.setAttribute('stroke', corDestaque);
+    pathBordaCor.setAttribute('stroke-width', String(config.espessuraBorda));
+    pathBordaCor.setAttribute('stroke-linejoin', 'round');
+    pathBordaCor.setAttribute('mask', `url(#${idMaskCor})`);
+    pathBordaCor.style.display = 'none';
+
+    if (!usaCamadaTopo) {
+      svgFundo.appendChild(pathBordaCor);
+    }
+
     // Insere como primeiro filho para ficar estritamente atrás do conteúdo textual (z-index: 0)
     card.insertBefore(svgFundo, card.firstChild);
 
-    // Para cards com imagem de capa (.card-espaco), renderiza o contorno único acima da foto
-    // com seu próprio <defs> local (evita sobreposição dupla de stroke e garante a onda de cor nítida)
+    // Para cards com imagem de capa (.card-espaco), renderiza a borda neutra + borda colorida mascarada
+    // acima da foto com seu próprio <defs> local (sem dupla sobreposição de stroke)
     let svgTopo = null;
     let pathBordaTopo = null;
     if (usaCamadaTopo) {
@@ -301,7 +366,9 @@
       svgTopo.style.height = `calc(100% + ${pad * 2}px)`;
 
       const defsTopo = document.createElementNS(SVG_NS, 'defs');
-      defsTopo.appendChild(gradBorda);
+      defsTopo.appendChild(gradMaskIn);
+      defsTopo.appendChild(gradMaskOut);
+      defsTopo.appendChild(maskCor);
       svgTopo.appendChild(defsTopo);
 
       pathBordaTopo = document.createElementNS(SVG_NS, 'path');
@@ -310,28 +377,42 @@
       pathBordaTopo.setAttribute('stroke-width', String(config.espessuraBorda));
       pathBordaTopo.setAttribute('stroke-linejoin', 'round');
       svgTopo.appendChild(pathBordaTopo);
+      svgTopo.appendChild(pathBordaCor);
       card.appendChild(svgTopo);
     }
 
     return {
       svgFundo,
       svgTopo,
-      gradBorda,
-      idGradBorda,
+      maskCor,
+      maskFundoPreto,
+      circleEntrada,
+      circleSaida,
       bordaOriginal: estilo.bordaOriginal,
+      corDestaque,
       pathCorpo,
       pathBordaTopo,
-      pathStroke: usaCamadaTopo ? pathBordaTopo : pathCorpo,
+      pathBordaCor,
     };
   }
 
   function atualizarViewBox(st, w, h) {
     const pad = Number(config.margemSvgPx) || 28;
-    const vb = `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`;
+    const vbW = w + pad * 2;
+    const vbH = h + pad * 2;
+    const vb = `${-pad} ${-pad} ${vbW} ${vbH}`;
     st.svgFundo.setAttribute('viewBox', vb);
     if (st.svgTopo) {
       st.svgTopo.setAttribute('viewBox', vb);
     }
+    st.maskCor.setAttribute('x', String(-pad));
+    st.maskCor.setAttribute('y', String(-pad));
+    st.maskCor.setAttribute('width', String(vbW));
+    st.maskCor.setAttribute('height', String(vbH));
+    st.maskFundoPreto.setAttribute('x', String(-pad));
+    st.maskFundoPreto.setAttribute('y', String(-pad));
+    st.maskFundoPreto.setAttribute('width', String(vbW));
+    st.maskFundoPreto.setAttribute('height', String(vbH));
   }
 
   function desenharPathEstado(st) {
@@ -340,8 +421,33 @@
     if (st.pathBordaTopo) {
       st.pathBordaTopo.setAttribute('d', d);
     }
+    st.pathBordaCor.setAttribute('d', d);
     if (st.capaEl) {
       st.capaEl.style.clipPath = `path('${d}')`;
+    }
+  }
+
+  function atualizarMascaraCor(st, esconderCor = false) {
+    if (esconderCor || st.raioCorEntradaPx <= 1.5) {
+      st.pathBordaCor.style.display = 'none';
+      st.circleEntrada.style.display = 'none';
+      st.circleSaida.style.display = 'none';
+      return;
+    }
+
+    st.pathBordaCor.style.display = '';
+    st.circleEntrada.style.display = '';
+    st.circleEntrada.setAttribute('cx', st.entradaX.toFixed(1));
+    st.circleEntrada.setAttribute('cy', st.entradaY.toFixed(1));
+    st.circleEntrada.setAttribute('r', st.raioCorEntradaPx.toFixed(1));
+
+    if (st.raioCorSaidaPx <= 1) {
+      st.circleSaida.style.display = 'none';
+    } else {
+      st.circleSaida.style.display = '';
+      st.circleSaida.setAttribute('cx', st.saidaX.toFixed(1));
+      st.circleSaida.setAttribute('cy', st.saidaY.toFixed(1));
+      st.circleSaida.setAttribute('r', st.raioCorSaidaPx.toFixed(1));
     }
   }
 
@@ -355,10 +461,12 @@
     const { n: novoN } = calcularContagemNos(w, h, st.r);
     const geom = gerarPerimetroRetangulo(w, h, st.r, novoN);
     const crescimentoAlvo = Number(config.crescimentoHoverPx) || 2.0;
-    const proporcaoCor = st.diagMaxPx > 0 ? limitar(st.raioCorPx / st.diagMaxPx, 0, 1) : 0;
+    const fracEntradaAntiga =
+      st.diagMaxEntradaPx > 0 ? limitar((st.raioCorEntradaPx * 0.78) / st.diagMaxEntradaPx, 0, 1) : 0;
+    const fracSaidaAntiga =
+      st.diagMaxSaidaPx > 0 ? limitar((st.raioCorSaidaPx * 0.78) / st.diagMaxSaidaPx, 0, 1) : 0;
 
     Object.assign(st, geom);
-    st.diagMaxPx = Math.hypot(w, h) + 24;
 
     if (novoN !== st.n) {
       const escalaIdx = novoN / Math.max(1, st.n);
@@ -385,16 +493,19 @@
 
     st.entradaX = st.bx[st.noEntrada];
     st.entradaY = st.by[st.noEntrada];
+    st.saidaX = st.bx[st.noSaida];
+    st.saidaY = st.by[st.noSaida];
+    st.diagMaxEntradaPx = calcularDistanciaMaximaBorda(st.entradaX, st.entradaY, w, h);
+    st.diagMaxSaidaPx = calcularDistanciaMaximaBorda(st.saidaX, st.saidaY, w, h);
+
     if (st.hoverAtivo) {
-      st.raioCorPx = Math.max(st.raioCorPx, proporcaoCor * st.diagMaxPx);
-      if (st.raioCorPx > 2) {
-        st.gradBorda.setAttribute('cx', st.entradaX.toFixed(1));
-        st.gradBorda.setAttribute('cy', st.entradaY.toFixed(1));
-        st.gradBorda.setAttribute('r', st.raioCorPx.toFixed(1));
-      }
+      st.raioCorEntradaPx = Math.max(st.raioCorEntradaPx, (fracEntradaAntiga * st.diagMaxEntradaPx) / 0.78);
+    } else if (fracSaidaAntiga > 0) {
+      st.raioCorSaidaPx = (fracSaidaAntiga * st.diagMaxSaidaPx) / 0.78;
     }
 
     atualizarViewBox(st, w, h);
+    atualizarMascaraCor(st, !st.hoverAtivo && fracSaidaAntiga >= 1);
     desenharPathEstado(st);
     return true;
   }
@@ -411,6 +522,7 @@
       const geom = gerarPerimetroRetangulo(w, h, estilo.raio, n);
       const camadas = criarCamadasSvg(card, estilo);
       const capaEl = card.querySelector('.capa-espaco-clip');
+      const diagInicial = Math.hypot(w, h) + 28;
 
       st = {
         ...geom,
@@ -426,11 +538,14 @@
         entradaX: w * 0.5,
         entradaY: h * 0.5,
         noSaida: 0,
+        saidaX: w * 0.5,
+        saidaY: h * 0.5,
         raioFrenteNos: 0,
         raioSaidaNos: 0,
-        raioCorPx: 0,
-        raioCorSaidaInicial: 0,
-        diagMaxPx: Math.hypot(w, h) + 24,
+        raioCorEntradaPx: 0,
+        raioCorSaidaPx: 0,
+        diagMaxEntradaPx: diagInicial,
+        diagMaxSaidaPx: diagInicial,
         progressoSombra: 0,
         ultimoNoMovimento: -1,
         ultimoTimestampMovimento: 0,
@@ -572,12 +687,13 @@
       if (st.hoverAtivo) {
         st.raioFrenteNos = Math.min(metadeN + largFrente + 4, st.raioFrenteNos + velFrente);
         const fracCor = limitar(st.raioFrenteNos / (metadeN + largFrente), 0, 1);
-        st.raioCorPx = Math.max(0, fracCor * st.diagMaxPx);
+        st.raioCorEntradaPx = Math.max(0, (fracCor * st.diagMaxEntradaPx) / 0.78);
+        st.raioCorSaidaPx = 0;
         st.progressoSombra += (1 - st.progressoSombra) * 0.14;
       } else {
         st.raioSaidaNos = Math.min(metadeN + largFrente + 4, st.raioSaidaNos + velFrenteSaida);
         const fracSaida = limitar(st.raioSaidaNos / (metadeN + largFrente), 0, 1);
-        st.raioCorPx = Math.max(0, (1 - fracSaida) * st.raioCorSaidaInicial);
+        st.raioCorSaidaPx = Math.max(0, (fracSaida * st.diagMaxSaidaPx) / 0.78);
         st.progressoSombra *= 0.88;
         if (st.progressoSombra < 0.01) st.progressoSombra = 0;
       }
@@ -638,16 +754,8 @@
         if (err > erroMax) erroMax = err;
       }
 
-      // Atualiza frente de cor radial sem deixar ponto residual de 1px ao sair
-      const pathStroke = st.pathStroke || st.pathBordaTopo || st.pathCorpo;
-      if (st.raioCorPx <= 2) {
-        pathStroke.setAttribute('stroke', st.bordaOriginal);
-      } else {
-        pathStroke.setAttribute('stroke', `url(#${st.idGradBorda})`);
-        st.gradBorda.setAttribute('cx', st.entradaX.toFixed(1));
-        st.gradBorda.setAttribute('cy', st.entradaY.toFixed(1));
-        st.gradBorda.setAttribute('r', st.raioCorPx.toFixed(1));
-      }
+      // Atualiza máscara de cor: expande do ponto de entrada no hover e apaga a partir do ponto de saída ao sair
+      atualizarMascaraCor(st, frenteSaidaConcluida);
 
       // Atualiza sombra externa suave acompanhando o crescimento do card
       const escuro = document.documentElement.classList.contains('dark');
@@ -673,8 +781,7 @@
         !st.hoverAtivo &&
         frenteSaidaConcluida &&
         erroMax < 0.035 &&
-        st.progressoSombra <= 0.01 &&
-        st.raioCorPx <= 0
+        st.progressoSombra <= 0.01
       ) {
         destruirEstado(card);
         ativosLoop.delete(card);
@@ -684,6 +791,33 @@
     if (ativosLoop.size > 0) {
       iniciarLoop();
     }
+  }
+
+  function calcularPontoCruzamentoBorda(x0, y0, x1, y1, w, h) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dentroInicial = x0 >= 0 && x0 <= w && y0 >= 0 && y0 <= h;
+    const foraFinal = x1 < 0 || x1 > w || y1 < 0 || y1 > h;
+
+    if (dentroInicial && foraFinal && (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01)) {
+      let menorT = Infinity;
+      if (dx > 0) menorT = Math.min(menorT, (w - x0) / dx);
+      if (dx < 0) menorT = Math.min(menorT, (0 - x0) / dx);
+      if (dy > 0) menorT = Math.min(menorT, (h - y0) / dy);
+      if (dy < 0) menorT = Math.min(menorT, (0 - y0) / dy);
+
+      if (Number.isFinite(menorT) && menorT >= 0 && menorT <= 1) {
+        return {
+          x: limitar(x0 + dx * menorT, 0, w),
+          y: limitar(y0 + dy * menorT, 0, h),
+        };
+      }
+    }
+
+    return {
+      x: limitar(x1, 0, w),
+      y: limitar(y1, 0, h),
+    };
   }
 
   function entrarNoCard(card, evento) {
@@ -699,9 +833,13 @@
     st.noEntrada = indice;
     st.entradaX = st.bx[indice];
     st.entradaY = st.by[indice];
+    st.ultimoDentroX = lx;
+    st.ultimoDentroY = ly;
+    st.diagMaxEntradaPx = calcularDistanciaMaximaBorda(st.entradaX, st.entradaY, st.w, st.h);
     st.raioFrenteNos = 0;
     st.raioSaidaNos = 0;
-    st.raioCorPx = 0;
+    st.raioCorEntradaPx = 0;
+    st.raioCorSaidaPx = 0;
 
     const intensidade = Number(config.profundidadeEntrada) || 0.74;
     const larguraNos = Math.max(2.5, (Number(config.larguraImpactoPx) || 28) / (st.pxPorNo || 4.2));
@@ -720,12 +858,15 @@
     const st = estados.get(card);
     if (!st || !st.hoverAtivo) return;
 
-    const agora = performance.now();
-    if (agora - st.ultimoTimestampMovimento < 55) return;
-
     const rect = card.getBoundingClientRect();
     const lx = evento.clientX - rect.left;
     const ly = evento.clientY - rect.top;
+    st.ultimoDentroX = limitar(lx, 0, rect.width);
+    st.ultimoDentroY = limitar(ly, 0, rect.height);
+
+    const agora = performance.now();
+    if (agora - st.ultimoTimestampMovimento < 55) return;
+
     const { indice, distancia } = encontrarNoMaisProximo(st, lx, ly);
 
     if (
@@ -750,16 +891,30 @@
     let indiceSaida = st.ultimoNoMovimento >= 0 ? st.ultimoNoMovimento : st.noEntrada;
     if (evento && typeof evento.clientX === 'number') {
       const rect = card.getBoundingClientRect();
-      const lx = limitar(evento.clientX - rect.left, 0, rect.width);
-      const ly = limitar(evento.clientY - rect.top, 0, rect.height);
-      const { indice } = encontrarNoMaisProximo(st, lx, ly);
+      const rawX = evento.clientX - rect.left;
+      const rawY = evento.clientY - rect.top;
+      const pontoSaida =
+        typeof st.ultimoDentroX === 'number' && typeof st.ultimoDentroY === 'number'
+          ? calcularPontoCruzamentoBorda(
+              st.ultimoDentroX,
+              st.ultimoDentroY,
+              rawX,
+              rawY,
+              rect.width,
+              rect.height
+            )
+          : { x: limitar(rawX, 0, rect.width), y: limitar(rawY, 0, rect.height) };
+      const { indice } = encontrarNoMaisProximo(st, pontoSaida.x, pontoSaida.y);
       indiceSaida = indice;
     }
 
     st.noSaida = indiceSaida;
+    st.saidaX = st.bx[indiceSaida];
+    st.saidaY = st.by[indiceSaida];
+    st.diagMaxSaidaPx = calcularDistanciaMaximaBorda(st.saidaX, st.saidaY, st.w, st.h);
     st.raioSaidaNos = 0;
+    st.raioCorSaidaPx = 0;
     st.uAlvoSaida.set(st.uAlvo);
-    st.raioCorSaidaInicial = st.raioCorPx;
 
     // Impulso externo no ponto exato de saída ("flecha atravessando" para fora),
     // com a mesma largura física do impacto de entrada
@@ -820,11 +975,17 @@
     }
   }
 
-  function lidarSaidaGeral() {
+  function lidarSaidaGeral(evento) {
+    const eventoSaida =
+      evento && typeof evento.clientX === 'number'
+        ? evento
+        : ultimoPointerX !== null && ultimoPointerY !== null
+          ? { clientX: ultimoPointerX, clientY: ultimoPointerY }
+          : null;
     ultimoPointerX = null;
     ultimoPointerY = null;
     if (cardAtual) {
-      sairDoCard(cardAtual, null);
+      sairDoCard(cardAtual, eventoSaida);
       cardAtual = null;
     }
   }
