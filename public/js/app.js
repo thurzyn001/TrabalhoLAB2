@@ -118,18 +118,29 @@ function limparSessaoAutenticada() {
   localStorage.removeItem(CHAVE_STORAGE_USUARIO);
   const chkMinhas = document.getElementById('filtro-apenas-minhas');
   if (chkMinhas) chkMinhas.checked = false;
+  const chkSeguidos = document.getElementById('filtro-seguidos');
+  if (chkSeguidos) chkSeguidos.checked = false;
+  atualizarContadorFavoritos();
+  atualizarContadorFiltrosAtivos();
   atualizarInterfaceAutenticacao();
 }
 
 function alternarFavoritoEspaco(espacoId) {
   const idNum = Number(espacoId);
+  const espaco = (estadoGlobal.espacos || []).find((e) => Number(e.id) === idNum);
   const idx = estadoGlobal.favoritosIds.indexOf(idNum);
   if (idx >= 0) {
     estadoGlobal.favoritosIds.splice(idx, 1);
-    exibirToast('Espaço removido dos seus favoritos.', 'info');
+    exibirToast(
+      espaco ? `${espaco.nome} removido dos seus favoritos.` : 'Espaço removido dos seus favoritos.',
+      'info'
+    );
   } else {
     estadoGlobal.favoritosIds.push(idNum);
-    exibirToast('Espaço salvo nos seus favoritos!', 'sucesso');
+    exibirToast(
+      espaco ? `${espaco.nome} salvo nos seus favoritos!` : 'Espaço salvo nos seus favoritos!',
+      'sucesso'
+    );
   }
   localStorage.setItem(CHAVE_STORAGE_FAVORITOS, JSON.stringify(estadoGlobal.favoritosIds));
   atualizarContadorFavoritos();
@@ -369,6 +380,7 @@ async function requisitarApi(endpoint, opcoes = {}) {
   }
 
   const config = {
+    cache: 'no-store',
     ...opcoes,
     headers,
   };
@@ -459,6 +471,7 @@ function atualizarInterfaceAutenticacao() {
   const btnUsuarios = document.getElementById('btn-abrir-usuarios');
   const btnNotificacoes = document.getElementById('btn-abrir-notificacoes');
   const containerFiltroMinhas = document.getElementById('container-filtro-minhas');
+  const containerFiltroSeguidos = document.getElementById('container-filtro-seguidos');
   const secaoReservas = document.getElementById('secao-reservas');
   const linkFooterReservas = document.getElementById('link-footer-reservas');
   const bannerSuspensao = document.getElementById('banner-conta-suspensa');
@@ -477,6 +490,8 @@ function atualizarInterfaceAutenticacao() {
     areaLogado?.classList.add('flex');
     btnNotificacoes?.classList.remove('hidden');
     btnNotificacoes?.classList.add('inline-flex');
+    containerFiltroSeguidos?.classList.remove('hidden');
+    containerFiltroSeguidos?.classList.add('inline-flex');
     secaoReservas?.classList.remove('hidden');
     linkFooterReservas?.classList.remove('hidden');
     menuBtnCadastrarLoja?.classList.add('hidden');
@@ -603,6 +618,8 @@ function atualizarInterfaceAutenticacao() {
     areaLogado?.classList.remove('flex');
     btnNotificacoes?.classList.add('hidden');
     btnNotificacoes?.classList.remove('inline-flex');
+    containerFiltroSeguidos?.classList.add('hidden');
+    containerFiltroSeguidos?.classList.remove('inline-flex');
     secaoReservas?.classList.add('hidden');
     linkFooterReservas?.classList.add('hidden');
     btnNovoEspaco?.classList.add('hidden');
@@ -869,6 +886,7 @@ function atualizarContadorFiltrosAtivos() {
   if (document.getElementById('filtro-wifi')?.checked) ativos += 1;
   if (document.getElementById('filtro-gratuito')?.checked) ativos += 1;
   if (document.getElementById('filtro-favoritos')?.checked) ativos += 1;
+  if (document.getElementById('filtro-seguidos')?.checked) ativos += 1;
 
   if (badge) {
     badge.textContent = String(ativos);
@@ -1002,9 +1020,9 @@ function renderizarCardEspaco(espaco) {
     euSigo: false,
     amigosEstudandoAgora: [],
   };
-  const ehSeguido = estadoGlobal.usuario
-    ? Boolean(social.euSigo)
-    : estadoGlobal.favoritosIds.includes(espaco.id);
+  const ehCurtido = Boolean(estadoGlobal.usuario && social.euCurti);
+  const ehSeguido = Boolean(estadoGlobal.usuario && social.euSigo);
+  const ehFavorito = estadoGlobal.favoritosIds.includes(Number(espaco.id));
   const mostrarAdmin = ehAdminLogado();
   const podeEditarLocal = Boolean(espaco.podeGerenciar) || mostrarAdmin;
   const podeExcluirLocal = Boolean(espaco.podeExcluir) || mostrarAdmin;
@@ -1174,20 +1192,21 @@ function renderizarCardEspaco(espaco) {
             </div>
           </div>
 
-          <!-- Barra Social Discreta no Rodapé da Capa: Curtir + Seguir -->
+          <!-- Barra Social Discreta no Rodapé da Capa: Curtir + Seguir + Favoritar -->
           <div class="absolute bottom-2.5 right-3 flex items-center gap-1.5">
             <button
               type="button"
               data-acao="curtir-espaco"
               data-espaco-id="${espaco.id}"
-              title="${social.euCurti ? 'Remover curtida' : 'Curtir estabelecimento'}"
+              title="${ehCurtido ? 'Remover curtida' : 'Curtir estabelecimento'}"
+              aria-pressed="${ehCurtido ? 'true' : 'false'}"
               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border backdrop-blur-xs text-[11px] font-bold transition ${
-                social.euCurti
+                ehCurtido
                   ? 'bg-rose-500/95 border-rose-300 text-white'
                   : 'bg-slate-900/85 border-white/20 text-slate-100 hover:bg-slate-800'
               }"
             >
-              ${icone(social.euCurti ? 'heartFilled' : 'heart', 'w-3.5 h-3.5')}
+              ${icone(ehCurtido ? 'heartFilled' : 'heart', 'w-3.5 h-3.5')}
               <span>${Number(social.totalCurtidas || 0)}</span>
             </button>
             <button
@@ -1195,14 +1214,30 @@ function renderizarCardEspaco(espaco) {
               data-acao="seguir-espaco"
               data-espaco-id="${espaco.id}"
               title="${ehSeguido ? 'Deixar de seguir estabelecimento' : 'Seguir estabelecimento'}"
+              aria-pressed="${ehSeguido ? 'true' : 'false'}"
               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border backdrop-blur-xs text-[11px] font-bold transition ${
                 ehSeguido
+                  ? 'bg-indigo-500/95 border-indigo-300 text-white'
+                  : 'bg-slate-900/85 border-white/20 text-slate-100 hover:bg-slate-800'
+              }"
+            >
+              ${icone(ehSeguido ? 'check' : 'plus', 'w-3.5 h-3.5')}
+              <span>${ehSeguido ? 'Seguindo' : 'Seguir'} (${Number(social.totalSeguidores || 0)})</span>
+            </button>
+            <button
+              type="button"
+              data-acao="favoritar-espaco"
+              data-espaco-id="${espaco.id}"
+              title="${ehFavorito ? 'Remover dos favoritos' : 'Salvar nos favoritos'}"
+              aria-label="${ehFavorito ? 'Remover dos favoritos' : 'Salvar nos favoritos'}"
+              aria-pressed="${ehFavorito ? 'true' : 'false'}"
+              class="inline-flex items-center justify-center px-2 py-1 rounded-lg border backdrop-blur-xs text-[11px] font-bold transition ${
+                ehFavorito
                   ? 'bg-amber-400/95 border-amber-200 text-slate-950'
                   : 'bg-slate-900/85 border-white/20 text-slate-100 hover:bg-slate-800'
               }"
             >
-              ${icone(ehSeguido ? 'starFilled' : 'star', 'w-3.5 h-3.5')}
-              <span>${ehSeguido ? 'Seguindo' : 'Seguir'} (${Number(social.totalSeguidores || 0)})</span>
+              ${icone(ehFavorito ? 'starFilled' : 'star', 'w-3.5 h-3.5')}
             </button>
           </div>
         </div>
@@ -1343,16 +1378,26 @@ function renderizarListaEspacosNaTela() {
   const gridEl = document.getElementById('grid-espacos');
   const subtituloEl = document.getElementById('subtitulo-contagem-espacos');
   const apenasFavoritos = document.getElementById('filtro-favoritos')?.checked;
+  const apenasSeguidos = document.getElementById('filtro-seguidos')?.checked;
 
   let espacosFiltrados = estadoGlobal.espacos || [];
-  if (estadoGlobal.usuario) {
-    const seguidosServidor = espacosFiltrados.filter((e) => e.social?.euSigo).length;
-    const contadorEl = document.getElementById('contador-favoritos');
-    if (contadorEl) contadorEl.textContent = seguidosServidor;
+  atualizarContadorFavoritos();
+  const contadorSeguidosEl = document.getElementById('contador-seguidos');
+  if (contadorSeguidosEl) {
+    const totalSeguidos = estadoGlobal.usuario
+      ? espacosFiltrados.filter((e) => Boolean(e.social?.euSigo)).length
+      : 0;
+    contadorSeguidosEl.textContent = totalSeguidos;
   }
+
   if (apenasFavoritos) {
     espacosFiltrados = espacosFiltrados.filter((e) =>
-      estadoGlobal.usuario ? Boolean(e.social?.euSigo) : estadoGlobal.favoritosIds.includes(e.id)
+      estadoGlobal.favoritosIds.includes(Number(e.id))
+    );
+  }
+  if (apenasSeguidos) {
+    espacosFiltrados = espacosFiltrados.filter((e) =>
+      Boolean(estadoGlobal.usuario && e.social?.euSigo)
     );
   }
 
@@ -2432,6 +2477,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderizarListaEspacosNaTela();
   });
 
+  document.getElementById('filtro-seguidos')?.addEventListener('change', () => {
+    atualizarContadorFiltrosAtivos();
+    renderizarListaEspacosNaTela();
+  });
+
   let timeoutBusca = null;
   document.getElementById('filtro-busca')?.addEventListener('input', () => {
     atualizarContadorFiltrosAtivos();
@@ -2447,6 +2497,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('filtro-wifi').checked = false;
     document.getElementById('filtro-gratuito').checked = false;
     document.getElementById('filtro-favoritos').checked = false;
+    const chkSeguidos = document.getElementById('filtro-seguidos');
+    if (chkSeguidos) chkSeguidos.checked = false;
     atualizarContadorFiltrosAtivos();
     carregarEspacos();
   });
@@ -2774,6 +2826,7 @@ window.SpotApp = {
   abrirModalEdicaoEspaco,
   excluirEspacoConfirmado,
   sincronizarTudo,
+  renderizarListaEspacosNaTela,
   atualizarInterfaceAutenticacao,
   alternarFavoritoEspaco,
   obterIniciais,

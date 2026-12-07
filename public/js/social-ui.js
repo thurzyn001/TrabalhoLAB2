@@ -328,42 +328,73 @@
   // INTERAÇÕES SOCIAIS (CURTIR, SEGUIR, AMIZADES, REAÇÕES EM AVISOS)
   // ==========================================================================
 
+  const acoesEspacoEmAndamento = new Set();
+
   async function alternarCurtidaEspaco(espacoId) {
     if (!exigirLoginComAviso('curtir estabelecimentos')) return;
     const app = api();
+    const idNum = Number(espacoId);
+    const chave = `curtir:${idNum}`;
+    if (acoesEspacoEmAndamento.has(chave)) return;
+    acoesEspacoEmAndamento.add(chave);
+
     try {
-      const res = await app.requisitarApi(`/api/espacos/${espacoId}/curtir`, { method: 'POST' });
-      app.exibirToast(res.mensagem, 'sucesso');
+      const res = await app.requisitarApi(`/api/espacos/${idNum}/curtir`, { method: 'POST' });
+      const espLocal = (app.estadoGlobal.espacos || []).find((e) => Number(e.id) === idNum);
+      if (espLocal) {
+        espLocal.social = {
+          ...(espLocal.social || {}),
+          euCurti: Boolean(res.curtiu),
+          totalCurtidas: Number(res.totalCurtidas ?? 0),
+        };
+        app.renderizarListaEspacosNaTela?.();
+      }
+      app.exibirToast(res.mensagem, res.curtiu ? 'sucesso' : 'info');
       await app.sincronizarTudo(true);
-      if (estadoSocial.espacoDetalhesAtualId === Number(espacoId)) {
+      if (estadoSocial.espacoDetalhesAtualId === idNum) {
         const modal = document.getElementById('modal-detalhes');
         if (modal && !modal.classList.contains('hidden')) {
-          await abrirPerfilEstabelecimento(espacoId);
+          await abrirPerfilEstabelecimento(idNum);
         }
       }
     } catch (erro) {
       app.exibirToast(erro.message, 'erro');
+    } finally {
+      acoesEspacoEmAndamento.delete(chave);
     }
   }
 
   async function alternarSeguirEspaco(espacoId) {
+    if (!exigirLoginComAviso('seguir estabelecimentos')) return;
     const app = api();
-    if (!app.estadoGlobal.usuario || !app.estadoGlobal.token) {
-      app.alternarFavoritoEspaco(espacoId);
-      return;
-    }
+    const idNum = Number(espacoId);
+    const chave = `seguir:${idNum}`;
+    if (acoesEspacoEmAndamento.has(chave)) return;
+    acoesEspacoEmAndamento.add(chave);
+
     try {
-      const res = await app.requisitarApi(`/api/espacos/${espacoId}/seguir`, { method: 'POST' });
-      app.exibirToast(res.mensagem, 'sucesso');
+      const res = await app.requisitarApi(`/api/espacos/${idNum}/seguir`, { method: 'POST' });
+      const espLocal = (app.estadoGlobal.espacos || []).find((e) => Number(e.id) === idNum);
+      if (espLocal) {
+        espLocal.social = {
+          ...(espLocal.social || {}),
+          euSigo: Boolean(res.seguindo),
+          totalSeguidores: Number(res.totalSeguidores ?? 0),
+        };
+        app.renderizarListaEspacosNaTela?.();
+      }
+      app.exibirToast(res.mensagem, res.seguindo ? 'sucesso' : 'info');
       await app.sincronizarTudo(true);
-      if (estadoSocial.espacoDetalhesAtualId === Number(espacoId)) {
+      if (estadoSocial.espacoDetalhesAtualId === idNum) {
         const modal = document.getElementById('modal-detalhes');
         if (modal && !modal.classList.contains('hidden')) {
-          await abrirPerfilEstabelecimento(espacoId);
+          await abrirPerfilEstabelecimento(idNum);
         }
       }
     } catch (erro) {
       app.exibirToast(erro.message, 'erro');
+    } finally {
+      acoesEspacoEmAndamento.delete(chave);
     }
   }
 
@@ -705,6 +736,9 @@
       };
       const ehAdmin = app.ehAdminLogado();
       const podeGerenciar = Boolean(espaco.podeGerenciar) || ehAdmin;
+      const ehFavorito = (app.estadoGlobal.favoritosIds || []).includes(Number(espaco.id));
+      const ehCurtido = Boolean(app.estadoGlobal.usuario && social.euCurti);
+      const ehSeguido = Boolean(app.estadoGlobal.usuario && social.euSigo);
 
       if (tipoBadgeEl) {
         tipoBadgeEl.innerHTML = `${tipoInfo.iconeHtml} <span>${app.escaparHtml(tipoInfo.texto)}</span>`;
@@ -840,11 +874,14 @@
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" data-detalhes-acao="curtir-espaco" data-espaco-id="${espaco.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm transition ${
-                  social.euCurti ? 'btn-capa-curtido' : 'btn-capa-neutro'
-                }">${app.icone(social.euCurti ? 'heartFilled' : 'heart', 'w-3.5 h-3.5')} <span>${social.euCurti ? 'Curtido' : 'Curtir'}</span></button>
+                  ehCurtido ? 'btn-capa-curtido' : 'btn-capa-neutro'
+                }">${app.icone(ehCurtido ? 'heartFilled' : 'heart', 'w-3.5 h-3.5')} <span>${ehCurtido ? 'Curtido' : 'Curtir'} (${Number(social.totalCurtidas || 0)})</span></button>
                 <button type="button" data-detalhes-acao="seguir-espaco" data-espaco-id="${espaco.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm transition ${
-                  social.euSigo ? 'btn-capa-seguindo' : 'btn-capa-neutro'
-                }">${app.icone(social.euSigo ? 'starFilled' : 'star', 'w-3.5 h-3.5')} <span>${social.euSigo ? 'Seguindo' : 'Seguir'}</span></button>
+                  ehSeguido ? 'btn-capa-seguindo' : 'btn-capa-neutro'
+                }">${app.icone(ehSeguido ? 'check' : 'plus', 'w-3.5 h-3.5')} <span>${ehSeguido ? 'Seguindo' : 'Seguir'} (${Number(social.totalSeguidores || 0)})</span></button>
+                <button type="button" data-detalhes-acao="favoritar-espaco" data-espaco-id="${espaco.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm transition ${
+                  ehFavorito ? 'btn-capa-favorito' : 'btn-capa-neutro'
+                }">${app.icone(ehFavorito ? 'starFilled' : 'star', 'w-3.5 h-3.5')} <span>${ehFavorito ? 'Favorito' : 'Favoritar'}</span></button>
                 ${
                   podeGerenciar
                     ? `<button type="button" data-detalhes-acao="editar-aparencia-espaco" data-espaco-id="${espaco.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">${app.icone('image', 'w-3.5 h-3.5')} <span>Aparência</span></button>`
@@ -1917,6 +1954,10 @@
 
       if (acao === 'curtir-espaco') await alternarCurtidaEspaco(btn.dataset.espacoId);
       else if (acao === 'seguir-espaco') await alternarSeguirEspaco(btn.dataset.espacoId);
+      else if (acao === 'favoritar-espaco') {
+        app.alternarFavoritoEspaco(btn.dataset.espacoId);
+        await abrirPerfilEstabelecimento(btn.dataset.espacoId);
+      }
       else if (acao === 'editar-aparencia-espaco') await abrirEditorAparenciaEspaco(btn.dataset.espacoId);
       else if (acao === 'abrir-perfil') await abrirPerfilUsuario(btn.dataset.usuarioId);
       else if (acao === 'reagir-aviso') await reagirAvaliacao(btn.dataset.avaliacaoId, btn.dataset.reacaoTipo);

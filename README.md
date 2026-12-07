@@ -22,7 +22,7 @@ Em vez de perder tempo deslocando-se até uma biblioteca, cafeteria parceira ou 
      - <img src="./public/images/badge-amarelo.svg" width="12" height="12" alt="Amarelo" /> **Lotando:** Ocupação entre `60%` e `89%`
      - <img src="./public/images/badge-vermelho.svg" width="12" height="12" alt="Vermelho" /> **Lotado:** Ocupação `>= 90%`
 2. **Menu Hambúrguer Animado de Pesquisa & Filtros:**
-   - Menu à esquerda da barra superior que desliza verticalmente com barra de pesquisa e filtros combinados (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`, `tipo`, status de lotação, ordenação e espaços seguidos) + contador de filtros ativos.
+   - Menu à esquerda da barra superior que desliza verticalmente com barra de pesquisa e filtros combinados (`temTomadas`, `wifiRapido`, `nivelSilencio`, `consumoMinimo`, `tipo`, status de lotação, ordenação, meus favoritos e espaços seguidos) + contador de filtros ativos.
 3. **Reserva Rápida Privada de Assento/Bancada (2 a 4 horas):**
    - Reserva individual por blocos estritos de **2, 3 ou 4 horas**, com privacidade estrita (cada usuário vê apenas suas próprias reservas; `ADMIN` enxerga todas com e-mail sem censura e pode cancelar reservas alheias).
 4. **Atualização Colaborativa (Crowdsourcing) com Likes e Dislikes:**

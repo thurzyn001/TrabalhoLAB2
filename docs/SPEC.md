@@ -163,9 +163,9 @@ A listagem de espaços deve suportar filtragem combinada (operador lógico `AND`
 
 ### RN11 — Interações Sociais: Likes/Dislikes em Avisos, Curtidas, Seguidores e Amigos — *[Parte 2 / Social]*
 1. **Likes e Dislikes nos Avisos (`CurtidaAvaliacao`):** usuários autenticados podem votar `LIKE` ou `DISLIKE` em qualquer aviso (1 voto único por usuário/aviso, podendo alternar ou remover), com ordenação por mais recentes ou mais úteis.
-2. **Curtidas e Seguidores em Perfis de Pessoas e Estabelecimentos:**
+2. **Curtidas, Seguidores e Favoritos em Perfis de Pessoas e Estabelecimentos:**
    - Perfis de pessoas suportam curtidas (`CurtidaPerfilUsuario`) e seguidores (`SeguidorUsuario`), bloqueando auto-curtida e auto-seguimento (`400 Bad Request`).
-   - Perfis de estabelecimentos suportam curtidas (`CurtidaEspaco`) e seguidores (`SeguidorEspaco`), substituindo favoritos locais por persistência real no banco para usuários autenticados.
+   - Perfis de estabelecimentos mantêm **três ações independentes**: **Curtir** (`CurtidaEspaco`, coração + contador público, exige login), **Seguir** (`SeguidorEspaco`, `+`/`✓` + contador público e integração com Feed/Notificações, exige login) e **Favoritar** (estrela pessoal salva localmente no navegador, funcionando tanto deslogado quanto logado sem alterar contadores públicos e com filtro próprio *Meus Favoritos* separado de *Espaços Seguidos*).
 3. **Sistema Bilateral de Amigos (`Amizade`):** um usuário envia solicitação (`PENDENTE`), o destinatário pode `ACEITAR` ou `RECUSAR`, e qualquer parte pode cancelar pedido pendente ou desfazer amizade existente. Impede duplicidade bidirecional e auto-amizade (`400`/`409`).
 
 ---

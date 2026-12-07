@@ -532,6 +532,12 @@ html.dark .btn-capa-neutro:hover {
 }
 
 .btn-capa-seguindo {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(199, 210, 254, 0.65) !important;
+}
+
+.btn-capa-favorito {
   background-color: #fbbf24 !important;
   color: #020617 !important;
   border: 1px solid rgba(254, 243, 199, 0.7) !important;

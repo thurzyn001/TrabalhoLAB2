@@ -12,7 +12,7 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- CSS Customizado -->
-  <link rel="stylesheet" href="/css/styles.css?v=15" />
+  <link rel="stylesheet" href="/css/styles.css?v=16" />
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-[100dvh] flex flex-col">
 
@@ -322,7 +322,13 @@
                 <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none text-xs font-semibold text-slate-700 transition has-[:checked]:bg-yellow-50 has-[:checked]:border-yellow-400 has-[:checked]:text-yellow-900">
                   <input type="checkbox" id="filtro-favoritos" class="rounded text-yellow-500 focus:ring-yellow-500" />
                   <span data-icon="starFilled" data-icon-class="w-3.5 h-3.5 text-amber-500"></span>
-                  <span>Espaços Seguidos (<span id="contador-favoritos">0</span>)</span>
+                  <span>Meus Favoritos (<span id="contador-favoritos">0</span>)</span>
+                </label>
+
+                <label id="container-filtro-seguidos" class="hidden items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none text-xs font-semibold text-slate-700 transition has-[:checked]:bg-indigo-50 has-[:checked]:border-indigo-400 has-[:checked]:text-indigo-800">
+                  <input type="checkbox" id="filtro-seguidos" class="rounded text-indigo-600 focus:ring-indigo-500" />
+                  <span data-icon="check" data-icon-class="w-3.5 h-3.5 text-indigo-600"></span>
+                  <span>Espaços Seguidos (<span id="contador-seguidos">0</span>)</span>
                 </label>
               </div>
             </div>
@@ -1745,7 +1751,7 @@
   <script src="/js/icons.js?v=3"></script>
   <script>window.SpotIcons && window.SpotIcons.hidratarIcones();</script>
   <script src="/js/card-wave.js?v=10"></script>
-  <script src="/js/app.js?v=18"></script>
-  <script src="/js/social-ui.js?v=3"></script>
+  <script src="/js/app.js?v=19"></script>
+  <script src="/js/social-ui.js?v=4"></script>
 </body>
 </html>

@@ -578,3 +578,19 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
    - Substituído o gradiente único por uma `<mask>` vetorial (`maskUnits="userSpaceOnUse"`) com dois círculos independentes sobre a borda neutra: `circleEntrada` (branco, revela a cor expandindo a partir do ponto de entrada) e `circleSaida` (preto com borda suave, apaga a cor expandindo a partir do ponto exato de saída, preservando intactas regiões ainda não coloridas em passagens rápidas).
    - Adicionado `calcularDistanciaMaximaBorda()` (distância exata do ponto de entrada/saída até o canto mais distante) e `calcularPontoCruzamentoBorda()` (interseção da trajetória do cursor com o retângulo do card) para precisão exata mesmo em movimentos rápidos do mouse.
    - Cache atualizado em [`public/index.html`](./public/index.html) (`card-wave.js?v=10`).
+
+---
+
+### Interação #31 — Separação Completa entre Curtir, Seguir e Favoritar nos Estabelecimentos
+
+#### Prompt Exato Utilizado na Conversa
+> `"uma coisa q percebi q ta errado, questao de seguir e favorito misturou, acho q tem q ter os dois, e principalmente deslogado favorito aparece no toast como favorito, o fundo troca de cor, like tbm mas n sobe o numero, logado favorito aparece a mensagem no toast como seguir e a mensagem, ajuste isso."`
+
+#### Diagnóstico & Artefatos Atualizados
+1. **Causa Raiz:** Os botões de *Seguir* e *Favoritar* estavam misturados em um único botão de estrela (`☆ Seguir (N)`). Quando deslogado, clicar nele redirecionava para `alternarFavoritoEspaco()` — exibindo toast de favorito e pintando o botão `Seguindo (N)` de amarelo sem incrementar o contador de seguidores; quando logado, a estrela chamava `POST /api/espacos/:id/seguir` e sobrescrevia `#contador-favoritos`, eliminando a distinção entre favoritos e seguidos.
+2. **Especificação (`Spec-First`):** Atualizados [`docs/SPEC.md`](./docs/SPEC.md) (`RN11.2`) e [`README.md`](./README.md) formalizando **Curtir**, **Seguir** e **Favoritar** como três ações independentes.
+3. **Três Ações Independentes nos Cards, Perfil do Estabelecimento e Filtros ([`public/js/app.js`](./public/js/app.js), [`public/js/social-ui.js`](./public/js/social-ui.js), [`public/index.html`](./public/index.html) e [`public/css/styles.css`](./public/css/styles.css)):**
+   - **Curtir (`♡ N` / `♥ N`, rosa):** exige login (`POST /api/espacos/:id/curtir`), impede duplo clique, atualiza imediatamente o contador `totalCurtidas` e usa `cache: 'no-store'` em `requisitarApi()`.
+   - **Seguir (`+ Seguir (N)` / `✓ Seguindo (N)`, índigo):** exige login (`POST /api/espacos/:id/seguir`), nunca redireciona para favoritos quando deslogado, atualiza imediatamente `totalSeguidores` e conta em seu próprio filtro `#filtro-seguidos` (*Espaços Seguidos*).
+   - **Favoritar (`☆` / `★`, âmbar):** marcação pessoal independente sem contador falso, funcionando tanto deslogado quanto logado com toast sempre consistente (*salvo/removido dos seus favoritos*) e filtro dedicado `#filtro-favoritos` (*Meus Favoritos*).
+   - Cache atualizado em [`public/index.html`](./public/index.html) (`styles.css?v=16`, `app.js?v=19`, `social-ui.js?v=4`).
