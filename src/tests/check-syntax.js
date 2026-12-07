@@ -37,14 +37,14 @@ for (const arquivo of arquivos) {
   const relativo = path.relative(raiz, arquivo).replace(/\\/g, '/');
   if (resultado.status !== 0) {
     falhas += 1;
-    console.error(`❌ Erro de sintaxe em ${relativo}:`);
+    console.error(`[FAIL] Erro de sintaxe em ${relativo}:`);
     console.error(resultado.stderr || resultado.stdout);
   }
 }
 
 if (falhas > 0) {
-  console.error(`\n❌ Verificação de sintaxe falhou em ${falhas} arquivo(s).`);
+  console.error(`\n[FAIL] Verificação de sintaxe falhou em ${falhas} arquivo(s).`);
   process.exit(1);
 }
 
-console.log(`✅ Sintaxe verificada com sucesso em ${arquivos.length} arquivo(s) JS.`);
+console.log(`[OK] Sintaxe verificada com sucesso em ${arquivos.length} arquivo(s) JS.`);

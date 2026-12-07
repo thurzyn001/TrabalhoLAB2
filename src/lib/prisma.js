@@ -73,7 +73,7 @@ async function bancoPostgresEstaAcessivel() {
     usandoFallback = false;
     avisoExibido = false;
     console.info(
-      `✅ [RECONEXÃO ATIVA]: PostgreSQL (:${porta}) disponível novamente. Operando no banco real.`
+      `[OK] [RECONEXÃO ATIVA]: PostgreSQL (:${porta}) disponível novamente. Operando no banco real.`
     );
   }
 
@@ -102,7 +102,7 @@ function ativarAvisoFallback() {
   if (!avisoExibido) {
     avisoExibido = true;
     console.warn(
-      '⚠️ [MODO RESILIENTE ATIVO]: PostgreSQL offline. ' +
+      '[WARN] [MODO RESILIENTE ATIVO]: PostgreSQL offline. ' +
         'Operando instantaneamente com o banco em memória pré-populado (Seed Oficial)!'
     );
   }

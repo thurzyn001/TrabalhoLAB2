@@ -138,7 +138,7 @@ function classificarSemaforo(taxaOcupacao) {
     return {
       cor: 'VERDE',
       rotulo: 'Vagas sobrando',
-      icone: '🟢',
+      icone: 'status-verde',
     };
   }
 
@@ -146,14 +146,14 @@ function classificarSemaforo(taxaOcupacao) {
     return {
       cor: 'AMARELO',
       rotulo: 'Lotando',
-      icone: '🟡',
+      icone: 'status-amarelo',
     };
   }
 
   return {
     cor: 'VERMELHO',
     rotulo: 'Lotado',
-    icone: '🔴',
+    icone: 'status-vermelho',
   };
 }
 

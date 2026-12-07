@@ -12,7 +12,7 @@ function adicionarHoras(dataBase, horas) {
 }
 
 async function main() {
-  console.log('🌱 Iniciando seed do banco de dados (SpotStudy)...');
+  console.log('[SEED] Iniciando seed do banco de dados (SpotStudy)...');
 
   // Limpeza idempotente respeitando a ordem de integridade referencial
   await prisma.avaliacaoCrowdsourcing.deleteMany();
@@ -403,7 +403,7 @@ async function main() {
     },
   });
 
-  console.log('✅ Seed finalizado com sucesso!', {
+  console.log('[OK] Seed finalizado com sucesso!', {
     usuariosCriados: [
       `${adminPrincipal.email} (${adminPrincipal.papel})`,
       `${gestorEspacos.email} (${gestorEspacos.papel})`,
@@ -423,7 +423,7 @@ async function main() {
 
 main()
   .catch((erro) => {
-    console.error('❌ Erro ao executar seed do banco de dados:', erro);
+    console.error('[ERRO] Erro ao executar seed do banco de dados:', erro);
     process.exit(1);
   })
   .finally(async () => {

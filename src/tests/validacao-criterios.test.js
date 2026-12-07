@@ -9,7 +9,7 @@ const {
 } = require('../services/espaco.service');
 
 console.log('==================================================================');
-console.log('🧪 INICIANDO SUÍTE DE VALIDAÇÃO DOS CRITÉRIOS DE ACEITAÇÃO (SPEC.md)');
+console.log('[TEST] INICIANDO SUÍTE DE VALIDAÇÃO DOS CRITÉRIOS DE ACEITAÇÃO (SPEC.md)');
 console.log('==================================================================\n');
 
 let testesPassaram = 0;
@@ -20,9 +20,9 @@ async function executarTeste(nome, fn) {
   try {
     await fn();
     testesPassaram += 1;
-    console.log(`✅ [PASS] ${nome}`);
+    console.log(`[PASS] ${nome}`);
   } catch (erro) {
-    console.error(`❌ [FAIL] ${nome}`);
+    console.error(`[FAIL] ${nome}`);
     console.error('   Detalhe:', erro.message);
     process.exitCode = 1;
   }
@@ -115,7 +115,7 @@ async function main() {
       assert.strictEqual(body.status, 'OK');
     });
 
-    await executarTeste('API 02 — GET /api/espacos lista espaços com Semáforo (🟢, 🟡, 🔴)', async () => {
+    await executarTeste('API 02 — GET /api/espacos lista espaços com Semáforo (VERDE, AMARELO, VERMELHO)', async () => {
       const res = await fetch(`${baseUrl}/api/espacos`);
       assert.strictEqual(res.status, 200);
       const espacos = await res.json();
@@ -897,7 +897,7 @@ async function main() {
   }
 
   console.log(
-    `\n🎉 Resumo Final: ${testesPassaram}/${totalTestes} testes (Domínio + API E2E + Hardening) aprovados com sucesso!`
+    `\n[OK] Resumo Final: ${testesPassaram}/${totalTestes} testes (Domínio + API E2E + Hardening) aprovados com sucesso!`
   );
   console.log('==================================================================');
 }

@@ -5,15 +5,15 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const server = app.listen(PORT, () => {
   console.log('==================================================================');
-  console.log(`🚀 SpotStudy rodando!`);
-  console.log(`🌐 Interface / Servidor: http://localhost:${PORT}`);
-  console.log(`🩺 Healthcheck API:      http://localhost:${PORT}/api/health`);
-  console.log(`📍 Endpoint Espaços:     http://localhost:${PORT}/api/espacos`);
+  console.log('[ONLINE] SpotStudy rodando!');
+  console.log(`[WEB]    Interface / Servidor: http://localhost:${PORT}`);
+  console.log(`[HEALTH] Healthcheck API:      http://localhost:${PORT}/api/health`);
+  console.log(`[API]    Endpoint Espaços:     http://localhost:${PORT}/api/espacos`);
   console.log('==================================================================');
 });
 
 async function encerrarServidor(sinal) {
-  console.log(`\n🛑 Sinal ${sinal} recebido. Encerrando servidor e conexões do Prisma...`);
+  console.log(`\n[STOP] Sinal ${sinal} recebido. Encerrando servidor e conexões do Prisma...`);
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);
