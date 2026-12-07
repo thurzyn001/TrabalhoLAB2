@@ -1,5 +1,10 @@
+const prisma = require('../lib/prisma');
 const { verificarTokenAcesso } = require('../lib/seguranca');
 const { criarErroDominio } = require('../services/espaco.service');
+const {
+  reconciliarStatusContaUsuario,
+  formatarDataPtBr,
+} = require('../services/auth.service');
 const { tratarErroController } = require('../controllers/espaco.controller');
 
 function extrairTokenBearer(req) {
@@ -14,13 +19,46 @@ function extrairTokenBearer(req) {
   return partes[1];
 }
 
+async function carregarUsuarioSessao(carga) {
+  const usuarioBanco = await prisma.usuario.findUnique({
+    where: { id: Number(carga.id) },
+  });
+
+  if (!usuarioBanco) {
+    throw criarErroDominio('Conta de usuário não encontrada ou removida.', 401);
+  }
+
+  const usuarioAtualizado = await reconciliarStatusContaUsuario(usuarioBanco);
+
+  if (usuarioAtualizado.statusConta === 'BANIDA') {
+    const motivo = usuarioAtualizado.motivoPunicao
+      ? ` Motivo: ${usuarioAtualizado.motivoPunicao}`
+      : '';
+    throw criarErroDominio(
+      `Acesso bloqueado: sua conta foi banida permanentemente.${motivo}`,
+      403
+    );
+  }
+
+  return {
+    id: usuarioAtualizado.id,
+    nome: usuarioAtualizado.nome,
+    username: usuarioAtualizado.username || `usuario_${usuarioAtualizado.id}`,
+    email: usuarioAtualizado.email,
+    papel: usuarioAtualizado.papel,
+    statusConta: usuarioAtualizado.statusConta || 'ATIVA',
+    suspensoAte: usuarioAtualizado.suspensoAte || null,
+    motivoPunicao: usuarioAtualizado.motivoPunicao || null,
+  };
+}
+
 /**
  * Middleware de autenticação opcional:
  * - Se não houver header Authorization, segue normalmente com req.usuario = null.
- * - Se houver header Authorization válido, popula req.usuario.
- * - Se houver header Authorization malformado/inválido/expirado, retorna 401.
+ * - Se houver header Authorization válido, popula req.usuario validando status no banco.
+ * - Se o token for inválido/expirado -> 401; se a conta estiver BANIDA -> 403.
  */
-function autenticarOpcional(req, res, next) {
+async function autenticarOpcional(req, res, next) {
   try {
     const cabecalho = req.headers?.authorization || req.headers?.Authorization;
     if (!cabecalho) {
@@ -35,7 +73,7 @@ function autenticarOpcional(req, res, next) {
       throw criarErroDominio('Token de autenticação inválido ou expirado.', 401);
     }
 
-    req.usuario = carga;
+    req.usuario = await carregarUsuarioSessao(carga);
     return next();
   } catch (erro) {
     return tratarErroController(res, erro, 'validar sessão do usuário');
@@ -43,9 +81,9 @@ function autenticarOpcional(req, res, next) {
 }
 
 /**
- * Middleware que exige sessão autenticada válida (USUARIO ou ADMIN).
+ * Middleware que exige sessão autenticada válida (USUARIO ou ADMIN) e conta não banida.
  */
-function exigirAutenticacao(req, res, next) {
+async function exigirAutenticacao(req, res, next) {
   try {
     const token = extrairTokenBearer(req);
     if (!token) {
@@ -60,10 +98,46 @@ function exigirAutenticacao(req, res, next) {
       throw criarErroDominio('Token de autenticação inválido ou expirado.', 401);
     }
 
-    req.usuario = carga;
+    req.usuario = await carregarUsuarioSessao(carga);
     return next();
   } catch (erro) {
     return tratarErroController(res, erro, 'verificar autenticação');
+  }
+}
+
+/**
+ * Middleware que bloqueia mutações quando a conta estiver SUSPENSA ou BANIDA (RN09).
+ */
+function exigirContaAtiva(req, res, next) {
+  try {
+    if (!req.usuario) {
+      throw criarErroDominio('Autenticação obrigatória.', 401);
+    }
+
+    if (req.usuario.statusConta === 'BANIDA') {
+      const motivo = req.usuario.motivoPunicao ? ` Motivo: ${req.usuario.motivoPunicao}` : '';
+      throw criarErroDominio(
+        `Ação bloqueada: sua conta foi banida permanentemente.${motivo}`,
+        403
+      );
+    }
+
+    if (req.usuario.statusConta === 'SUSPENSA') {
+      const prazo = req.usuario.suspensoAte
+        ? ` até ${formatarDataPtBr(req.usuario.suspensoAte)}`
+        : '';
+      const motivo = req.usuario.motivoPunicao
+        ? ` Motivo: ${req.usuario.motivoPunicao}`
+        : '';
+      throw criarErroDominio(
+        `Sua conta está temporariamente suspensa${prazo} e não pode realizar esta ação.${motivo}`,
+        403
+      );
+    }
+
+    return next();
+  } catch (erro) {
+    return tratarErroController(res, erro, 'verificar status da conta');
   }
 }
 
@@ -92,5 +166,6 @@ function exigirAdmin(req, res, next) {
 module.exports = {
   autenticarOpcional,
   exigirAutenticacao,
+  exigirContaAtiva,
   exigirAdmin,
 };

@@ -79,12 +79,26 @@ function validarPermissaoMutacaoReserva(reserva, usuarioAutenticado, tipoAcao = 
 }
 
 /**
- * Lista reservas com suporte a filtros por espacoId, status, emailUsuario e apenasMinhas.
+ * Lista reservas com privacidade estrita (RN05.3 / CA13):
+ * - Visitante deslogado: retorna [] (não expõe reservas de ninguém);
+ * - USUARIO comum: enxerga EXCLUSIVAMENTE as próprias reservas (usuarioId === seu id);
+ * - ADMIN: enxerga TODAS as reservas com e-mail completo sem censura (com filtro opcional apenasMinhas).
  */
 async function listarReservas(filtros = {}, usuarioAutenticado = null) {
   await reconciliarReservasExpiradas();
 
+  if (!usuarioAutenticado) {
+    return [];
+  }
+
+  const ehAdmin = usuarioAutenticado.papel === 'ADMIN';
   const where = {};
+
+  if (!ehAdmin) {
+    where.usuarioId = Number(usuarioAutenticado.id);
+  } else if (String(filtros.apenasMinhas || '').toLowerCase() === 'true') {
+    where.usuarioId = Number(usuarioAutenticado.id);
+  }
 
   if (filtros.espacoId !== undefined && filtros.espacoId !== '') {
     const espacoIdNum = Number(filtros.espacoId);
@@ -108,21 +122,11 @@ async function listarReservas(filtros = {}, usuarioAutenticado = null) {
     }
   }
 
-  if (filtros.emailUsuario && String(filtros.emailUsuario).trim() !== '') {
+  if (ehAdmin && filtros.emailUsuario && String(filtros.emailUsuario).trim() !== '') {
     where.emailUsuario = {
       contains: String(filtros.emailUsuario).trim(),
       mode: 'insensitive',
     };
-  }
-
-  if (String(filtros.apenasMinhas || '').toLowerCase() === 'true') {
-    if (!usuarioAutenticado) {
-      throw criarErroDominio(
-        'Faça login para filtrar exclusivamente as suas reservas.',
-        401
-      );
-    }
-    where.usuarioId = Number(usuarioAutenticado.id);
   }
 
   const reservas = await prisma.reserva.findMany({
@@ -139,7 +143,7 @@ async function listarReservas(filtros = {}, usuarioAutenticado = null) {
       },
     },
     orderBy: { criadoEm: 'desc' },
-    take: 50,
+    take: 80,
   });
 
   return reservas.map((r) =>
