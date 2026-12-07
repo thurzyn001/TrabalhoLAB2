@@ -14,7 +14,16 @@ function adicionarHoras(dataBase, horas) {
 async function main() {
   console.log('[SEED] Iniciando seed do banco de dados (SpotStudy)...');
 
-  // Limpeza idempotente respeitando a ordem de integridade referencial
+  // Limpeza idempotente respeitando rigorosamente a ordem das chaves estrangeiras
+  await prisma.notificacao.deleteMany();
+  await prisma.registroModeracao.deleteMany();
+  await prisma.comunicadoEspaco.deleteMany();
+  await prisma.curtidaAvaliacao.deleteMany();
+  await prisma.curtidaPerfilUsuario.deleteMany();
+  await prisma.curtidaEspaco.deleteMany();
+  await prisma.seguidorUsuario.deleteMany();
+  await prisma.seguidorEspaco.deleteMany();
+  await prisma.amizade.deleteMany();
   await prisma.avaliacaoCrowdsourcing.deleteMany();
   await prisma.reserva.deleteMany();
   await prisma.espaco.deleteMany();
@@ -25,10 +34,19 @@ async function main() {
     setval(pg_get_serial_sequence('usuarios', 'id'), 1, false),
     setval(pg_get_serial_sequence('espacos', 'id'), 1, false),
     setval(pg_get_serial_sequence('reservas', 'id'), 1, false),
-    setval(pg_get_serial_sequence('avaliacoes_crowdsourcing', 'id'), 1, false)`;
+    setval(pg_get_serial_sequence('avaliacoes_crowdsourcing', 'id'), 1, false),
+    setval(pg_get_serial_sequence('curtidas_avaliacoes', 'id'), 1, false),
+    setval(pg_get_serial_sequence('curtidas_perfis_usuarios', 'id'), 1, false),
+    setval(pg_get_serial_sequence('curtidas_espacos', 'id'), 1, false),
+    setval(pg_get_serial_sequence('seguidores_usuarios', 'id'), 1, false),
+    setval(pg_get_serial_sequence('seguidores_espacos', 'id'), 1, false),
+    setval(pg_get_serial_sequence('amizades', 'id'), 1, false),
+    setval(pg_get_serial_sequence('comunicados_espacos', 'id'), 1, false),
+    setval(pg_get_serial_sequence('notificacoes', 'id'), 1, false),
+    setval(pg_get_serial_sequence('registros_moderacao', 'id'), 1, false)`;
 
   // ==========================================================================
-  // 0. USUÁRIOS E ADMINISTRADORES PRÉ-POPULADOS (RN05 - PARTE 2)
+  // 0. USUÁRIOS E ADMINISTRADORES PRÉ-POPULADOS (RN05 & RN10)
   // ==========================================================================
   const hashAdmin = gerarHashSenha('Admin@123');
   const hashAluno = gerarHashSenha('Aluno@123');
@@ -36,45 +54,65 @@ async function main() {
   const adminPrincipal = await prisma.usuario.create({
     data: {
       nome: 'Administrador Principal',
+      username: 'admin',
       email: 'admin@spotstudy.local',
       senhaHash: hashAdmin,
       papel: 'ADMIN',
+      bio: 'Administração geral da plataforma SpotStudy, moderação comunitária e gestão de espaços parceiros.',
+      tagsEstudo: 'Gestão,Moderação,Comunidade',
+      visibilidadePresenca: 'NINGUEM',
     },
   });
 
   const gestorEspacos = await prisma.usuario.create({
     data: {
       nome: 'Gestor de Espaços',
+      username: 'gestor',
       email: 'gestor@spotstudy.local',
       senhaHash: hashAdmin,
       papel: 'ADMIN',
+      bio: 'Curadoria de bibliotecas, cafeterias e coworkings parceiros com atualizações oficiais.',
+      tagsEstudo: 'Infraestrutura,Coworking,Curadoria',
+      visibilidadePresenca: 'NINGUEM',
     },
   });
 
   const estudante01 = await prisma.usuario.create({
     data: {
       nome: 'Estudante Demo 01',
+      username: 'estudante01',
       email: 'estudante01@spotstudy.local',
       senhaHash: hashAluno,
       papel: 'USUARIO',
+      bio: 'Estudante focado em algoritmos, arquitetura de software e sessões de leitura em ambientes silenciosos.',
+      tagsEstudo: 'Computação,Foco Silencioso,Pesquisa',
+      visibilidadePresenca: 'AMIGOS',
     },
   });
 
   const estudante02 = await prisma.usuario.create({
     data: {
       nome: 'Estudante Demo 02',
+      username: 'estudante02',
       email: 'estudante02@spotstudy.local',
       senhaHash: hashAluno,
       papel: 'USUARIO',
+      bio: 'Organizando revisões em grupo e projetos práticos entre bibliotecas e cafeterias com bom Wi-Fi.',
+      tagsEstudo: 'Projetos,Café & Código,Leitura',
+      visibilidadePresenca: 'PUBLICO',
     },
   });
 
   const remoto01 = await prisma.usuario.create({
     data: {
       nome: 'Profissional Remoto 01',
+      username: 'remoto01',
       email: 'remoto01@spotstudy.local',
       senhaHash: hashAluno,
       papel: 'USUARIO',
+      bio: 'Trabalho remoto com foco em produtividade, bancadas ergonômicas e cafés especiais.',
+      tagsEstudo: 'Trabalho Remoto,Coworking,Café Especial',
+      visibilidadePresenca: 'AMIGOS',
     },
   });
 
@@ -90,6 +128,7 @@ async function main() {
       endereco: 'Av. das Universidades, 100 - Setor Acadêmico',
       descricao:
         'Amplo espaço acadêmico com cabines individuais e bancadas coletivas eletrificadas, ideal para estudo focado e pesquisa.',
+      regrasLocal: 'Silêncio absoluto nas cabines; garrafas com tampa permitidas; check-in em até 30 min.',
       capacidadeTotal: 10,
       temTomadas: true,
       wifiRapido: true,
@@ -145,6 +184,7 @@ async function main() {
         ],
       },
     },
+    include: { avaliacoes: true },
   });
 
   // ==========================================================================
@@ -157,6 +197,7 @@ async function main() {
       endereco: 'Rua dos Ipês, 210 - Setor Central',
       descricao:
         'Cafeteria parceira com cafés especiais, internet fibra 600Mbps e bancada ergonômica nos fundos para estudantes e profissionais.',
+      regrasLocal: 'Consumo mínimo de R$ 18,00 por bloco; uso de fones obrigatório para chamadas.',
       capacidadeTotal: 10,
       temTomadas: true,
       wifiRapido: true,
@@ -249,6 +290,7 @@ async function main() {
         ],
       },
     },
+    include: { avaliacoes: true },
   });
 
   // ==========================================================================
@@ -261,6 +303,7 @@ async function main() {
       endereco: 'Av. da Inovação, 68 - Polo Tecnológico',
       descricao:
         'Espaço de inovação e coworking com cadeiras ergonômicas, monitores extras e internet redundante de altíssima velocidade.',
+      regrasLocal: 'Cabines acústicas para reuniões por ordem de chegada; água e café filtrado inclusos.',
       capacidadeTotal: 10,
       temTomadas: true,
       wifiRapido: true,
@@ -273,7 +316,7 @@ async function main() {
           nomeUsuario: `Membro Cowork #${index + 1}`,
           emailUsuario: `membro${index + 1}@spotstudy.local`,
           identificadorAssento: `Estação HotDesk 0${index + 1}`,
-          duracaoHoras: (index % 3) + 2, // 2, 3 ou 4 horas
+          duracaoHoras: (index % 3) + 2,
           status: index < 7 ? 'EM_ANDAMENTO' : 'ATIVA',
           dataHoraInicio: agora,
           dataHoraFimPrevista: adicionarHoras(agora, (index % 3) + 2),
@@ -304,6 +347,7 @@ async function main() {
       endereco: 'Alameda Central, 45 - Setor Sul',
       descricao:
         'Ambiente descontraído ótimo para trabalhos em grupo e discussões de projetos acadêmicos.',
+      regrasLocal: 'Ideal para estudos em dupla ou grupo; área externa arborizada.',
       capacidadeTotal: 8,
       temTomadas: false,
       wifiRapido: false,
@@ -359,6 +403,7 @@ async function main() {
       endereco: 'Setor Acadêmico Norte - Bloco B, 2º Andar',
       descricao:
         'Sala climatizada exclusiva para programação, leitura técnica e preparação de artigos científicos.',
+      regrasLocal: 'Ambiente de foco intenso; mantenha celulares no silencioso.',
       capacidadeTotal: 12,
       temTomadas: true,
       wifiRapido: true,
@@ -403,13 +448,117 @@ async function main() {
     },
   });
 
+  // ==========================================================================
+  // 6. CAMADA SOCIAL, COMUNICADOS E NOTIFICAÇÕES DEMO (RN10, RN11 & RN12)
+  // ==========================================================================
+  await prisma.amizade.create({
+    data: {
+      solicitanteId: estudante01.id,
+      destinatarioId: estudante02.id,
+      status: 'ACEITA',
+    },
+  });
+
+  await prisma.amizade.create({
+    data: {
+      solicitanteId: remoto01.id,
+      destinatarioId: estudante01.id,
+      status: 'PENDENTE',
+    },
+  });
+
+  await prisma.seguidorUsuario.create({
+    data: { seguidorId: estudante02.id, seguidoId: estudante01.id },
+  });
+  await prisma.seguidorUsuario.create({
+    data: { seguidorId: estudante01.id, seguidoId: remoto01.id },
+  });
+
+  await prisma.curtidaPerfilUsuario.create({
+    data: { autorId: estudante02.id, alvoUsuarioId: estudante01.id },
+  });
+
+  await prisma.seguidorEspaco.create({
+    data: { usuarioId: estudante01.id, espacoId: bibliotecaCentral.id },
+  });
+  await prisma.seguidorEspaco.create({
+    data: { usuarioId: estudante01.id, espacoId: labBlocoB.id },
+  });
+  await prisma.seguidorEspaco.create({
+    data: { usuarioId: estudante02.id, espacoId: bibliotecaCentral.id },
+  });
+  await prisma.seguidorEspaco.create({
+    data: { usuarioId: estudante02.id, espacoId: cafeCodigo.id },
+  });
+  await prisma.seguidorEspaco.create({
+    data: { usuarioId: remoto01.id, espacoId: cafeCodigo.id },
+  });
+
+  await prisma.curtidaEspaco.create({
+    data: { usuarioId: estudante01.id, espacoId: bibliotecaCentral.id },
+  });
+  await prisma.curtidaEspaco.create({
+    data: { usuarioId: estudante02.id, espacoId: bibliotecaCentral.id },
+  });
+  await prisma.curtidaEspaco.create({
+    data: { usuarioId: remoto01.id, espacoId: cafeCodigo.id },
+  });
+
+  const avaliacaoBib = bibliotecaCentral.avaliacoes?.[0];
+  const avaliacaoCafe = cafeCodigo.avaliacoes?.[0];
+  if (avaliacaoBib) {
+    await prisma.curtidaAvaliacao.create({
+      data: { usuarioId: estudante02.id, avaliacaoId: avaliacaoBib.id, tipo: 'LIKE' },
+    });
+    await prisma.curtidaAvaliacao.create({
+      data: { usuarioId: remoto01.id, avaliacaoId: avaliacaoBib.id, tipo: 'LIKE' },
+    });
+  }
+  if (avaliacaoCafe) {
+    await prisma.curtidaAvaliacao.create({
+      data: { usuarioId: estudante01.id, avaliacaoId: avaliacaoCafe.id, tipo: 'LIKE' },
+    });
+  }
+
+  await prisma.comunicadoEspaco.create({
+    data: {
+      espacoId: bibliotecaCentral.id,
+      autorId: gestorEspacos.id,
+      titulo: 'Novas réguas de energia na Bancada A',
+      conteudo: 'Instalamos tomadas extras com entrada USB-C em todas as posições da Bancada A.',
+      fixado: true,
+    },
+  });
+
+  await prisma.comunicadoEspaco.create({
+    data: {
+      espacoId: cafeCodigo.id,
+      autorId: gestorEspacos.id,
+      titulo: 'Combo Estudo no período da tarde',
+      conteudo: 'Das 14h às 18h, estudantes com check-in ativo ganham refil de café coado.',
+      fixado: true,
+    },
+  });
+
+  await prisma.notificacao.create({
+    data: {
+      usuarioId: estudante01.id,
+      tipo: 'AMIZADE_SOLICITACAO',
+      titulo: 'Nova solicitação de amizade',
+      mensagem: `${remoto01.nome} (@${remoto01.username}) quer se conectar com você no SpotStudy.`,
+      referenciaTipo: 'USUARIO',
+      referenciaId: remoto01.id,
+      lida: false,
+    },
+  });
+
   console.log('[OK] Seed finalizado com sucesso!', {
     usuariosCriados: [
-      `${adminPrincipal.email} (${adminPrincipal.papel})`,
-      `${gestorEspacos.email} (${gestorEspacos.papel})`,
-      `${estudante01.email} (${estudante01.papel})`,
-      `${estudante02.email} (${estudante02.papel})`,
-      `${remoto01.email} (${remoto01.papel})`,
+      `${adminPrincipal.email} (@${adminPrincipal.username} - ${adminPrincipal.papel})`,
+      `${gestorEspacos.email} (@${gestorEspacos.username} - ${gestorEspacos.papel})`,
+      `${estudante01.email} (@${estudante01.username} - ${estudante01.papel})`,
+      `${estudante02.email} (@${estudante02.username} - ${estudante02.papel})`,
+      `${remoto01.email} (@${remoto01.username} - ${remoto01.papel})`,
     ],
     espacosCriados: [
       bibliotecaCentral.nome,

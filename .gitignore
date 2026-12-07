@@ -21,3 +21,10 @@ logs/
 coverage/
 dist/
 build/
+
+# Uploads dinâmicos enviados pelos usuários (perfis e banners)
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Cliente Prisma gerado localmente
+prisma/generated/

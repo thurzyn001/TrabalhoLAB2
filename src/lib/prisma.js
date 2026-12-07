@@ -1,5 +1,5 @@
 const net = require('net');
-const { PrismaClient } = require('@prisma/client');
+const { PrismaClient } = require('../../prisma/generated/client');
 const { criarBancoEmMemoria } = require('./memoria-fallback');
 
 /**
@@ -138,6 +138,15 @@ const prisma = {
   espaco: criarProxyModel('espaco'),
   reserva: criarProxyModel('reserva'),
   avaliacaoCrowdsourcing: criarProxyModel('avaliacaoCrowdsourcing'),
+  curtidaAvaliacao: criarProxyModel('curtidaAvaliacao'),
+  curtidaPerfilUsuario: criarProxyModel('curtidaPerfilUsuario'),
+  curtidaEspaco: criarProxyModel('curtidaEspaco'),
+  seguidorUsuario: criarProxyModel('seguidorUsuario'),
+  seguidorEspaco: criarProxyModel('seguidorEspaco'),
+  amizade: criarProxyModel('amizade'),
+  comunicadoEspaco: criarProxyModel('comunicadoEspaco'),
+  notificacao: criarProxyModel('notificacao'),
+  registroModeracao: criarProxyModel('registroModeracao'),
 
   async $queryRaw(...args) {
     const acessivel = await bancoPostgresEstaAcessivel();

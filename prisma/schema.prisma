@@ -5,6 +5,7 @@
 
 generator client {
   provider = "prisma-client-js"
+  output   = "./generated/client"
 }
 
 datasource db {
@@ -19,6 +20,18 @@ datasource db {
 enum PapelUsuario {
   USUARIO
   ADMIN
+}
+
+enum StatusConta {
+  ATIVA
+  SUSPENSA
+  BANIDA
+}
+
+enum VisibilidadePresenca {
+  NINGUEM
+  AMIGOS
+  PUBLICO
 }
 
 enum TipoEspaco {
@@ -46,22 +59,81 @@ enum PercepcaoLotacao {
   LOTADO
 }
 
+enum TipoReacaoAviso {
+  LIKE
+  DISLIKE
+}
+
+enum StatusAmizade {
+  PENDENTE
+  ACEITA
+  RECUSADA
+}
+
+enum AcaoModeracao {
+  SUSPENSAO
+  BANIMENTO
+  REATIVACAO
+}
+
+enum TipoNotificacao {
+  AMIZADE_SOLICITACAO
+  AMIZADE_ACEITA
+  NOVO_SEGUIDOR
+  CURTIDA_PERFIL
+  REACAO_AVISO
+  COMUNICADO_ESPACO
+  MODERACAO_CONTA
+}
+
 // ----------------------------------------------------------------------------
-// MODELOS RELACIONAIS (1:N)
+// MODELOS RELACIONAIS
 // ----------------------------------------------------------------------------
 
 model Usuario {
-  id           Int                      @id @default(autoincrement())
-  nome         String
-  email        String                   @unique
-  senhaHash    String
-  papel        PapelUsuario             @default(USUARIO)
-  criadoEm     DateTime                 @default(now())
-  atualizadoEm DateTime                 @updatedAt
+  id                   Int                  @id @default(autoincrement())
+  nome                 String
+  username             String?              @unique
+  email                String               @unique
+  senhaHash            String
+  papel                PapelUsuario         @default(USUARIO)
+  bio                  String?
+  tagsEstudo           String?
+  avatarUrl            String?
+  avatarPosX           Int                  @default(50)
+  avatarPosY           Int                  @default(50)
+  avatarZoom           Int                  @default(100)
+  bannerUrl            String?
+  bannerPosX           Int                  @default(50)
+  bannerPosY           Int                  @default(50)
+  bannerZoom           Int                  @default(100)
+  visibilidadePresenca VisibilidadePresenca @default(NINGUEM)
+  statusConta          StatusConta          @default(ATIVA)
+  suspensoAte          DateTime?
+  motivoPunicao        String?
+  punidoPorId          Int?
+  punidoEm             DateTime?
+  criadoEm             DateTime             @default(now())
+  atualizadoEm         DateTime             @updatedAt
 
-  // Relacionamentos 1:N opcionais com Reservas e Avaliações Crowdsourcing
-  reservas     Reserva[]
-  avaliacoes   AvaliacaoCrowdsourcing[]
+  // Relacionamentos existentes
+  reservas             Reserva[]
+  avaliacoes           AvaliacaoCrowdsourcing[]
+
+  // Relacionamentos sociais, notificações e moderação
+  reacoesAvaliacoes    CurtidaAvaliacao[]
+  curtidasEspacos      CurtidaEspaco[]
+  espacosSeguidos      SeguidorEspaco[]
+  curtidasPerfisDadas  CurtidaPerfilUsuario[] @relation("AutorCurtidaPerfil")
+  curtidasRecebidas    CurtidaPerfilUsuario[] @relation("AlvoCurtidaPerfil")
+  seguindoUsuarios     SeguidorUsuario[]      @relation("SeguidorUsuarioRel")
+  seguidoresUsuarios   SeguidorUsuario[]      @relation("SeguidoUsuarioRel")
+  amizadesEnviadas     Amizade[]              @relation("SolicitanteAmizade")
+  amizadesRecebidas    Amizade[]              @relation("DestinatarioAmizade")
+  comunicadosPublicados ComunicadoEspaco[]
+  notificacoes         Notificacao[]
+  punicoesRecebidas    RegistroModeracao[]    @relation("UsuarioPunido")
+  punicoesAplicadas    RegistroModeracao[]    @relation("AdminModerador")
 
   @@map("usuarios")
 }
@@ -72,6 +144,15 @@ model Espaco {
   tipo                 TipoEspaco
   endereco             String
   descricao            String?
+  regrasLocal          String?
+  avatarUrl            String?
+  avatarPosX           Int                      @default(50)
+  avatarPosY           Int                      @default(50)
+  avatarZoom           Int                      @default(100)
+  bannerUrl            String?
+  bannerPosX           Int                      @default(50)
+  bannerPosY           Int                      @default(50)
+  bannerZoom           Int                      @default(100)
   capacidadeTotal      Int
   temTomadas           Boolean                  @default(true)
   wifiRapido           Boolean                  @default(true)
@@ -82,9 +163,12 @@ model Espaco {
   criadoEm             DateTime                 @default(now())
   atualizadoEm         DateTime                 @updatedAt
 
-  // Relacionamentos 1:N (Um Espaço possui várias Reservas e Avaliações Crowdsourcing)
+  // Relacionamentos 1:N
   reservas             Reserva[]
   avaliacoes           AvaliacaoCrowdsourcing[]
+  curtidas             CurtidaEspaco[]
+  seguidores           SeguidorEspaco[]
+  comunicados          ComunicadoEspaco[]
 
   @@map("espacos")
 }
@@ -104,7 +188,6 @@ model Reserva {
   dataHoraCheckOut     DateTime?
   criadoEm             DateTime      @default(now())
 
-  // Relacionamentos N:1 com Espaco e Usuario (opcional)
   espaco               Espaco        @relation(fields: [espacoId], references: [id], onDelete: Cascade)
   usuario              Usuario?      @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
 
@@ -114,20 +197,157 @@ model Reserva {
 }
 
 model AvaliacaoCrowdsourcing {
-  id                    Int              @id @default(autoincrement())
+  id                    Int                @id @default(autoincrement())
   espacoId              Int
   usuarioId             Int?
-  autor                 String           @default("Estudante Anônimo")
+  autor                 String             @default("Estudante Anônimo")
   nivelBarulhoReportado NivelSilencio
   percepcaoLotacao      PercepcaoLotacao
-  tomadasDisponiveis    Boolean          @default(true)
+  tomadasDisponiveis    Boolean            @default(true)
   comentario            String?
-  criadoEm              DateTime         @default(now())
+  criadoEm              DateTime           @default(now())
 
-  // Relacionamentos N:1 com Espaco e Usuario (opcional)
-  espaco                Espaco           @relation(fields: [espacoId], references: [id], onDelete: Cascade)
-  usuario               Usuario?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  espaco                Espaco             @relation(fields: [espacoId], references: [id], onDelete: Cascade)
+  usuario               Usuario?           @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  reacoes               CurtidaAvaliacao[]
 
   @@index([espacoId, criadoEm])
+  @@index([usuarioId])
   @@map("avaliacoes_crowdsourcing")
+}
+
+model CurtidaAvaliacao {
+  id          Int                    @id @default(autoincrement())
+  usuarioId   Int
+  avaliacaoId Int
+  tipo        TipoReacaoAviso
+  criadoEm    DateTime               @default(now())
+
+  usuario     Usuario                @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  avaliacao   AvaliacaoCrowdsourcing @relation(fields: [avaliacaoId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, avaliacaoId])
+  @@index([avaliacaoId])
+  @@map("curtidas_avaliacoes")
+}
+
+model CurtidaPerfilUsuario {
+  id            Int      @id @default(autoincrement())
+  autorId       Int
+  alvoUsuarioId Int
+  criadoEm      DateTime @default(now())
+
+  autor         Usuario  @relation("AutorCurtidaPerfil", fields: [autorId], references: [id], onDelete: Cascade)
+  alvoUsuario   Usuario  @relation("AlvoCurtidaPerfil", fields: [alvoUsuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([autorId, alvoUsuarioId])
+  @@index([alvoUsuarioId])
+  @@map("curtidas_perfis_usuarios")
+}
+
+model CurtidaEspaco {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int
+  espacoId  Int
+  criadoEm  DateTime @default(now())
+
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  espaco    Espaco   @relation(fields: [espacoId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, espacoId])
+  @@index([espacoId])
+  @@map("curtidas_espacos")
+}
+
+model SeguidorUsuario {
+  id         Int      @id @default(autoincrement())
+  seguidorId Int
+  seguidoId  Int
+  criadoEm   DateTime @default(now())
+
+  seguidor   Usuario  @relation("SeguidorUsuarioRel", fields: [seguidorId], references: [id], onDelete: Cascade)
+  seguido    Usuario  @relation("SeguidoUsuarioRel", fields: [seguidoId], references: [id], onDelete: Cascade)
+
+  @@unique([seguidorId, seguidoId])
+  @@index([seguidoId])
+  @@map("seguidores_usuarios")
+}
+
+model SeguidorEspaco {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int
+  espacoId  Int
+  criadoEm  DateTime @default(now())
+
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  espaco    Espaco   @relation(fields: [espacoId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, espacoId])
+  @@index([espacoId])
+  @@map("seguidores_espacos")
+}
+
+model Amizade {
+  id             Int           @id @default(autoincrement())
+  solicitanteId  Int
+  destinatarioId Int
+  status         StatusAmizade @default(PENDENTE)
+  criadoEm       DateTime      @default(now())
+  atualizadoEm   DateTime      @updatedAt
+
+  solicitante    Usuario       @relation("SolicitanteAmizade", fields: [solicitanteId], references: [id], onDelete: Cascade)
+  destinatario   Usuario       @relation("DestinatarioAmizade", fields: [destinatarioId], references: [id], onDelete: Cascade)
+
+  @@unique([solicitanteId, destinatarioId])
+  @@index([destinatarioId, status])
+  @@map("amizades")
+}
+
+model ComunicadoEspaco {
+  id        Int      @id @default(autoincrement())
+  espacoId  Int
+  autorId   Int?
+  titulo    String
+  conteudo  String
+  fixado    Boolean  @default(true)
+  criadoEm  DateTime @default(now())
+
+  espaco    Espaco   @relation(fields: [espacoId], references: [id], onDelete: Cascade)
+  autor     Usuario? @relation(fields: [autorId], references: [id], onDelete: SetNull)
+
+  @@index([espacoId, criadoEm])
+  @@map("comunicados_espacos")
+}
+
+model Notificacao {
+  id             Int             @id @default(autoincrement())
+  usuarioId      Int
+  tipo           TipoNotificacao
+  titulo         String
+  mensagem       String
+  referenciaTipo String?
+  referenciaId   Int?
+  lida           Boolean         @default(false)
+  criadoEm       DateTime        @default(now())
+
+  usuario        Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, lida, criadoEm])
+  @@map("notificacoes")
+}
+
+model RegistroModeracao {
+  id            Int           @id @default(autoincrement())
+  usuarioAlvoId Int
+  adminId       Int?
+  acao          AcaoModeracao
+  motivo        String
+  expiraEm      DateTime?
+  criadoEm      DateTime      @default(now())
+
+  usuarioAlvo   Usuario       @relation("UsuarioPunido", fields: [usuarioAlvoId], references: [id], onDelete: Cascade)
+  admin         Usuario?      @relation("AdminModerador", fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioAlvoId, criadoEm])
+  @@map("registros_moderacao")
 }
