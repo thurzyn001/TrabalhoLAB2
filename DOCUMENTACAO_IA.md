@@ -417,6 +417,62 @@ Realizar uma revisão técnica profunda de ponta a ponta (banco de dados, transa
 4. > `"estava pensando, como todo o site é separado por 'cards', esses quadros com as informacoes podia ter leves animacoes de hover, com crescimento, talvez algo q lembre liquido com cores e efeitos de distorçao como mexer em algo n 100% sólido nem liquido, mas tudo bem leve, para n causar estranheza, e taqmbem facil de reconfigurar caso necessario"`
 
 #### Artefatos Criados / Modificados
-1. [`public/js/fluid-cards.js`](./public/js/fluid-cards.js) e [`public/css/styles.css`](./public/css/styles.css) — Motor viscoelástico configurável (`SpotFluid.config` / `SpotFluid.reconfigurar()` e variáveis `--fluid-*`) com crescimento suave (`1.015x`), inclinação 3D amortecida, micro-distorção de cisalhamento proporcional à velocidade do cursor, reflexo líquido cromático e refração na borda (`1.5px`), respeitando `prefers-reduced-motion`.
-2. [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Remoção do subtítulo truncado da navbar e de códigos internos visíveis (`RN01`/`RN05`/`RN06`), fila de *toasts* limitada a `5` notificações simultâneas com duração adaptativa de leitura (`3,5s`–`7,5s`), pausa no *hover* e botão de fechamento manual, além da aplicação das classes `.card-fluido` e `.card-fluido-painel` com tonalidades harmonizadas ao contexto.
+1. [`public/css/styles.css`](./public/css/styles.css) — Substituição do protótipo inicial em JS com halo desfocado por um efeito **Liquid Morph 100% CSS** (sem JS e sem névoa sobre o conteúdo), baseado em `border-radius` assimétrico de 8 valores (`@keyframes liquidCardMorph`), leve crescimento (`1.016x`), elevação suave (`-3px`) e contorno sutil harmonizado via variáveis `--morph-*` em `:root`, respeitando `prefers-reduced-motion`.
+2. [`public/index.html`](./public/index.html) e [`public/js/app.js`](./public/js/app.js) — Remoção do subtítulo truncado da navbar e de códigos internos visíveis (`RN01`/`RN05`/`RN06`), fila de *toasts* limitada a `5` notificações simultâneas com duração adaptativa de leitura (`3,5s`–`7,5s`), pausa no *hover* e botão de fechamento manual, além da aplicação de `.card-fluido` / `.card-fluido-compacto` apenas nos cards individuais (sem afetar painéis grandes de formulário).
+3. Validação integral com `npm run check` (`21/21` arquivos JS) e `npm test` (`29/29` testes aprovados).
+
+---
+
+### Interação #20 — Slide Switch Sol/Lua Gradual e Contorno Fluido com Ondas de Perímetro (Zero Blur)
+
+#### Prompts Exatos Utilizados na Conversa
+1. > `"quero o botao de modo escuro e claro seja um slide switch com animaçao q gira e transforma o sol na lua e vice versa, alterando o tempo da animaçao para algo mais gradua"`
+2. > `"A animáco n ficou nada parecida com o feito liquido/viscoelastico e agora alem de tudo, deixa tudo borrado/pixelado com o hover do mouse, n precisa seguir o video 100%, crie algo parecido, mas pode definir seus parametros, q faça encaixar quando eu cpassar o mouse no card, afunde o ponto de entrada do cursor e gere ondas no contorno externo, com uma animacao de fluido leve"`
+
+#### Artefatos Criados / Modificados
+1. **Slide Switch Sol ↔ Lua Gradual ([`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js)):**
+   - Substituição do botão simples de tema por um `role="switch"` deslizante (`--switch-duracao: 760ms`) com céu diurno/noturno, rotação de `360°`, retração dos raios solares e máscara SVG (`#spotstudy-moon-mask`) que transforma gradualmente o Sol em Lua crescente e vice-versa, acompanhada de transição gradual de cores da página (`html.tema-transicionando`, `680ms`).
+2. **Contorno Fluido com Física de Onda 1D e Zero Pixelação ([`public/js/card-wave.js`](./public/js/card-wave.js) e [`public/css/styles.css`](./public/css/styles.css)):**
+   - Remoção definitiva de `scale()`/`will-change: transform` sobre cards com texto (eliminando o embaçamento/pixelação do compositor GPU do Chrome).
+   - Criação de um contorno vetorial SVG ao redor do perímetro externo do card simulando uma membrana elástica 1D fechada (equação de onda amortecida): ao entrar no card, o ponto exato do cursor afunda (`~7px`), dispara ondas fluidas ao redor de todo o contorno externo e encaixa suavemente ao estabilizar, com todos os parâmetros configuráveis em `SpotWave.config` / `SpotWave.reconfigurar()`.
 3. Validação integral com `npm run check` (`22/22` arquivos JS) e `npm test` (`29/29` testes aprovados).
+
+---
+
+### Interação #21 — Rodapé Oficial SpotStudy com Créditos Autorizados e Licença MIT
+
+#### Prompt Exato Utilizado na Conversa
+> `"esta autorizado o uso do meu nome e da camile no rodapé além da liscencá, trabalho desenvolvido para disciplina de lab de programacao 2, e o que mais for necessario pra um rodapé"`
+
+#### Artefatos Atualizados
+1. [`public/index.html`](./public/index.html) — Reformulação do rodapé em layout institucional de 3 colunas (Marca + descrição + atribuição à disciplina *Laboratório de Programação 2*, Navegação rápida e Criadores/Repositório com Arthur Furtado e Camile) + barra inferior com copyright `© 2026` e link para a **Licença MIT**, removendo a lista de tecnologias.
+2. [`LICENSE`](./LICENSE) e [`AGENTS.md`](./AGENTS.md) — Atualização dos titulares na Licença MIT e registro da exceção explícita autorizada pela dupla na Regra `7.2` (mantendo dados de seed, contas demo e testes 100% anonimizados).
+
+---
+
+### Interação #22 — Correção da Animação do Switch de Tema, Ondas de Densidade Constante em Pixels e Responsividade Fluida Multidispositivo
+
+#### Prompts Exatos Utilizados na Conversa
+1. > `"tambem remova este titulo extra da guia"`
+2. > `"melhore a animaçao talvez com mais pontos para melhorar a sensacao e fazendo com a borda cinza, do conteudo acompanhe a colorida, e onda seja menos intensa e realmente se propague atraves do ponto de entrada ao inves da animacao ocorrer em toda borda de uma vez e n isso do video, alem de tbm ter o effeito de um leve crescimento elevacao e sombra na parte de fora,"`
+3. > `"ta fianco um pixelzinhoi q demora mais pra sair quando o mouse sai de cima do card"`
+4. > `"a animaçao do botao ta toda quebrado, e acho que o site poderia se adaptar melhor as telas, deixando maior aqui no pc, pra diferentes tamanhos e resolucoes e tambem para celulares e tablets de diferentes marcas resolucoes modelos, etc"`
+5. > `"tbm percebi q animacao funciona muito mias como eu queria nos cards menores, tentei deixar de uma forma q a animacao fique igual aos cards menors como aqueles 5 na parte de cima em todos"`
+
+#### Artefatos Atualizados
+1. [`public/js/card-wave.js`](./public/js/card-wave.js) e [`public/css/styles.css`](./public/css/styles.css) — Evolução da membrana elástica 1D para densidade física constante de `4.2px/nó` (`140` a `520` nós conforme o perímetro do card), largura física fixa do afundamento (`28px`) e da frente de onda (`48px`), tempo uniforme de propagação (`~0.55s`) e calibração única no padrão dos 5 cards do topo (`profundidadeEntrada: 0.74`, `crescimentoHoverPx: 2.0`, `deslocamentoMaxPx: 6.5`) em todos os cards; corpo e borda unificados no mesmo `<path>` SVG com elevação inteira (`-2px`) e sombra externa sem borrar texto, correção do ponto residual de `1px` na saída e método `SpotWave.limparTudo()` ao redimensionar ou trocar de tema.
+2. [`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js) — Título da guia simplificado para `SpotStudy`, correção completa do slide switch Sol ↔ Lua (camadas independentes girando com crossfade de opacidade no fundo noturno e transição de tema sincronizada em toda a página sem `<mask>` quebrada) e responsividade fluida com `.spot-container` (`min(95vw, 1720px)`), escala tipográfica `clamp()`, `viewport-fit=cover` / `safe-area-inset`, `100dvh`, navbar flexível em celulares compactos e grids de `1`/`2`/`3` colunas em celulares, tablets e desktops amplos.
+
+---
+
+### Interação #23 — Transição de Tema 60fps via View Transitions API, Correção do SVG da Lua, Banner Central Adaptável e Onda nos Filtros
+
+#### Prompt Exato Utilizado na Conversa
+> `"o que eu tinha falado da animacoa ruim olha, agora a luzainha ate sumiu e ta muito lagado, sem um fade legal parece so uns 5 frames q leva mais 5 entre cada, lag traniscao dura, agora lua sumiu, conserte com uma animacao fluida e suave no botao e no site todo, alem daquele card central q n troca de cor e os filtros n estao com a animacao de de liquido dos outros"`
+
+#### Diagnóstico & Artefatos Atualizados
+1. **SVG da Lua restaurado ([`public/index.html`](./public/index.html)):** O `<path>` anterior da lua crescente traçava o mesmo arco de ida e volta (área zero, invisível). Substituído pelo arco crescente completo (`M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z`) em cor clara luminosa (`#fef08a`) com crossfade escalonado durante o giro de `180°` Sol ↔ Lua.
+2. **Eliminação do lag de 5 FPS na troca de tema ([`public/css/styles.css`](./public/css/styles.css) e [`public/js/app.js`](./public/js/app.js)):** Removida a regra universal `html.tema-transicionando * { transition: ... !important }` (que forçava recálculo de estilo e repaint de centenas de nós em CPU a cada frame). Substituída por crossfade 100% GPU via **View Transitions API** (`document.startViewTransition` com `::view-transition-new(root)` em fade suave de `580ms` e `::view-transition-group(theme-switch)` ao vivo no topo sem duplicação fantasma), mantendo o switch em `transform: translate3d` + `opacity` puros na GPU e fallback leve sem `*` para navegadores sem suporte.
+3. **Banner central de recomendação e card do Semáforo reativos ao tema ([`public/index.html`](./public/index.html), [`public/css/styles.css`](./public/css/styles.css), [`public/js/app.js`](./public/js/app.js) e [`public/js/card-wave.js`](./public/js/card-wave.js)):** `.banner-recomendacao-card` alterna entre gradiente claro (`#ecfdf5 → #ffffff → #eef2ff`) e gradiente escuro (`#064e3b → #0f172a → #1e1b4b`), sincronizado também no gradiente SVG da onda; legenda do Semáforo no topo também acompanha os modos claro e escuro.
+4. **Animação líquida no painel de filtros ([`public/index.html`](./public/index.html) e [`public/js/card-wave.js`](./public/js/card-wave.js)):** Adicionada classe `.card-fluido` (`data-fluid-tint="indigo"`) em `#painel-filtros` e teto de `nosMaximos` elevado para `760` nós para manter a densidade de `~4.2px/nó` idêntica aos cards menores do topo mesmo em painéis largos.
+5. **Ajustes finais no rodapé institucional ([`public/index.html`](./public/index.html), [`public/js/icons.js`](./public/js/icons.js), [`public/css/styles.css`](./public/css/styles.css), [`LICENSE`](./LICENSE) e [`AGENTS.md`](./AGENTS.md)):** Atualização do crédito completo para **Arthur Furtado e Camile Brugnago**, aproximação dos perfis GitHub (`@thurzyn001` e `@ccawis2026`) com ícone vetorial oficial do GitHub e remoção dos itens redundantes no canto inferior direito.

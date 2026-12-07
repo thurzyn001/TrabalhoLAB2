@@ -72,7 +72,7 @@ TrabalhoLAB2/
 │   └── server.js            # Inicialização do servidor HTTP com graceful shutdown
 ├── public/                  # Frontend Web (HTML5, CSS3/Tailwind, Modo Escuro e Fetch API)
 │   ├── images/              # Logotipo vetorial, badges SVG e capas ilustradas dos espaços
-│   ├── js/                  # Ícones SVG (icons.js), efeito fluido (fluid-cards.js) e Fetch API (app.js)
+│   ├── js/                  # Ícones SVG (icons.js), ondas de contorno (card-wave.js) e Fetch API (app.js)
 │   └── css/                 # Estilos customizados, animações e tema escuro
 ├── prisma/
 │   ├── migrations/          # Migrations SQL versionadas (inclui índice único parcial de assentos)

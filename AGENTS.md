@@ -140,6 +140,7 @@ Salvo alteração explícita aprovada pela dupla em `docs/SPEC.md`, toda evoluç
      - **E-mails:** domínios reservados/fictícios como `@spotstudy.local` ou `@exemplo.local`.
      - **Locais e Endereços:** `Biblioteca Central Acadêmica`, `Café & Código Estação`, `Hub Criativo Coworking`, `Av. das Universidades, 100 - Setor Acadêmico`, `Rua dos Ipês, 210 - Setor Central`.
      - **Links em Markdown:** usar caminhos relativos ao repositório (`./src/...`, `./docs/...`), nunca caminhos absolutos contendo nomes de usuário do sistema operacional.
+   - **Exceção Autorizada pela Dupla:** É permitido exibir os créditos oficiais dos criadores (Arthur Furtado e Camile Brugnago) e links de repositório/licença exclusivamente no rodapé da aplicação (`public/index.html`) e no arquivo `LICENSE`. Dados de seed, testes, espaços e contas demo devem permanecer 100% fictícios e anonimizados.
 3. **Infraestrutura Docker & PostgreSQL:**
    - Manter `docker-compose.yml` funcional com imagem `postgres:16-alpine`, variáveis interpoladas do `.env`, `healthcheck` (`pg_isready`) e volume nomeado `pgdata_waze_estudo`.
 
